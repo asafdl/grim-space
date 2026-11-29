@@ -33,12 +33,9 @@ public sealed class PodRacerHeatGainTests
 		};
 
 		var unit = Factory.Create(spawn);
-		var baselineGain = spawn.Ship.Spec.Heat.GainMultiplier;
-		var retained = (100 - PilotSkillPercents.PodRacer.HeatGainReductionPercent) / 100f;
-
-		Assert.Equal(baselineGain * retained, unit.State.HeatProfile.GainMultiplier);
-		Assert.Equal(8, unit.State.HeatProfile.ScaleGain(10));
-		Assert.Equal(baselineGain, spawn.Ship.Spec.Heat.GainMultiplier);
+		Assert.Equal(8, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
+		Assert.Equal(16, (int)System.Math.Round(unit.State.HeatProfile.PilotAbilityHeatCost, MidpointRounding.AwayFromZero));
+		Assert.Equal(20m, spawn.Ship.Spec.Heat.PilotAbilityHeatCost);
 	}
 
 	[Fact]
@@ -61,11 +58,7 @@ public sealed class PodRacerHeatGainTests
 		};
 
 		var unit = Factory.Create(spawn);
-		var retained = (100 - PilotSkillPercents.PodRacer.HeatGainReductionPercent) / 100f;
-
-		Assert.Equal(
-			spawn.Ship.Spec.Heat.GainMultiplier * retained * retained,
-			unit.State.HeatProfile.GainMultiplier);
-		Assert.Equal(6, unit.State.HeatProfile.ScaleGain(10));
+		Assert.Equal(6, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
+		Assert.Equal(13, (int)System.Math.Round(unit.State.HeatProfile.PilotAbilityHeatCost, MidpointRounding.AwayFromZero));
 	}
 }

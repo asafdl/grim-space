@@ -7,13 +7,6 @@ namespace GrimSpace.Tests.World.StarSystem.Poi;
 public sealed class OperatorDisplayLabelsTests
 {
 	[Theory]
-	[InlineData(EMerchantCatalog.Ships, "Ship Broker")]
-	public void MerchantRole_LabelsEveryCatalog(EMerchantCatalog catalog, string expected)
-	{
-		Assert.Equal(expected, OperatorDisplayLabels.MerchantRole(catalog));
-	}
-
-	[Theory]
 	[InlineData(EFacilityOperatorRole.Contracts, "Contracts")]
 	[InlineData(EFacilityOperatorRole.StoryContact, "Story Contract")]
 	[InlineData(EFacilityOperatorRole.LeadContact, "Lead")]

@@ -72,7 +72,7 @@ public sealed class HeadingDef
 
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerMpSpent * cost),
+			new HeatChangeEffect(actor.Maneuverability.HeatPerManeuverPoint * cost),
 			new HeadingTurnEffect(action.Turn),
 			new MpChangeEffect(-cost),
 		];

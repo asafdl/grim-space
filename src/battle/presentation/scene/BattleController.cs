@@ -1574,7 +1574,8 @@ public partial class BattleController : Node3D
 				state.CurrentHullPoints,
 				state.Loadout.BaseHullPoints,
 				state.CurrentShieldPoints,
-				state.Loadout.BaseShieldPoints);
+				state.Loadout.BaseShieldPoints,
+				state.ShieldRegenerationPerTurn);
 	}
 
 	internal static bool ShouldApplyFrameUnitStates(EBattlePhase phase) =>

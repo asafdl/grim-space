@@ -16,6 +16,7 @@ public sealed partial class UiComponentsPreview : Control
 	private readonly List<UiSelect> _selects = [];
 	private readonly List<UiTabButton> _tabs = [];
 	private readonly List<UiKeycap> _keycaps = [];
+	private readonly List<UiInventorySlot> _inventorySlots = [];
 
 	public override void _Ready()
 	{
@@ -75,6 +76,8 @@ public sealed partial class UiComponentsPreview : Control
 		gallery.AddChild(CreateInputControlsPreview());
 		gallery.AddChild(CreateHeading("RETICLES", 20));
 		gallery.AddChild(CreateReticlePreview());
+		gallery.AddChild(CreateHeading("INVENTORY SLOTS", 20));
+		gallery.AddChild(CreateInventorySlotPreview());
 		gallery.AddChild(CreateHeading("BUTTONS IN MODAL CONTAINER", 18));
 
 		var frameCenter = new CenterContainer
@@ -152,6 +155,22 @@ public sealed partial class UiComponentsPreview : Control
 		var row = CreateCenteredRow();
 		foreach (var visual in Enum.GetValues<UiReticleVisual>())
 			row.AddChild(new UiReticle(visual));
+		return row;
+	}
+
+	private Control CreateInventorySlotPreview()
+	{
+		var row = CreateCenteredRow();
+		var normal = new UiInventorySlot();
+		var selected = new UiInventorySlot();
+		selected.SetSelected(true);
+		var disabled = new UiInventorySlot();
+		disabled.SetEnabled(false);
+		foreach (var slot in new[] { normal, selected, disabled })
+		{
+			row.AddChild(slot);
+			_inventorySlots.Add(slot);
+		}
 		return row;
 	}
 
@@ -529,6 +548,8 @@ public sealed partial class UiComponentsPreview : Control
 			tab.SetPalette(palette);
 		foreach (var keycap in _keycaps)
 			keycap.SetPalette(palette);
+		foreach (var slot in _inventorySlots)
+			slot.SetPalette(palette);
 	}
 
 	private static Label CreateHeading(string text, int fontSize)

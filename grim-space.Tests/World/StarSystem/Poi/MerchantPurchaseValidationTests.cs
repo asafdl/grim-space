@@ -15,7 +15,7 @@ namespace GrimSpace.Tests.World.StarSystem.Poi;
 public sealed class MerchantPurchaseValidationTests(StarMapFixture maps)
 {
 	[Fact]
-	public void TradeHubGraceMerchant_RequiresExactResolvedSubtype()
+	public void TradeHubPilotMerchant_DoesNotServeUnknownSubtype()
 	{
 		var map = maps.Fresh(42);
 		var hub = map.GetPointOfInterest(SupplySystemPlan.Copper.TradeHubPoiId);
@@ -24,13 +24,13 @@ public sealed class MerchantPurchaseValidationTests(StarMapFixture maps)
 			TradeHub.DockyardFacilitySlug));
 		var merchantName = MapFacilityOperators.ShopOperatorName(map);
 
-		Assert.True(MerchantPurchaseValidation.OperatorServesMerchantSubtype(
+		Assert.False(MerchantPurchaseValidation.OperatorServesMerchantSubtype(
 			map,
 			hub.Id,
 			dockyard.Id,
 			merchantName,
-			EMerchantSubtype.Ships));
-		Assert.False(MerchantPurchaseValidation.OperatorServesMerchantSubtype(
+			(EMerchantSubtype)0));
+		Assert.True(MerchantPurchaseValidation.OperatorServesMerchantSubtype(
 			map,
 			hub.Id,
 			dockyard.Id,
@@ -53,20 +53,20 @@ public sealed class MerchantPurchaseValidationTests(StarMapFixture maps)
 			facilityOperator.Name,
 			new OperatorInteraction(
 				EFacilityOperatorRole.Merchant,
-				EMerchantSubtype.Ships),
+				EMerchantSubtype.Pilots),
 			EOperatorAssignmentPriority.Merchant,
-			"merchant-board:ships:0");
+			"merchant-board:pilots:0");
 
 		Assert.True(MerchantPurchaseValidation.OperatorServesMerchantSubtype(
 			map,
 			poi.Id,
 			facility.Id,
 			facilityOperator.Name,
-			EMerchantSubtype.Ships));
+			EMerchantSubtype.Pilots));
 	}
 
 	[Fact]
-	public void BlackMarketMerchant_ServesPilotsAndShips()
+	public void BlackMarketMerchant_ServesPilotsButNotUnknownSubtype()
 	{
 		var map = maps.Fresh(42);
 		var poi = map.GetPointOfInterest(SupplySystemPlan.Copper.AdministrativePoiId);
@@ -84,13 +84,10 @@ public sealed class MerchantPurchaseValidationTests(StarMapFixture maps)
 			EOperatorAssignmentPriority.Merchant,
 			"merchant-board:black-market:0");
 
-		foreach (var subtype in new[] { EMerchantSubtype.Pilots, EMerchantSubtype.Ships })
-			Assert.True(MerchantPurchaseValidation.OperatorServesMerchantSubtype(
-				map,
-				poi.Id,
-				facility.Id,
-				facilityOperator.Name,
-				subtype));
+		Assert.True(MerchantPurchaseValidation.OperatorServesMerchantSubtype(
+			map, poi.Id, facility.Id, facilityOperator.Name, EMerchantSubtype.Pilots));
+		Assert.False(MerchantPurchaseValidation.OperatorServesMerchantSubtype(
+			map, poi.Id, facility.Id, facilityOperator.Name, (EMerchantSubtype)0));
 	}
 
 	[Fact]
@@ -102,6 +99,15 @@ public sealed class MerchantPurchaseValidationTests(StarMapFixture maps)
 			hub.Id,
 			TradeHub.DockyardFacilitySlug));
 		var merchantName = MapFacilityOperators.ShopOperatorName(map);
+		hub.OperatorTemporaryRoles.RevokeBySource(MapFacilityOperators.GraceMerchantSourceId);
+		hub.OperatorTemporaryRoles.Grant(
+			dockyard.Id,
+			merchantName,
+			new OperatorInteraction(EFacilityOperatorRole.Merchant, EMerchantSubtype.Pilots),
+			EOperatorAssignmentPriority.Merchant,
+			"pilot-merchant");
+		Assert.True(MerchantPurchaseValidation.OperatorServesMerchantSubtype(
+			map, hub.Id, dockyard.Id, merchantName, EMerchantSubtype.Pilots));
 		hub.OperatorTemporaryRoles.GrantPrimary(
 			dockyard.Id,
 			merchantName,
@@ -113,7 +119,7 @@ public sealed class MerchantPurchaseValidationTests(StarMapFixture maps)
 			hub.Id,
 			dockyard.Id,
 			merchantName,
-			EMerchantSubtype.Ships));
+			EMerchantSubtype.Pilots));
 	}
 
 	[Fact]
@@ -164,6 +170,6 @@ public sealed class MerchantPurchaseValidationTests(StarMapFixture maps)
 			poi.Id,
 			facility.Id,
 			healingStation.Name,
-			EMerchantSubtype.Ships));
+			EMerchantSubtype.Pilots));
 	}
 }

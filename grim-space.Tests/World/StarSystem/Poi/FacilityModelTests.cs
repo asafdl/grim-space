@@ -66,7 +66,7 @@ public sealed class FacilityModelTests(StarMapFixture maps)
 
 		Assert.Equal(4, market.Operators.Count);
 		var shipContact = market.Operators.Single(op =>
-			op.SceneSlotId == TradeHub.ShipMerchantSceneSlotId);
+			op.SceneSlotId == TradeHub.MarketOperatorSceneSlotId09);
 		Assert.Equal(shipContact.Name, shipContact.Name);
 		Assert.Equal(EFacilityOperatorRole.Dialog, shipContact.Role);
 
@@ -80,7 +80,7 @@ public sealed class FacilityModelTests(StarMapFixture maps)
 			{
 				TradeHub.MarketOperatorSceneSlotId,
 				TradeHub.MarketOperatorSceneSlotId10,
-				TradeHub.ShipMerchantSceneSlotId,
+				TradeHub.MarketOperatorSceneSlotId09,
 			});
 			Assert.Contains(operatorNpc.Name, OperatorNames.Pool);
 		});

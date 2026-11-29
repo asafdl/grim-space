@@ -5,7 +5,7 @@ using GrimSpace.World.StarSystem;
 namespace GrimSpace.Run.Persistence;
 
 public sealed record RunStateSnapshotDto(
-	IReadOnlyList<ShipPersistenceDto> Ships,
+	IReadOnlyList<InventoryItemPersistenceDto> InventoryItems,
 	IReadOnlyList<PilotPersistenceDto> Pilots,
 	TutorialStateDto? Tutorial,
 	StarMapSaveDto StarMap,

@@ -7,6 +7,16 @@ namespace GrimSpace.Units;
 
 public static class ShipCatalog
 {
+	public static EType BaselineChassisFor(EOperatorClassId classId) =>
+		classId switch
+		{
+			EOperatorClassId.SpaceRanger => EType.Fighter,
+			EOperatorClassId.Support => EType.RepurposedMiner,
+			EOperatorClassId.Tank => EType.IndustrialGooper,
+			EOperatorClassId.Rogue => EType.Rogue,
+			_ => throw new ArgumentOutOfRangeException(nameof(classId), classId, null),
+		};
+
 	public static ShipSpec SpecFor(EType chassis) =>
 		chassis switch
 		{

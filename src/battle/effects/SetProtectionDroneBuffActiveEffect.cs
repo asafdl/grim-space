@@ -5,7 +5,7 @@ using GrimSpace.Core.Actions;
 
 namespace GrimSpace.Battle.Effects;
 
-public sealed class SetProtectionDroneBuffActiveEffect(string targetId, bool active)
+public sealed class SetProtectionDroneBuffActiveEffect(string targetId, ProtectionDroneBuff? status)
 	: IEffect<BattleWorld, ActorRuntime>
 {
 	private ProtectionDroneBuff? _previous;
@@ -14,11 +14,10 @@ public sealed class SetProtectionDroneBuffActiveEffect(string targetId, bool act
 	{
 		var target = world.StateOf(targetId);
 		_previous = target.StatusOf<ProtectionDroneBuff>()?.DeepCopy() as ProtectionDroneBuff;
-		if (!active && _previous is null)
+		if (status is null && _previous is null)
 			return [];
 
 		target.RemoveStatus<ProtectionDroneBuff>();
-		ProtectionDroneBuff? status = active ? new ProtectionDroneBuff() : null;
 		if (status is not null)
 			target.Statuses.Add(status);
 		return [new Record<ProtectionDroneChangedFacts>(new(actorId, targetId, status?.DeepCopy()))];

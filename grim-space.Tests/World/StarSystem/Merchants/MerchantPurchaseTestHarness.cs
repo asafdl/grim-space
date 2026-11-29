@@ -42,6 +42,8 @@ internal static class MerchantPurchaseTestHarness
 			ShipCatalog.FullFighterLoadout());
 		registry.Register(ship, State.PlayerFleetUnitId);
 		map = map.Fork();
+		registry = map.ItemInventory!;
+		ship = registry.Get(shipId);
 
 		var runtimes = new ActorRuntimes<ActorRuntime>();
 		if (strategicGrants is not null)

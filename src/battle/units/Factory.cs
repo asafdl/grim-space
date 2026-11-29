@@ -53,7 +53,7 @@ public static class Factory
 
 		var profile = state.HeatProfile;
 		var capacity = profile.Capacity;
-		var gainMultiplier = profile.GainMultiplier;
+		var gainMultiplier = 1f;
 		var clearPerTurn = profile.ClearPerTurn;
 
 		var heatGainReductionStacks = pilot.CapabilityGrants.Count(grant =>
@@ -109,12 +109,22 @@ public static class Factory
 			capacity = ScalePercent(capacity.Value, 100 + capacityBonusPercent);
 		}
 
-		if (gainMultiplier == profile.GainMultiplier
+		if (gainMultiplier == 1f
 			&& clearPerTurn == profile.ClearPerTurn
 			&& capacity == profile.Capacity)
 			return;
 
-		state.HeatProfile = new HeatSpec(capacity, clearPerTurn, gainMultiplier);
+		var gain = (decimal)(double)gainMultiplier;
+		state.Loadout = state.Loadout with
+		{
+			InstalledAbilities = state.Loadout.InstalledAbilities
+				.Select(ability => ability.WithHeatCost(ability.Spec.HeatCost * gain))
+				.ToArray(),
+		};
+		state.Maneuverability = state.Maneuverability.WithHeatCosts(
+			state.Maneuverability.HeatPerActionPoint * gain,
+			state.Maneuverability.HeatPerManeuverPoint * gain);
+		state.HeatProfile = new HeatSpec(capacity, clearPerTurn, profile.PilotAbilityHeatCost * gain);
 	}
 
 	private static void ApplyBaseHullPenalty(State state, PilotBattleSnapshot pilot)

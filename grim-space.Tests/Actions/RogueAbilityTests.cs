@@ -13,6 +13,7 @@ using GrimSpace.Core.Actions;
 using GrimSpace.Components;
 using GrimSpace.Math.Grid;
 using GrimSpace.Run.Persistence;
+using GrimSpace.Run.Items;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
 using GrimSpace.Units.Loadouts.Abilities;
@@ -27,17 +28,8 @@ public sealed class RogueAbilityTests
 		new(EAbilityKind.RoadsWeDontNeedRoads, ESpatialOrientation.Forward);
 
 	[Fact]
-	public void RodTooltipShowsDamageAndCritMultiplierWithUntintedIcon()
+	public void CritIconIsUntinted()
 	{
-		var battle = CreateBattle(Origin + Coord.Up * 2);
-		var unit = UnitDisplayState.Capture(
-			battle.PlayerAgent.Sim.World.StateOf("player"),
-			GrimSpace.Battle.Runtime.ActorRuntime.From(null));
-
-		var tooltip = BattleHudCopy.HighVelocityRodTooltipFor(unit);
-
-		Assert.Equal("[icon: Damage, text: 70] [icon: Crit, text: x3.5]\n[icon: Heat, text: +20]", tooltip.Details);
-		Assert.Contains("Crit when hitting hull", tooltip.Body);
 		var icon = HudTooltipIconCatalog.Resolve(nameof(Icon.Crit));
 		Assert.Equal("res://assets/ui/battle/crit.png", icon.Path);
 		Assert.False(icon.TintIcon);
@@ -125,6 +117,99 @@ public sealed class RogueAbilityTests
 		var distant = CreateBattle(Origin + Coord.Up * 5).PlayerAgent.Sim;
 		Assert.True(distant.TryEnqueue(new HighVelocityRodAction("player", ESpatialOrientation.Dorsal)));
 		Assert.Equal(200, distant.World.StateOf("enemy").CurrentHullPoints);
+	}
+
+	[Fact]
+	public void RodCore_AppliesToBothMounts()
+	{
+		var ship = ShipInstance.FromCatalog("player", EType.Rogue);
+		var mount = new AbilityMount(EAbilityKind.HighVelocityRod, ESpatialOrientation.Ventral);
+		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, mount.Kind), new CoreItem(
+			"rod", ECoreKind.Weapon, 3,
+			[
+				new CoreModifier(ECoreModifierKind.RodRange, 1),
+				new CoreModifier(ECoreModifierKind.RodHullBreachDamagePercent, 50),
+				new CoreModifier(ECoreModifierKind.RodUsesPerTurn, 1),
+			], EAbilityKind.HighVelocityRod));
+		var sim = CreateBattle(Origin - Coord.Up * 5, enemyHull: 1000, ship: ship).PlayerAgent.Sim;
+		var state = sim.World.StateOf("player");
+		Assert.Equal(2, state.UsesRemaining(mount));
+		Assert.True(sim.TryEnqueue(new HighVelocityRodAction("player", mount.Facet)));
+		Assert.Equal(720, sim.World.StateOf("enemy").CurrentHullPoints);
+		Assert.Equal(1, state.UsesRemaining(mount));
+		Assert.Equal(2, state.UsesRemaining(new AbilityMount(EAbilityKind.HighVelocityRod, ESpatialOrientation.Dorsal)));
+
+		var restored = SaveDtoMapper.RestoreBattleUnitState(SaveDtoMapper.CaptureBattleUnitState(state));
+		Assert.Equal(state.FindInstalled(mount.Kind, mount.Facet)!.Spec, restored.FindInstalled(mount.Kind, mount.Facet)!.Spec);
+	}
+
+	[Fact]
+	public void TeleportCore_ChangesExactDistanceAndCooldownButNotHeat()
+	{
+		var ship = ShipInstance.FromCatalog("player", EType.Rogue);
+		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, JumpMount.Kind), new CoreItem(
+			"jump", ECoreKind.Weapon, 2,
+			[
+				new CoreModifier(ECoreModifierKind.TeleportRange, -1),
+				new CoreModifier(ECoreModifierKind.TeleportCooldownReduction, 1),
+			], EAbilityKind.RoadsWeDontNeedRoads));
+		var sim = CreateBattle(new Coord(1, 1, 1), ship: ship).PlayerAgent.Sim;
+		Assert.False(sim.TryEnqueue(new RoadsWeDontNeedRoadsAction("player", Origin + Coord.Up * 4)));
+		Assert.True(sim.TryEnqueue(new RoadsWeDontNeedRoadsAction("player", Origin + Coord.Up * 3)));
+		var state = sim.World.StateOf("player");
+		Assert.Equal(20, state.Heat);
+		Assert.Equal(2, state.CooldownRemaining(JumpMount));
+	}
+
+	[Fact]
+	public void TeleportHeat_CombinesMountedAndGlobalCoresAndUndoes()
+	{
+		var ship = ShipInstance.FromCatalog("player", EType.Rogue);
+		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, JumpMount.Kind), new CoreItem(
+			"jump", ECoreKind.Weapon, 1,
+			[new CoreModifier(ECoreModifierKind.AbilityHeatGainPercent, -20)],
+			EAbilityKind.RoadsWeDontNeedRoads));
+		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Generator), new CoreItem(
+			"generator", ECoreKind.Generator, 1,
+			[new CoreModifier(ECoreModifierKind.HeatGainPercent, -20)]));
+		var sim = CreateBattle(new Coord(1, 1, 1), ship: ship).PlayerAgent.Sim;
+
+		Assert.True(sim.TryEnqueue(new RoadsWeDontNeedRoadsAction("player", Origin + Coord.Up * 4)));
+		Assert.Equal(13, sim.World.StateOf("player").Heat);
+		Assert.True(sim.TryUndoLast());
+		Assert.Equal(0, sim.World.StateOf("player").Heat);
+	}
+
+	[Fact]
+	public void MovementHeatModifiers_ApplyIndependentlyAndSurviveWorldSave()
+	{
+		var ship = ShipInstance.FromCatalog("player", EType.Rogue);
+		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Generator), new CoreItem(
+			"generator", ECoreKind.Generator, 2,
+			[
+				new CoreModifier(ECoreModifierKind.MovementHeatGainPercent, -50),
+				new CoreModifier(ECoreModifierKind.ManeuverHeatGainPercent, 100),
+			]));
+		var battle = CreateBattle(new Coord(1, 1, 1), ship: ship);
+		var registry = new PersistenceRegistry();
+		var restored = SaveDtoMapper.RestoreBattleWorld(
+			SaveDtoMapper.CaptureBattleWorld(battle.Engine.World, registry), registry);
+		var state = restored.StateOf("player");
+		var runtime = battle.Engine.ActorRuntimes.For("player");
+		Assert.Equal(5m, state.Maneuverability.HeatPerActionPoint);
+		Assert.Equal(10m, state.Maneuverability.HeatPerManeuverPoint);
+
+		var movement = Assert.IsType<HeatChangeEffect>(
+			MoveDef.Instance.Resolve(new MoveStepAction("player"), restored, runtime)[0]);
+		movement.Apply(restored, runtime, "player");
+		Assert.Equal(5, state.Heat);
+		movement.Undo(restored, runtime, "player");
+
+		var turn = Assert.IsType<HeatChangeEffect>(
+			HeadingDef.Instance.Resolve(
+				new HeadingTurnAction("player", GrimSpace.Units.Maneuvering.EHeadingTurn.YawRight), restored, runtime)[0]);
+		turn.Apply(restored, runtime, "player");
+		Assert.Equal(10, state.Heat);
 	}
 
 	[Fact]
@@ -350,9 +435,9 @@ public sealed class RogueAbilityTests
 	private static BattleOrchestrator CreateBattle(
 		Coord enemyPosition, int enemyHull = 200, int shields = 0,
 		IReadOnlySet<Coord>? blocked = null, int temporaryShields = 0,
-		IReadOnlyList<EChassisBuffOffer>? buffs = null)
+		IReadOnlyList<EChassisBuffOffer>? buffs = null, ShipInstance? ship = null)
 	{
-		var ship = ShipInstance.FromCatalog("player", EType.Rogue);
+		ship ??= ShipInstance.FromCatalog("player", EType.Rogue);
 		if (buffs is not null)
 			ship.Loadout = ChassisBuffCatalog.Apply(ship.Spec, ship.Loadout, buffs);
 		var player = Factory.Create(

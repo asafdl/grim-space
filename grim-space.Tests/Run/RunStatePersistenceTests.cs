@@ -2,6 +2,7 @@ using GrimSpace.Battle;
 using GrimSpace.Battle.Encounter;
 using GrimSpace.Math.Grid;
 using GrimSpace.Run;
+using GrimSpace.Run.Items;
 using GrimSpace.Tutorials;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
@@ -119,6 +120,46 @@ public sealed class RunStatePersistenceTests
 		Assert.Equal(
 			battle.Engine.World.UnitRegistry.Ids.Order(),
 			restoredWorld.UnitRegistry.Ids.Order());
+	}
+
+	[Fact]
+	public void Snapshot_RoundTripsStashedAndMountedCoreItems()
+	{
+		using var run = RunTestKit.CreateFighterSupportRun();
+		var ship = run.ItemInventory.Get(run.GetFieldedShipIds().First());
+		var mount = ship.Loadout.InstalledAbilities
+			.Single(ability => ability.Kind == EAbilityKind.LightningCannon)
+			.Mount;
+		var mountedCore = new CoreItem(
+			"mounted-lightning-core",
+			ECoreKind.Weapon,
+			1,
+			[ new CoreModifier(ECoreModifierKind.WeaponDamageUpgradeTier, 1) ],
+			EAbilityKind.LightningCannon);
+		run.ItemInventory.Register(mountedCore, State.PlayerFleetUnitId);
+		run.ItemInventory.EquipCore(mountedCore.Id, ship.Id, new CoreSlot(ECoreKind.Weapon, mount.Kind));
+		var stashedCore = new CoreItem(
+			"stashed-shield-core",
+			ECoreKind.Shield,
+			2,
+			[
+				new CoreModifier(ECoreModifierKind.ShieldFlatPoints, 30),
+				new CoreModifier(ECoreModifierKind.ShieldPercent, 15),
+			]);
+		run.ItemInventory.Register(stashedCore, State.PlayerFleetUnitId);
+		var registry = PersistenceRegistry.CreateDefault();
+
+		var snapshot = run.CaptureSnapshot(registry);
+		using var restored = State.FromSnapshot(snapshot, registry);
+
+		var restoredMounted = Assert.IsType<CoreItem>(
+			restored.ItemInventory.GetItem("mounted-lightning-core"));
+		Assert.True(mountedCore.Matches(restoredMounted));
+		var restoredStashed = Assert.IsType<CoreItem>(
+			restored.ItemInventory.GetItem("stashed-shield-core"));
+		Assert.True(stashedCore.Matches(restoredStashed));
+		Assert.True(restored.ItemInventory.IsPlayerOwned("mounted-lightning-core"));
+		Assert.True(restored.ItemInventory.IsPlayerOwned("stashed-shield-core"));
 	}
 
 	[Fact]

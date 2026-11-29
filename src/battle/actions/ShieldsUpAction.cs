@@ -72,7 +72,7 @@ public sealed class ShieldsUpDef
 		var delay = FollowUpDelayTicks;
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerAbilityUse),
+			new HeatChangeEffect(world.StateOf(actorId).HeatProfile.PilotAbilityHeatCost),
 			new GrantTemporaryShieldPercentOfFaceMaxEffect(
 				grantId,
 				PilotSkillPercents.ShieldsUp.TemporaryShieldPercentOfFaceMax),

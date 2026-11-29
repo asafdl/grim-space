@@ -11,4 +11,5 @@ public sealed record BattleStatusDto(
 	int DamagePending = 0,
 	FaceShieldDto? Remaining = null,
 	string? GrantId = null,
-	int Stacks = 0);
+	int Stacks = 0,
+	int? DamageTakenPercent = null);

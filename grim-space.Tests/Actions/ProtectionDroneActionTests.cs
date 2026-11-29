@@ -7,6 +7,8 @@ using GrimSpace.Battle.Statuses;
 using GrimSpace.Battle.Units;
 using GrimSpace.Core.Actions;
 using GrimSpace.Math.Grid;
+using GrimSpace.Run.Items;
+using GrimSpace.Run.Persistence;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
 using GrimSpace.Units.Loadouts.Abilities;
@@ -77,23 +79,23 @@ public sealed class ProtectionDroneActionTests
 		var world = battle.Engine.World;
 		var runtime = battle.Engine.ActorRuntimes.For(PlayerId);
 		var replay = new ReplayState(new Dictionary<string, State> { [AllyId] = ally.State });
-		var grant = new SetProtectionDroneBuffActiveEffect(AllyId, active: true);
+		var grant = new SetProtectionDroneBuffActiveEffect(AllyId, new ProtectionDroneBuff(72));
 		var activated = Assert.IsType<Record<ProtectionDroneChangedFacts>>(
 			Assert.Single(grant.Apply(world, runtime, PlayerId))).Value;
 
 		Assert.Equal(PlayerId, activated.SourceId);
 		Assert.Equal(AllyId, activated.TargetId);
-		Assert.IsType<ProtectionDroneBuff>(activated.Status);
+		Assert.Equal(72, Assert.IsType<ProtectionDroneBuff>(activated.Status).DamageTakenPercent);
 		grant.Undo(world, runtime, PlayerId);
 		Assert.False(ally.State.Has<ProtectionDroneBuff>());
 
 		replay.ApplyProtectionDrone(activated);
-		Assert.True(replay.StateOf(AllyId).Has<ProtectionDroneBuff>());
+		Assert.Equal(72, replay.StateOf(AllyId).StatusOf<ProtectionDroneBuff>()!.DamageTakenPercent);
 		replay.ApplyProtectionDrone(activated);
 		Assert.Single(replay.StateOf(AllyId).Statuses.OfType<ProtectionDroneBuff>());
 
 		grant.Apply(world, runtime, PlayerId);
-		var expiry = new SetProtectionDroneBuffActiveEffect(AllyId, active: false);
+		var expiry = new SetProtectionDroneBuffActiveEffect(AllyId, null);
 		var expired = Assert.IsType<Record<ProtectionDroneChangedFacts>>(
 			Assert.Single(expiry.Apply(world, runtime, AllyId))).Value;
 		Assert.Null(expired.Status);
@@ -107,8 +109,39 @@ public sealed class ProtectionDroneActionTests
 	public void ClearingMissingBuffEmitsNoDroneFact()
 	{
 		var (_, _, battle) = BattleWithAlly();
-		Assert.Empty(new SetProtectionDroneBuffActiveEffect(AllyId, active: false).Apply(
+		Assert.Empty(new SetProtectionDroneBuffActiveEffect(AllyId, null).Apply(
 			battle.Engine.World, battle.Engine.ActorRuntimes.For(PlayerId), AllyId));
+	}
+
+	[Fact]
+	public void ProtectionDroneCore_AppliesAdjustedValuesToAllyAndSurvivesSave()
+	{
+		var ship = ShipInstance.FromCatalog(PlayerId, EType.RepurposedMiner);
+		var mount = ship.Loadout.InstalledAbilities.Single(a => a.Kind == EAbilityKind.ProtectionDrone).Mount;
+		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, mount.Kind), new CoreItem(
+			"drone", ECoreKind.Weapon, 3,
+			[
+				new CoreModifier(ECoreModifierKind.ProtectionDroneDamageReductionPercent, 20),
+				new CoreModifier(ECoreModifierKind.ProtectionDroneDuration, 1),
+				new CoreModifier(ECoreModifierKind.ProtectionDroneCooldownReduction, 1),
+			], EAbilityKind.ProtectionDrone));
+		var (player, ally, battle) = BattleWithAlly(ship);
+		var world = battle.Engine.World;
+		var runtime = battle.Engine.ActorRuntimes.For(PlayerId);
+		Assert.True(BattleTestApply.TryApplyOne(ProtectionDroneDef.Instance.Bind(PlayerId, AllyId), world, runtime, PlayerId));
+		Assert.Equal(72, ally.State.StatusOf<ProtectionDroneBuff>()!.DamageTakenPercent);
+		Assert.Equal(3, player.State.CooldownRemaining(mount));
+		Assert.Contains(world.ActivationRoundLists.EntriesFor(AllyId), entry =>
+			entry.Action is ClearProtectionDroneBuffAction && entry.RoundsRemaining == 3);
+		var restored = SaveDtoMapper.RestoreBattleUnitState(SaveDtoMapper.CaptureBattleUnitState(ally.State));
+		Assert.Equal(72, restored.StatusOf<ProtectionDroneBuff>()!.DamageTakenPercent);
+		var display = GrimSpace.Battle.Player.UnitDisplayState.Capture(ally.State, runtime);
+		Assert.Contains("28%", Assert.Single(BattleStatusDisplay.Capture(display)).Tooltip.Body);
+
+		BattleTestApply.CommitActivationRoundEndPasses(battle, AllyId, 2);
+		Assert.True(ally.State.Has<ProtectionDroneBuff>());
+		BattleTestApply.CommitActivationRoundEndPasses(battle, AllyId, 1);
+		Assert.False(ally.State.Has<ProtectionDroneBuff>());
 	}
 
 	[Fact]
@@ -178,10 +211,10 @@ public sealed class ProtectionDroneActionTests
 			action => action is ProtectionDroneAction);
 	}
 
-	private static (Unit Player, Unit Ally, BattleOrchestrator Battle) BattleWithAlly()
+	private static (Unit Player, Unit Ally, BattleOrchestrator Battle) BattleWithAlly(ShipInstance? ship = null)
 	{
 		var player = Factory.Create(
-			ShipInstance.FromCatalog(PlayerId, EType.RepurposedMiner),
+			ship ?? ShipInstance.FromCatalog(PlayerId, EType.RepurposedMiner),
 			ETeam.Player,
 			new Coord(5, 5, 5),
 			BattleAgentFactory.Create(EBattleAgentKind.Player));

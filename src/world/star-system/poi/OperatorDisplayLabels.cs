@@ -36,18 +36,8 @@ public static class OperatorDisplayLabels
 			_ => EOperatorRoleIndicator.None,
 		};
 
-	public static string MerchantRole(EMerchantCatalog catalog) => catalog switch
-	{
-		EMerchantCatalog.Ships => "Ship Broker",
-		EMerchantCatalog.Healing => throw new ArgumentException(
-			"Healing stations do not use merchant role labels.",
-			nameof(catalog)),
-		_ => throw new ArgumentOutOfRangeException(nameof(catalog), catalog, null),
-	};
-
 	public static string MerchantRole(EMerchantSubtype subtype) => subtype switch
 	{
-		EMerchantSubtype.Ships => "Ship Broker",
 		EMerchantSubtype.Pilots => "Pilot Broker",
 		EMerchantSubtype.BlackMarket => "Black Market",
 		_ => throw new ArgumentOutOfRangeException(nameof(subtype), subtype, null),

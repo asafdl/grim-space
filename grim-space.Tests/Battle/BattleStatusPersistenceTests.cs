@@ -58,32 +58,32 @@ public sealed class BattleStatusPersistenceTests
 		Assert.Null(restored.HeatProfile.Capacity);
 		Assert.False(restored.HeatProfile.Participates);
 		Assert.Equal(0, restored.HeatProfile.ClearPerTurn);
-		Assert.Equal(1f, restored.HeatProfile.GainMultiplier);
+		Assert.Equal(20m, restored.HeatProfile.PilotAbilityHeatCost);
 	}
 
 	[Fact]
 	public void RoundTrip_RestoresProtectionDroneBuff()
 	{
 		var state = BattleTestFixture.Player(Coord.Zero).State;
-		state.Statuses.Add(new ProtectionDroneBuff());
+		state.Statuses.Add(new ProtectionDroneBuff(72));
 
 		var restored = SaveDtoMapper.RestoreBattleUnitState(SaveDtoMapper.CaptureBattleUnitState(state));
 
-		Assert.IsType<ProtectionDroneBuff>(Assert.Single(restored.Statuses));
+		Assert.Equal(72, Assert.IsType<ProtectionDroneBuff>(Assert.Single(restored.Statuses)).DamageTakenPercent);
 	}
 
 	[Fact]
 	public void TimelineRoundTrip_RehydratesProtectionDroneFactStatus()
 	{
 		var registry = PersistenceRegistry.CreateDefault();
-		var status = new ProtectionDroneBuff();
+		var status = new ProtectionDroneBuff(72);
 		var written = registry.Write(
 			new GrimSpace.Core.Actions.Record<GrimSpace.Battle.Effects.ProtectionDroneChangedFacts>(
 				new("player", "ally", status)));
 
 		var restored = Assert.IsType<GrimSpace.Core.Actions.Record<GrimSpace.Battle.Effects.ProtectionDroneChangedFacts>>(
 			registry.Read(written));
-		Assert.IsType<ProtectionDroneBuff>(restored.Value.Status);
+		Assert.Equal(72, Assert.IsType<ProtectionDroneBuff>(restored.Value.Status).DamageTakenPercent);
 	}
 
 	[Fact]

@@ -100,7 +100,7 @@ public sealed class ScrapDroneSwarmDef
 		var damage = ((IAreaDamage)swarm).Damage;
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerAbilityUse),
+			new HeatChangeEffect(installed.Spec.HeatCost),
 			.. AttackEffects.Area(
 				world,
 				action.ActorId,

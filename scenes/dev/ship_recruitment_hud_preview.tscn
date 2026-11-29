@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dqm04dd2858l8"]
 
 [ext_resource type="Script" path="res://src/presentation/dev/hud/ShipRecruitmentHudPreview.cs" id="1_script"]
 
-[node name="ShipRecruitmentHudPreview" type="Control"]
+[node name="ShipRecruitmentHudPreview" type="Control" unique_id=1982512209]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

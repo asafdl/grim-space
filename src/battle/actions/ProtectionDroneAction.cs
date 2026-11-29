@@ -102,8 +102,8 @@ public sealed class ProtectionDroneDef
 		var targetId = action.TargetId;
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerAbilityUse),
-			new SetProtectionDroneBuffActiveEffect(targetId, active: true),
+			new HeatChangeEffect(installed.Spec.HeatCost),
+			new SetProtectionDroneBuffActiveEffect(targetId, new ProtectionDroneBuff(spec.DamageTakenPercent)),
 			new ScheduleActivationRoundEffect(
 				EUnitActivationPhase.End,
 				spec.BuffDurationEndPasses,

@@ -132,6 +132,17 @@ public sealed class SaveGamePersistenceTests
 	}
 
 	[Fact]
+	public void SaveLoadResult_RejectsPreviousFormatVersion()
+	{
+		var document = SaveGameDocument.Create("0.1.0", "map", new { marker = "version" })
+			with { FormatVersion = 16 };
+
+		Assert.Equal(
+			LoadResult.UnsupportedFormat,
+			SaveLoadResult.Classify(SaveStorageResult.Success, document));
+	}
+
+	[Fact]
 	public void SaveLoadResult_CanApplyExplicitGameVersionPolicy()
 	{
 		var document = SaveGameDocument.Create("2.0.0", "map", new { marker = "version" });

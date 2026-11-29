@@ -30,6 +30,15 @@ public sealed class RunPilotRegistry : IPilotSkillRosterReader
 	public IReadOnlyList<Pilot> Assigned =>
 		_pilotsById.Values.Where(pilot => !string.IsNullOrEmpty(pilot.AssignedShipId)).ToArray();
 
+	internal RunPilotRegistry CloneForFork()
+	{
+		var clone = new RunPilotRegistry();
+		foreach (var (id, pilot) in _pilotsById)
+			clone._pilotsById.Add(id, pilot);
+		clone._lastDeployment.AddRange(_lastDeployment);
+		return clone;
+	}
+
 	internal IReadOnlyList<PilotPersistenceDto> CaptureSnapshot() =>
 		_pilotsById.Values
 			.Select(pilot => pilot.ToPersistence(_lastDeployment.IndexOf(pilot.Id)))

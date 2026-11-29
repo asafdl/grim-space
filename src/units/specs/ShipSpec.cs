@@ -14,6 +14,7 @@ public abstract class ShipSpec
 	public abstract int Initiative { get; }
 	public abstract int DefaultBaseHullPoints { get; }
 	public abstract FaceShieldPoints DefaultBaseShieldPoints { get; }
+	public virtual int ShieldRegenerationPerTurn => 0;
 	public abstract ManeuverabilitySpec Maneuverability { get; }
 	public virtual HeatSpec Heat => HeatSpec.Standard;
 	public abstract IReadOnlyList<WeaponSlot> Slots { get; }

@@ -69,7 +69,7 @@ public sealed class RoadsWeDontNeedRoadsDef
 			throw new InvalidOperationException("Roads? We Don't Need Roads spec missing.");
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerAbilityUse),
+			new HeatChangeEffect(installed.Spec.HeatCost),
 			new MoveEffect(jump.Destination),
 			new MountCooldownEffect(installed.Mount, spec.CooldownTurns),
 		];

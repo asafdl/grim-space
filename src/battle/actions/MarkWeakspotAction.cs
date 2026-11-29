@@ -100,7 +100,7 @@ public sealed class MarkWeakspotDef
 		var targetId = action.TargetId;
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerAbilityUse),
+			new HeatChangeEffect(world.StateOf(actorId).HeatProfile.PilotAbilityHeatCost),
 			new SetMarkWeakspotDebuffEffect(targetId, action.Face, active: true),
 			new SetMarkWeakspotCooldownEffect(PilotSkillPercents.MarkWeakspot.CooldownTurns),
 			new ScheduleActivationRoundEffect(

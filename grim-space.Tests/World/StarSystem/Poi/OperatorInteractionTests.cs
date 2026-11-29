@@ -10,7 +10,7 @@ public sealed class OperatorInteractionTests
 {
 	[Theory]
 	[InlineData(EMerchantSubtype.Pilots)]
-	[InlineData(EMerchantSubtype.Ships)]
+	[InlineData(EMerchantSubtype.BlackMarket)]
 	public void Merchant_RequiresAndPreservesSubtype(EMerchantSubtype subtype)
 	{
 		var interaction = new OperatorInteraction(EFacilityOperatorRole.Merchant, subtype);
@@ -32,22 +32,7 @@ public sealed class OperatorInteractionTests
 		Assert.Throws<ArgumentException>(() =>
 			new OperatorInteraction(
 				EFacilityOperatorRole.HealingStation,
-				EMerchantSubtype.Ships));
-	}
-
-	[Theory]
-	[InlineData(EMerchantCatalog.Ships, EMerchantSubtype.Ships)]
-	public void LegacyMerchantTemplate_MapsCatalogToSubtype(
-		EMerchantCatalog catalog,
-		EMerchantSubtype expected)
-	{
-		var facilityOperator = new FacilityOperator(
-			"Rook",
-			EFacilityOperatorRole.Merchant,
-			"Operator",
-			catalog);
-
-		Assert.Equal(expected, facilityOperator.Interaction.MerchantSubtype);
+				EMerchantSubtype.Pilots));
 	}
 
 	[Fact]
@@ -56,7 +41,7 @@ public sealed class OperatorInteractionTests
 		var poi = new TestPointOfInterest();
 		var baseInteraction = new OperatorInteraction(
 			EFacilityOperatorRole.Merchant,
-			EMerchantSubtype.Ships);
+			EMerchantSubtype.Pilots);
 		poi.OperatorTemporaryRoles.Grant(
 			"facility",
 			"Rook",

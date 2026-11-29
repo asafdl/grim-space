@@ -25,7 +25,7 @@ public sealed class FacilitySceneWiringTests
 	{
 		var scene = File.ReadAllText(RepoPath("scenes/market.tscn"));
 		Assert.Contains(NodeDeclaration(TradeHub.MarketOperatorSceneSlotId), scene);
-		Assert.Contains(NodeDeclaration(TradeHub.ShipMerchantSceneSlotId), scene);
+		Assert.Contains(NodeDeclaration(TradeHub.MarketOperatorSceneSlotId09), scene);
 		Assert.Contains("FacilityOperatorButtonView.cs", scene);
 	}
 

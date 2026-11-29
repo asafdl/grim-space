@@ -46,6 +46,8 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 	private string? _pilotId;
 	private Control? _identityEditArea;
 	private Action? _cancelIdentityEdit;
+	private Control? _inventoryView;
+	private bool _inventoryVisible;
 
 	public event Action<string, EPilotSkillId>? SkillLearnRequested;
 	public event Action<string, int>? PilotCycleRequested;
@@ -84,6 +86,25 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 
 	public bool IsOpen => _shell.IsOpen;
 
+	public void SetInventoryView(Control inventoryView, bool initiallyVisible = false)
+	{
+		ArgumentNullException.ThrowIfNull(inventoryView);
+		if (_shell.IsOpen || _inventoryView is not null
+			|| inventoryView.GetParent() is not null)
+			throw new InvalidOperationException("Set an unparented inventory control before opening the character sheet.");
+
+		_inventoryView = inventoryView;
+		_inventoryVisible = initiallyVisible;
+		_shell.SetPanelMinimumSize(new Vector2(1360, 850));
+		_shell.SetDismissOnBackdropClick(false);
+	}
+
+	public Control CloseAnchor => _shell.CloseAnchor;
+
+	public void SetCloseRequestHandler(Func<bool> handler) => _shell.SetCloseRequestHandler(handler);
+
+	internal void SetFooterCenterContent(Control content) => _shell.SetFooterCenterContent(content);
+
 	public void Close()
 	{
 		_cancelIdentityEdit = null;
@@ -115,10 +136,10 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 		_cancelIdentityEdit = null;
 		_identityEditArea = null;
 		_dismissPopup.Hide();
-		_shell.Open("Character Sheet");
+		_shell.Open(_inventoryVisible ? "FLEET INVENTORY" : "Character Sheet");
 		_shell.SetHeader(HudHeaderMode.Close);
 		_shell.SetBackHandler(null);
-		_shell.SetFooter(
+		_shell.SetFooter(_inventoryView is not null && !canDismiss ? [] :
 		[
 			new HudAction(
 				"Dismiss",
@@ -126,7 +147,12 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 				ShowDismissConfirm,
 				enabled: canDismiss),
 		]);
-		_shell.SetBody(BuildBody(pilot, canCyclePilots, assignedShip));
+		if (_inventoryView?.GetParent() is { } parent)
+			parent.RemoveChild(_inventoryView);
+		var body = BuildBody(pilot, canCyclePilots, assignedShip);
+		_shell.SetBody(body);
+		if (_inventoryView is not null)
+			body.SizeFlagsVertical = SizeFlags.ExpandFill;
 	}
 
 	private void ShowDismissConfirm(BaseButton anchor)
@@ -145,12 +171,57 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			SizeFlagsVertical = SizeFlags.ExpandFill,
 		};
-		body.AddThemeConstantOverride("separation", 18);
+		body.AddThemeConstantOverride("separation", _inventoryView is null ? 18 : 8);
 		body.AddChild(BuildIdentityRail(pilot, canCyclePilots, assignedShip));
-		body.AddChild(new VSeparator());
+		Control divider = _inventoryView is null
+			? new VSeparator()
+			: HudWidgets.CreateCenteredDivider(
+				440f, HudPalettes.WithAlpha(HudPalettes.BlueCyan.Secondary, 0.55f));
+		body.AddChild(divider);
 		var skills = BuildTree(pilot);
 		skills.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		body.AddChild(skills);
+		if (_inventoryView is not { } inventory)
+		{
+			body.AddChild(skills);
+			return body;
+		}
+		var content = new VBoxContainer
+		{
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ExpandFill,
+		};
+		skills.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+		var skillScroll = new ScrollContainer
+		{
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ExpandFill,
+			HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+		};
+		ModalShell.ApplyScrollBarPalette(skillScroll, HudPalettes.BlueCyan);
+		var skillMargin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+		skillMargin.AddThemeConstantOverride("margin_top", 8);
+		skillMargin.AddChild(skills);
+		skillScroll.AddChild(skillMargin);
+		content.AddChild(skillScroll);
+		content.AddChild(inventory);
+		void SetView(bool showInventory)
+		{
+			if (inventory.IsInsideTree())
+				skills.CustomMinimumSize = new Vector2(inventory.GetCombinedMinimumSize().X, 0);
+			_inventoryVisible = showInventory;
+			skillScroll.Visible = !_inventoryVisible;
+			inventory.Visible = _inventoryVisible;
+			_shell.SetBodyScrollingEnabled(false);
+			_shell.SetHeader(
+				HudHeaderMode.Back,
+				() => SetView(!_inventoryVisible),
+				_inventoryVisible ? "Character" : "Inventory");
+			_shell.SetTitle(_inventoryVisible ? "FLEET INVENTORY" : "Character Sheet");
+		}
+		SetView(_inventoryVisible);
+		body.AddChild(content);
+		body.Ready += () =>
+			skills.CustomMinimumSize = new Vector2(inventory.GetCombinedMinimumSize().X, 0);
 		return body;
 	}
 

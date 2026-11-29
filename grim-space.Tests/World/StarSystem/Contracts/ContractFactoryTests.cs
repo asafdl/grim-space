@@ -116,7 +116,7 @@ public sealed class ContractFactoryTests(StarMapFixture maps)
 			Destination: new BlackMarketFacilityDestination(
 				poi.Id,
 				"missing-facility"),
-			MerchantSubtype: EMerchantSubtype.Ships);
+			MerchantSubtype: EMerchantSubtype.Pilots);
 
 		Assert.Throws<ArgumentException>(() =>
 			ContractFactory.Build(map, "lead-invalid-destination", EContractKind.Lead, args));

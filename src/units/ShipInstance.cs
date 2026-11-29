@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using GrimSpace.Math.Grid;
 using GrimSpace.Run.Items;
 using GrimSpace.Units.Enums;
@@ -9,18 +10,23 @@ namespace GrimSpace.Units;
 
 public sealed class ShipInstance : IItem
 {
+	private readonly Dictionary<CoreSlot, CoreItem> _mountedCores;
+	private readonly IReadOnlyDictionary<CoreSlot, CoreItem> _mountedCoresView;
+
 	public string Id { get; }
 	public ShipSpec Spec { get; }
 	public ShipLoadout Loadout { get; set; }
 	public int CurrentHullPoints { get; set; }
 	public FaceShieldPoints CurrentShieldPoints { get; set; }
+	public IReadOnlyDictionary<CoreSlot, CoreItem> MountedCores => _mountedCoresView;
 
 	public ShipInstance(
 		string id,
 		ShipSpec spec,
 		ShipLoadout loadout,
 		int currentHullPoints,
-		FaceShieldPoints currentShieldPoints)
+		FaceShieldPoints currentShieldPoints,
+		IEnumerable<KeyValuePair<CoreSlot, CoreItem>>? mountedCores = null)
 	{
 		ArgumentException.ThrowIfNullOrEmpty(id);
 		ArgumentNullException.ThrowIfNull(spec);
@@ -32,6 +38,20 @@ public sealed class ShipInstance : IItem
 		Loadout = loadout;
 		CurrentHullPoints = currentHullPoints;
 		CurrentShieldPoints = currentShieldPoints;
+		_mountedCores = [];
+		_mountedCoresView = new ReadOnlyDictionary<CoreSlot, CoreItem>(_mountedCores);
+		if (mountedCores is null)
+			return;
+
+		foreach (var (slot, core) in mountedCores)
+		{
+			ArgumentNullException.ThrowIfNull(core);
+			EnsureCoreFitsSlot(spec, slot, core);
+			if (core.Id == Id || _mountedCores.Values.Any(existing => existing.Id == core.Id))
+				throw new ArgumentException($"Ship '{Id}' contains duplicate item ID '{core.Id}'.", nameof(mountedCores));
+			if (!_mountedCores.TryAdd(slot, core.Clone()))
+				throw new ArgumentException($"Ship '{Id}' has more than one core in slot '{slot}'.", nameof(mountedCores));
+		}
 	}
 
 	public static ShipInstance FromCatalog(string id, EType chassis) =>
@@ -41,7 +61,238 @@ public sealed class ShipInstance : IItem
 		new(id, spec, loadout, loadout.BaseHullPoints, loadout.BaseShieldPoints.Clone());
 
 	public ShipInstance Clone() =>
-		new(Id, Spec, Loadout.DeepCopy(), CurrentHullPoints, CurrentShieldPoints.Clone());
+		new(
+			Id,
+			Spec,
+			Loadout.DeepCopy(),
+			CurrentHullPoints,
+			CurrentShieldPoints.Clone(),
+			_mountedCores);
+
+	IItem IItem.Clone() => Clone();
+
+	internal ShipInstance WithCoreAtSlot(CoreSlot slot, CoreItem? core)
+	{
+		var updated = new Dictionary<CoreSlot, CoreItem>(_mountedCores);
+		if (core is null)
+			updated.Remove(slot);
+		else
+		{
+			EnsureCoreFitsSlot(Spec, slot, core);
+			updated[slot] = core;
+		}
+
+		return new ShipInstance(
+			Id,
+			Spec,
+			Loadout.DeepCopy(),
+			CurrentHullPoints,
+			CurrentShieldPoints.Clone(),
+			updated);
+	}
+
+	public ShipCombatConfiguration CreateCombatConfiguration()
+	{
+		var installed = Loadout.InstalledAbilities.ToDictionary(ability => ability.Mount);
+		var shieldFlatPoints = 0;
+		var shieldPercent = new PercentStack();
+		var hullFlatPoints = 0;
+		var hullPercent = new PercentStack();
+		var heatCapacityPercent = new PercentStack();
+		var heatRecoveryPercent = new PercentStack();
+		var overdriveDamagePercent = new PercentStack();
+		var weaponDamageModifiers = new List<CoreModifier>();
+		var heatModifiers = new List<CoreModifier>();
+		var globalHeat = new PercentStack();
+		var movementHeat = new PercentStack();
+		var maneuverHeat = new PercentStack();
+		var actionPoints = 0;
+		var maneuverPoints = 0;
+		var initiative = 0;
+		var shieldRegeneration = Spec.ShieldRegenerationPerTurn;
+
+		foreach (var (slot, core) in _mountedCores)
+		{
+			if (core.Kind == ECoreKind.Weapon)
+			{
+				var kind = slot.AbilityKind
+					?? throw new InvalidOperationException($"Weapon core '{core.Id}' has no target ability.");
+				var matchingAbilities = installed.Values.Where(ability => ability.Kind == kind).ToArray();
+				if (matchingAbilities.Length == 0)
+					throw new InvalidOperationException(
+						$"Weapon core '{core.Id}' targets missing ability '{kind}' on ship '{Id}'.");
+
+				foreach (var ability in matchingAbilities)
+				{
+					var damageTier = ability.DamageUpgradeTier
+						+ core.Modifiers
+							.Where(modifier => modifier.Kind == ECoreModifierKind.WeaponDamageUpgradeTier)
+							.Sum(modifier => modifier.Value);
+					var rangeTier = ability.RangeUpgradeTier
+						+ core.Modifiers
+							.Where(modifier => modifier.Kind == ECoreModifierKind.WeaponRangeUpgradeTier)
+							.Sum(modifier => modifier.Value);
+					if (damageTier > ability.Spec.MaxDamageUpgrades || rangeTier > ability.Spec.MaxRangeUpgrades)
+						throw new InvalidOperationException(
+							$"Weapon core '{core.Id}' exceeds the upgrade limits for ability '{kind}'.");
+
+					var abilityModifiers = ability.AbilityModifiers.Concat(core.Modifiers.Where(modifier =>
+						modifier.IsMountedAbilityModifier())).ToArray();
+					installed[ability.Mount] = new InstalledAbility(
+						ability.Kind, ability.MountedOn, damageTier, rangeTier, abilityModifiers);
+				}
+			}
+
+			foreach (var modifier in core.Modifiers)
+			{
+				// TODO: Consider refactoring this switch to make modifier application more modular.
+				switch (modifier.Kind)
+				{
+					case ECoreModifierKind.WeaponDamageUpgradeTier or ECoreModifierKind.WeaponRangeUpgradeTier
+						when core.Kind == ECoreKind.Weapon:
+						break;
+					case var _ when core.Kind == ECoreKind.Weapon && modifier.IsMountedAbilityModifier():
+						break;
+					case ECoreModifierKind.ShieldFlatPoints:
+						shieldFlatPoints += modifier.Value;
+						break;
+					case ECoreModifierKind.ShieldPercent:
+						shieldPercent = shieldPercent.Add(modifier.Value);
+						break;
+					case ECoreModifierKind.HullFlatPoints:
+						hullFlatPoints += modifier.Value;
+						break;
+					case ECoreModifierKind.HullPercent:
+						hullPercent = hullPercent.Add(modifier.Value);
+						break;
+					case ECoreModifierKind.HeatCapacityPercent:
+						heatCapacityPercent = heatCapacityPercent.Add(modifier.Value);
+						break;
+					case ECoreModifierKind.HeatRecoveryPercent:
+						heatRecoveryPercent = heatRecoveryPercent.Add(modifier.Value);
+						break;
+					case ECoreModifierKind.OverdriveDamagePercent:
+						overdriveDamagePercent = overdriveDamagePercent.Add(modifier.Value);
+						break;
+					case ECoreModifierKind.WeaponDamagePercent:
+						weaponDamageModifiers.Add(new CoreModifier(ECoreModifierKind.AbilityDamagePercent, modifier.Value));
+						break;
+					case ECoreModifierKind.ActionPoints:
+						actionPoints += modifier.Value;
+						break;
+					case ECoreModifierKind.ManeuverPoints:
+						maneuverPoints += modifier.Value;
+						break;
+					case ECoreModifierKind.Initiative:
+						initiative += modifier.Value;
+						break;
+					case ECoreModifierKind.ShieldRegenerationPerTurn:
+						shieldRegeneration += modifier.Value;
+						break;
+					case ECoreModifierKind.HeatGainPercent:
+						globalHeat = globalHeat.Add(modifier.Value);
+						heatModifiers.Add(new CoreModifier(ECoreModifierKind.AbilityHeatGainPercent, modifier.Value));
+						break;
+					case ECoreModifierKind.MovementHeatGainPercent:
+						movementHeat = movementHeat.Add(modifier.Value);
+						break;
+					case ECoreModifierKind.ManeuverHeatGainPercent:
+						maneuverHeat = maneuverHeat.Add(modifier.Value);
+						break;
+					default:
+						throw new InvalidOperationException(
+							$"Modifier '{modifier.Kind}' is not valid for {core.Kind} core '{core.Id}'.");
+				}
+			}
+		}
+
+		if (shieldRegeneration < 0)
+			throw new InvalidOperationException("Shield regeneration cannot be negative after core modifiers.");
+
+		var chassisTotals = ChassisBuffCatalog.Sum(Loadout.Buffs);
+		var abilities = Loadout.InstalledAbilities
+			.Select(ability =>
+			{
+				var mounted = installed[ability.Mount];
+				return weaponDamageModifiers.Count == 0 && heatModifiers.Count == 0
+					? mounted
+					: new InstalledAbility(
+						mounted.Kind,
+						mounted.MountedOn,
+						mounted.DamageUpgradeTier,
+						mounted.RangeUpgradeTier,
+						mounted.AbilityModifiers.Concat(weaponDamageModifiers).Concat(heatModifiers).ToArray());
+			})
+			.ToArray();
+		var baseline = ShipLoadout.Create(
+			Spec,
+			Loadout.BaseHullPoints,
+			Loadout.BaseShieldPoints,
+			abilities,
+			Loadout.ShieldUpgradeTiers,
+			Loadout.HullUpgradeTier,
+			Loadout.Buffs);
+		var shields = baseline.BaseShieldPoints.Clone();
+		foreach (ESpatialOrientation face in Enum.GetValues<ESpatialOrientation>())
+			shields[face] = System.Math.Max(
+				0,
+				shieldPercent.Scale(shields[face] + shieldFlatPoints));
+		var effectiveOverdriveDamage = ShipLoadout.BaselineOverdriveDamageBonusPercent
+			+ PercentStack.FromPercent(
+				baseline.OverdriveDamageBonusPercent - ShipLoadout.BaselineOverdriveDamageBonusPercent)
+			.Combine(overdriveDamagePercent)
+			.ToPercent();
+		var effectiveLoadout = baseline with
+		{
+			BaseHullPoints = System.Math.Max(0, hullPercent.Scale(baseline.BaseHullPoints + hullFlatPoints)),
+			BaseShieldPoints = shields,
+			OverdriveDamageBonusPercent = effectiveOverdriveDamage,
+		};
+		var currentHull = System.Math.Max(
+			0,
+			CurrentHullPoints + effectiveLoadout.BaseHullPoints - Loadout.BaseHullPoints);
+		var currentShields = CurrentShieldPoints.Clone();
+		foreach (ESpatialOrientation face in Enum.GetValues<ESpatialOrientation>())
+		{
+			var delta = effectiveLoadout.BaseShieldPoints[face] - Loadout.BaseShieldPoints[face];
+			currentShields[face] = System.Math.Max(0, currentShields[face] + delta);
+		}
+
+		var hullChanged = effectiveLoadout.BaseHullPoints != Loadout.BaseHullPoints;
+		var shieldsChanged = !effectiveLoadout.BaseShieldPoints.Matches(Loadout.BaseShieldPoints);
+		var totalActionPoints = chassisTotals.CurrentActionPoints + actionPoints;
+		var totalManeuverPoints = chassisTotals.CurrentManeuverPoints + maneuverPoints;
+		var maneuverability = totalActionPoints == 0 && totalManeuverPoints == 0
+			? Spec.Maneuverability
+			: Spec.Maneuverability.WithBudgets(
+				Spec.Maneuverability.BaseActionPoints + totalActionPoints,
+				Spec.Maneuverability.BaseManeuverPoints + totalManeuverPoints);
+		if (!globalHeat.IsNeutral || !movementHeat.IsNeutral || !maneuverHeat.IsNeutral)
+			maneuverability = maneuverability.WithHeatCosts(
+				maneuverability.HeatPerActionPoint * globalHeat.Combine(movementHeat).Multiplier,
+				maneuverability.HeatPerManeuverPoint * globalHeat.Combine(maneuverHeat).Multiplier);
+		var heatCapacity = chassisTotals.HeatCapacityPercent.Combine(heatCapacityPercent);
+		var heatRecovery = chassisTotals.HeatRecoveryPercent.Combine(heatRecoveryPercent);
+		var heat = Spec.Heat;
+		if (heat.Participates && (!heatCapacity.IsNeutral || !heatRecovery.IsNeutral))
+		{
+			heat = new GrimSpace.Units.Heat.HeatSpec(
+				System.Math.Max(0, heatCapacity.Scale(Spec.Heat.EffectiveCapacity)),
+				System.Math.Max(0, heatRecovery.Scale(Spec.Heat.ClearPerTurn)),
+				Spec.Heat.PilotAbilityHeatCost);
+		}
+
+		return new ShipCombatConfiguration(
+			effectiveLoadout,
+			currentHull,
+			currentShields,
+			Spec.Initiative + initiative,
+			maneuverability,
+			heat,
+			shieldRegeneration,
+			hullChanged ? Loadout.BaseHullPoints : null,
+			shieldsChanged ? Loadout.BaseShieldPoints.Clone() : null);
+	}
 
 	public int MissingHullPoints =>
 		System.Math.Max(0, Loadout.BaseHullPoints - CurrentHullPoints);
@@ -87,7 +338,7 @@ public sealed class ShipInstance : IItem
 		if (MissingHullPoints <= 0)
 			return false;
 
-		after = new ShipInstance(Id, Spec, Loadout, Loadout.BaseHullPoints, CurrentShieldPoints.Clone());
+		after = new ShipInstance(Id, Spec, Loadout, Loadout.BaseHullPoints, CurrentShieldPoints.Clone(), _mountedCores);
 		return true;
 	}
 
@@ -101,7 +352,7 @@ public sealed class ShipInstance : IItem
 		foreach (ESpatialOrientation face in Enum.GetValues<ESpatialOrientation>())
 			shields[face] = Loadout.BaseShieldPoints[face];
 
-		after = new ShipInstance(Id, Spec, Loadout, CurrentHullPoints, shields);
+		after = new ShipInstance(Id, Spec, Loadout, CurrentHullPoints, shields, _mountedCores);
 		return true;
 	}
 
@@ -113,7 +364,7 @@ public sealed class ShipInstance : IItem
 
 		var shields = CurrentShieldPoints.Clone();
 		shields[face] = Loadout.BaseShieldPoints[face];
-		after = new ShipInstance(Id, Spec, Loadout, CurrentHullPoints, shields);
+		after = new ShipInstance(Id, Spec, Loadout, CurrentHullPoints, shields, _mountedCores);
 		return true;
 	}
 
@@ -126,7 +377,7 @@ public sealed class ShipInstance : IItem
 		var updatedLoadout = Loadout.WithUpgradedBaseShields(Spec, face);
 		var shields = CurrentShieldPoints.Clone();
 		shields[face] = updatedLoadout.BaseShieldPoints[face];
-		after = new ShipInstance(Id, Spec, updatedLoadout, CurrentHullPoints, shields);
+		after = new ShipInstance(Id, Spec, updatedLoadout, CurrentHullPoints, shields, _mountedCores);
 		return true;
 	}
 
@@ -142,7 +393,8 @@ public sealed class ShipInstance : IItem
 			Spec,
 			updatedLoadout,
 			updatedLoadout.BaseHullPoints,
-			CurrentShieldPoints.Clone());
+			CurrentShieldPoints.Clone(),
+			_mountedCores);
 		return true;
 	}
 
@@ -153,7 +405,8 @@ public sealed class ShipInstance : IItem
 		try
 		{
 			var updatedLoadout = Loadout.WithInstalledAbility(Spec, installed);
-			after = new ShipInstance(Id, Spec, updatedLoadout, CurrentHullPoints, CurrentShieldPoints.Clone());
+			after = new ShipInstance(
+				Id, Spec, updatedLoadout, CurrentHullPoints, CurrentShieldPoints.Clone(), _mountedCores);
 			return true;
 		}
 		catch (ArgumentException)
@@ -169,11 +422,12 @@ public sealed class ShipInstance : IItem
 		if (installed is null || installed.DamageUpgradeTier >= installed.Spec.MaxDamageUpgrades)
 			return false;
 
-		var updatedLoadout = Loadout.WithReplacedMount(
+		var updatedLoadout = Loadout.WithReplacedAbility(
 			Spec,
 			mount,
 			installed.WithDamageUpgradeTier(installed.DamageUpgradeTier + 1));
-		after = new ShipInstance(Id, Spec, updatedLoadout, CurrentHullPoints, CurrentShieldPoints.Clone());
+		after = new ShipInstance(
+			Id, Spec, updatedLoadout, CurrentHullPoints, CurrentShieldPoints.Clone(), _mountedCores);
 		return true;
 	}
 
@@ -184,11 +438,12 @@ public sealed class ShipInstance : IItem
 		if (installed is null || installed.RangeUpgradeTier >= installed.Spec.MaxRangeUpgrades)
 			return false;
 
-		var updatedLoadout = Loadout.WithReplacedMount(
+		var updatedLoadout = Loadout.WithReplacedAbility(
 			Spec,
 			mount,
 			installed.WithRangeUpgradeTier(installed.RangeUpgradeTier + 1));
-		after = new ShipInstance(Id, Spec, updatedLoadout, CurrentHullPoints, CurrentShieldPoints.Clone());
+		after = new ShipInstance(
+			Id, Spec, updatedLoadout, CurrentHullPoints, CurrentShieldPoints.Clone(), _mountedCores);
 		return true;
 	}
 
@@ -201,11 +456,12 @@ public sealed class ShipInstance : IItem
 			|| targetTier > installed.Spec.MaxDamageUpgrades)
 			return false;
 
-		var updatedLoadout = Loadout.WithReplacedMount(
+		var updatedLoadout = Loadout.WithReplacedAbility(
 			Spec,
 			mount,
 			installed.WithDamageUpgradeTier(targetTier));
-		after = new ShipInstance(Id, Spec, updatedLoadout, CurrentHullPoints, CurrentShieldPoints.Clone());
+		after = new ShipInstance(
+			Id, Spec, updatedLoadout, CurrentHullPoints, CurrentShieldPoints.Clone(), _mountedCores);
 		return true;
 	}
 
@@ -218,11 +474,12 @@ public sealed class ShipInstance : IItem
 			|| targetTier > installed.Spec.MaxRangeUpgrades)
 			return false;
 
-		var updatedLoadout = Loadout.WithReplacedMount(
+		var updatedLoadout = Loadout.WithReplacedAbility(
 			Spec,
 			mount,
 			installed.WithRangeUpgradeTier(targetTier));
-		after = new ShipInstance(Id, Spec, updatedLoadout, CurrentHullPoints, CurrentShieldPoints.Clone());
+		after = new ShipInstance(
+			Id, Spec, updatedLoadout, CurrentHullPoints, CurrentShieldPoints.Clone(), _mountedCores);
 		return true;
 	}
 
@@ -238,7 +495,8 @@ public sealed class ShipInstance : IItem
 			Spec,
 			updatedLoadout,
 			updatedLoadout.BaseHullPoints,
-			CurrentShieldPoints.Clone());
+			CurrentShieldPoints.Clone(),
+			_mountedCores);
 		return true;
 	}
 
@@ -255,7 +513,7 @@ public sealed class ShipInstance : IItem
 		var updatedLoadout = Loadout.WithMaxShieldUpgradeTier(Spec, face, targetTier);
 		var shields = CurrentShieldPoints.Clone();
 		shields[face] = updatedLoadout.BaseShieldPoints[face];
-		after = new ShipInstance(Id, Spec, updatedLoadout, CurrentHullPoints, shields);
+		after = new ShipInstance(Id, Spec, updatedLoadout, CurrentHullPoints, shields, _mountedCores);
 		return true;
 	}
 
@@ -277,8 +535,29 @@ public sealed class ShipInstance : IItem
 		var updatedLoadout = Loadout.WithMaxShieldUpgradeTier(Spec, face, targetTier);
 		var shields = CurrentShieldPoints.Clone();
 		shields[face] = updatedLoadout.BaseShieldPoints[face];
-		after = new ShipInstance(Id, Spec, updatedLoadout, CurrentHullPoints, shields);
+		after = new ShipInstance(Id, Spec, updatedLoadout, CurrentHullPoints, shields, _mountedCores);
 		return true;
 	}
 
+	private static void EnsureCoreFitsSlot(ShipSpec spec, CoreSlot slot, CoreItem core)
+	{
+		if (!Enum.IsDefined(slot.Kind) || slot.Kind != core.Kind)
+			throw new ArgumentException($"Core '{core.Id}' does not fit slot '{slot}'.", nameof(core));
+
+		if (slot.Kind == ECoreKind.Weapon)
+		{
+			if (slot.AbilityKind is not { } kind
+				|| !spec.Slots.Any(weaponSlot => weaponSlot.Mount.Kind == kind)
+				|| core.AbilityKind != kind)
+				throw new ArgumentException(
+					$"Weapon core '{core.Id}' is incompatible with slot '{slot}' on chassis '{spec.Chassis}'.",
+					nameof(core));
+		}
+		else if (slot.AbilityKind is not null)
+		{
+			throw new ArgumentException(
+				$"Non-weapon core slot '{slot.Kind}' cannot target an ability.",
+				nameof(slot));
+		}
+	}
 }

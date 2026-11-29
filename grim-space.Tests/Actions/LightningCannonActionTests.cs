@@ -7,11 +7,13 @@ using GrimSpace.Battle.World;
 using GrimSpace.Math.Grid;
 using GrimSpace.Pilots;
 using GrimSpace.Units;
+using GrimSpace.Run.Items;
 using GrimSpace.Units.Enums;
 using GrimSpace.Units.Specs;
 using GrimSpace.Battle.Encounter;
 using GrimSpace.Battle.Player;
 using GrimSpace.Battle.Spatial;
+using GrimSpace.Battle.Statuses;
 using GrimSpace.Battle.Units;
 
 namespace GrimSpace.Tests.Actions;
@@ -39,6 +41,36 @@ public sealed class LightningCannonActionTests
 
 		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(new LightningCannonAction(PlayerId)));
 		Assert.True(durabilityBefore > TotalDurability(battle.PlayerAgent.Sim.StateOf<ActorState>(BattleTestFixture.FirstEnemyId(battle))));
+	}
+
+	[Fact]
+	public void CoreDamageIsAppliedBeforePilotDamage()
+	{
+		var playerPos = new Coord(5, 5, 5);
+		var battle = TurnOrchestrationTests.CreateOrchestrator(
+			playerPos, TurnOrchestrationTests.EnemyInLightningCannonLine(playerPos));
+		var ship = ShipInstance.FromCatalog(PlayerId, EType.Fighter);
+		var mount = ship.Loadout.InstalledAbilities
+			.Single(ability => ability.Kind == GrimSpace.Units.Loadouts.Abilities.EAbilityKind.LightningCannon).Mount;
+		var core = new CoreItem(
+			"weapon", ECoreKind.Weapon, 3,
+			[
+				new CoreModifier(ECoreModifierKind.AbilityDamageFlat, 50),
+				new CoreModifier(ECoreModifierKind.AbilityDamagePercent, 20),
+				new CoreModifier(ECoreModifierKind.WeaponDamagePercent, 20),
+			], mount.Kind);
+		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, mount.Kind), core);
+		var world = battle.PlayerAgent.Sim.World;
+		world.StateOf(PlayerId).Loadout = ship.CreateCombatConfiguration().Loadout;
+		world.StateOf(PlayerId).Statuses.Add(new OutgoingDamageBonus());
+		var target = world.StateOf(BattleTestFixture.FirstEnemyId(battle));
+		target.CurrentHullPoints = 1000;
+		foreach (var face in Enum.GetValues<ESpatialOrientation>())
+			target.CurrentShieldPoints[face] = 0;
+
+		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(new LightningCannonAction(PlayerId)));
+
+		Assert.Equal(615, battle.PlayerAgent.Sim.StateOf<ActorState>(target.Id).CurrentHullPoints);
 	}
 
 	[Fact]

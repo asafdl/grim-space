@@ -75,7 +75,7 @@ public sealed class HighVelocityRodDef
 		var cells = AffectedCells(rod, world);
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerAbilityUse),
+			new HeatChangeEffect(installed.Spec.HeatCost),
 			.. AttackEffects.Area(
 				world,
 				rod.ActorId,

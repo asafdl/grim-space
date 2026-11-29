@@ -40,7 +40,7 @@ public sealed class CyberJunkieHeatClearTests
 
 		Assert.Equal(expectedClear, unit.State.HeatProfile.ClearPerTurn);
 		Assert.Equal(baselineClear, spawn.Ship.Spec.Heat.ClearPerTurn);
-		Assert.Equal(spawn.Ship.Spec.Heat.GainMultiplier, unit.State.HeatProfile.GainMultiplier);
+		Assert.Equal(spawn.Ship.Spec.Heat.PilotAbilityHeatCost, unit.State.HeatProfile.PilotAbilityHeatCost);
 	}
 
 	[Fact]

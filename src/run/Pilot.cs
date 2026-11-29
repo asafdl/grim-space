@@ -123,14 +123,14 @@ public sealed class Pilot
 			0);
 	}
 
-	public static Pilot FromRecruitProfile(string? assignedShipId, PilotRecruitProfile profile)
+	public static Pilot FromRecruitProfile(string? assignedShipId, PilotRecruitProfile profile, string? id = null)
 	{
 		if (assignedShipId is not null)
 			ArgumentException.ThrowIfNullOrEmpty(assignedShipId);
 		ArgumentNullException.ThrowIfNull(profile);
 
 		return new Pilot(
-			TypedIdGenerator.NextId("pilot"),
+			id ?? TypedIdGenerator.NextId("pilot"),
 			profile.Name,
 			profile.Nickname,
 			profile.PortraitId,

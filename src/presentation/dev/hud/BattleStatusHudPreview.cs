@@ -9,6 +9,7 @@ using GrimSpace.Math.Grid;
 using GrimSpace.Pilots;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
+using GrimSpace.Units.Loadouts.Abilities;
 using GrimSpace.Units.Loadouts.Defenses;
 
 namespace GrimSpace.Presentation.Dev.Hud;
@@ -60,7 +61,7 @@ public sealed partial class BattleStatusHudPreview : Control
 			_player.Statuses.Add(BattleStatusMaterializer.Create(capability));
 		_player.StatusOf<ReactiveShields>()!.Stacks = 3;
 		_player.Overdrive = true;
-		_player.Statuses.Add(new ProtectionDroneBuff());
+		_player.Statuses.Add(new ProtectionDroneBuff(ProtectionDroneSpec.Baseline.DamageTakenPercent));
 		_player.Statuses.Add(ShieldBrace.CreateStatus(
 			_player.Id, ESpatialOrientation.Forward, new FaceShieldPoints(), 42));
 		TemporaryShields.GrantPerFace(_player, "first", 10);
@@ -95,7 +96,7 @@ public sealed partial class BattleStatusHudPreview : Control
 		var unit = UnitDisplayState.Capture(state, new ActorRuntime());
 		_hud.ApplyPilotPortrait(_inspecting ? null : "robot_v1:42");
 		_hud.ApplyResources(unit.CurrentActionPoints, unit.BaseActionPoints, unit.CurrentManeuverPoints, unit.BaseManeuverPoints, unit);
-		_hud.ApplyDefenses(unit.CurrentHullPoints, unit.BaseHullPoints, unit.CurrentShieldPoints, unit.Loadout.BaseShieldPoints);
+		_hud.ApplyDefenses(unit.CurrentHullPoints, unit.BaseHullPoints, unit.CurrentShieldPoints, unit.Loadout.BaseShieldPoints, unit.ShieldRegenerationPerTurn);
 		_hud.ApplyMainActions(EPlayerMode.Move, false, unit, AbilityLegality.Empty);
 		_hud.ApplyCommands(_inspecting, false, false, false, false, false);
 		_hud.StatusBar.Apply(unit);

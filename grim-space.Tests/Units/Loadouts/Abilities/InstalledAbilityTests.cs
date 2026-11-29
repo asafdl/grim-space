@@ -44,6 +44,18 @@ public sealed class InstalledAbilityTests
 	}
 
 	[Fact]
+	public void SameKindWithDifferentStaticProperties_IsRejected()
+	{
+		var spec = RepurposedMinerSpec.Instance;
+		Assert.Throws<ArgumentException>(() => ShipLoadout.Create(
+			spec, spec.DefaultBaseHullPoints, spec.DefaultBaseShieldPoints,
+			[
+				new InstalledAbility(EAbilityKind.ScrapDroneSwarm, ESpatialOrientation.Port),
+				new InstalledAbility(EAbilityKind.ScrapDroneSwarm, ESpatialOrientation.Starboard, damageUpgradeTier: 1),
+			]));
+	}
+
+	[Fact]
 	public void EachFacetMount_YieldsIndependentRuntime()
 	{
 		var snapshot = ShipInstance.FromCatalog("miner-a", EType.RepurposedMiner);

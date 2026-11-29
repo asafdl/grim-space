@@ -28,6 +28,7 @@ public sealed partial class BattlePortraitShieldBar : Control
 
 	private readonly int[] _current = new int[Faces.Length];
 	private readonly int[] _max = new int[Faces.Length];
+	private int _regenerationPerTurn;
 	private BattleHudTooltipContent _tooltip =
 		BattleHudCopy.ShieldsTooltip(ESpatialOrientation.Forward, 0, 0);
 
@@ -38,8 +39,9 @@ public sealed partial class BattlePortraitShieldBar : Control
 		TooltipText = _tooltip.TriggerText;
 	}
 
-	public void Set(FaceShieldPoints current, FaceShieldPoints max)
+	public void Set(FaceShieldPoints current, FaceShieldPoints max, int regenerationPerTurn)
 	{
+		_regenerationPerTurn = regenerationPerTurn;
 		Visible = max.MaxOnAnyFace > 0;
 		for (var i = 0; i < Faces.Length; i++)
 		{
@@ -60,7 +62,8 @@ public sealed partial class BattlePortraitShieldBar : Control
 		_tooltip = BattleHudCopy.ShieldsTooltip(
 			Faces[faceIndex],
 			_current[faceIndex],
-			_max[faceIndex]);
+			_max[faceIndex],
+			_regenerationPerTurn);
 		return _tooltip.TriggerText;
 	}
 

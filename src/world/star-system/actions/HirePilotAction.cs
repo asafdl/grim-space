@@ -1,5 +1,6 @@
 using GrimSpace.Core.Actions;
 using GrimSpace.Core.Engine;
+using GrimSpace.Core.Ids;
 using GrimSpace.World.StarSystem.Contracts;
 using GrimSpace.World.StarSystem.Units;
 using GrimSpace.World.StarSystem.Effects;
@@ -15,6 +16,9 @@ public sealed record HirePilotAction(
 	LeadSaleMerchantEndpoint Endpoint,
 	int Slot) : IAction<StarMap, ActorRuntime>
 {
+	public string PilotId { get; init; } = TypedIdGenerator.NextId("pilot");
+	public string ShipId { get; init; } = TypedIdGenerator.NextId("ship");
+
 	public IActionDef<IAction, StarMap, ActorRuntime, IEffect<StarMap, ActorRuntime>> Definition =>
 		HirePilotActionDef.Instance;
 }
@@ -43,7 +47,7 @@ public sealed class HirePilotActionDef
 			return false;
 		if (fleet.State.CurrentEngagement?.Phase == EEngagementPhase.Engaged)
 			return false;
-		if (world.PilotRegistry is { CanRegister: false })
+		if (!PilotHireCommittedEffect.CanApply(world, hire.ActorId, hire.PilotId, hire.ShipId, candidate.Profile))
 			return false;
 
 		return world.PlayerResources.CanApply(cost.Negate());
@@ -65,7 +69,7 @@ public sealed class HirePilotActionDef
 		[
 			new ChangeResourceEffect(TransactionSource.MerchantPurchase, cost.Negate()),
 			new MarkLeadPilotHireSlotPurchasedEffect(contractId, hire.Slot),
-			new PilotHireCommittedEffect(committed),
+			new PilotHireCommittedEffect(committed, hire.PilotId, hire.ShipId),
 		];
 	}
 

@@ -14,4 +14,5 @@ public sealed record ShipPersistenceDto(
 	int HullUpgradeTier,
 	IReadOnlyList<InstalledAbilityDto> InstalledAbilities,
 	string? OwnerId,
-	IReadOnlyList<EChassisBuffOffer> ChassisBuffs);
+	IReadOnlyList<EChassisBuffOffer> ChassisBuffs,
+	IReadOnlyList<MountedCorePersistenceDto> MountedCores);

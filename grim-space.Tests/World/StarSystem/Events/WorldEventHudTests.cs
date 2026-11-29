@@ -181,9 +181,9 @@ public sealed class WorldEventHudTests
 			enqueued);
 
 		hud.RequestAccept();
-		Assert.Equal(
-			new AcceptDistressRecruitAction(RunState.PlayerFleetUnitId, pending.Id),
-			enqueued);
+		var accept = Assert.IsType<AcceptDistressRecruitAction>(enqueued);
+		Assert.Equal(RunState.PlayerFleetUnitId, accept.ActorId);
+		Assert.Equal(pending.Id, accept.PendingId);
 	}
 
 	[Fact]

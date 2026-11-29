@@ -132,11 +132,11 @@ public sealed class GoopGunDef
 
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerAbilityUse),
+			new HeatChangeEffect(installed.Spec.HeatCost),
 			new AddHazardEffect(hazard),
 			new MoveEffect(recoilTo),
 			new MountCooldownEffect(installed.Mount, goopGun.UnavailableTurns + 1),
-			new ScheduleActionEffect(2, new RemoveHazardAction(action.ActorId, action.GoopHazardId)),
+			new ScheduleActionEffect(goopGun.DurationTicks, new RemoveHazardAction(action.ActorId, action.GoopHazardId)),
 		];
 	}
 

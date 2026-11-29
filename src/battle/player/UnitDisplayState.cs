@@ -42,7 +42,8 @@ public sealed record UnitDisplayState(
 	bool ShieldBraceUsedThisTurn = false,
 	bool HeatVentsUsedThisTurn = false,
 	IReadOnlyList<BattleStatus>? Statuses = null,
-	int MarkWeakspotCooldownRemaining = 0)
+	int MarkWeakspotCooldownRemaining = 0,
+	int ShieldRegenerationPerTurn = 0)
 {
 	public static UnitDisplayState Capture(State state, ActorRuntime runtime) =>
 		new(
@@ -78,7 +79,8 @@ public sealed record UnitDisplayState(
 			state.ShieldBraceUsedThisTurn,
 			state.HeatVentsUsedThisTurn,
 			state.Statuses.Select(status => status.DeepCopy()).ToArray(),
-			state.MarkWeakspotCooldownRemaining);
+			state.MarkWeakspotCooldownRemaining,
+			state.ShieldRegenerationPerTurn);
 
 	public bool ShieldBraceActive => Statuses?.OfType<ShieldBraceStatus>().Any() == true;
 
@@ -135,6 +137,7 @@ public sealed record UnitDisplayState(
 			CurrentManeuverPoints = CurrentManeuverPoints,
 			CurrentHullPoints = CurrentHullPoints,
 			CurrentShieldPoints = shields,
+			ShieldRegenerationPerTurn = ShieldRegenerationPerTurn,
 			FuelRemaining = FuelRemaining,
 			Projectile = Projectile,
 			Maneuverability = Maneuverability,

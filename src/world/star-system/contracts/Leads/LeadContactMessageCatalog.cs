@@ -45,9 +45,8 @@ public static class LeadContactMessageCatalog
 	private static string MerchandiseLabel(EMerchantSubtype subtype) =>
 		subtype switch
 		{
-			EMerchantSubtype.Ships => "ships",
 			EMerchantSubtype.Pilots => "pilots",
-			EMerchantSubtype.BlackMarket => "pilots and ships",
+			EMerchantSubtype.BlackMarket => "pilots",
 			_ => throw new ArgumentOutOfRangeException(nameof(subtype), subtype, null),
 		};
 }

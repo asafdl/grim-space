@@ -2,6 +2,5 @@ namespace GrimSpace.World.StarSystem.Merchants;
 
 public enum EMerchantCatalog
 {
-	Ships,
-	Healing,
+	Healing = 1,
 }

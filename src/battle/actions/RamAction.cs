@@ -77,10 +77,10 @@ public sealed class RamDef
 			return false;
 
 		var installed = state.FindInstalled(EAbilityKind.Ram, action.MountedOn);
-		if (installed is null || state.MountRuntimeFor(installed.Mount).UsesRemaining <= 0)
+		if (installed?.Spec is not RamSpec ram || state.MountRuntimeFor(installed.Mount).UsesRemaining <= 0)
 			return false;
 
-		return TryFindTarget(world, action.ActorId, out _, out _);
+		return TryFindTarget(world, action.ActorId, out _, out _, ram.Range);
 	}
 
 	public IReadOnlyList<IEffect<BattleWorld, ActorRuntime>> Resolve(
@@ -99,7 +99,7 @@ public sealed class RamDef
 		var impactCells = new HashSet<Coord> { world.StateOf(targetId).Position }.ToFrozenSet();
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerAbilityUse),
+			new HeatChangeEffect(installed.Spec.HeatCost),
 			.. AttackEffects.Area(
 				world,
 				action.ActorId,

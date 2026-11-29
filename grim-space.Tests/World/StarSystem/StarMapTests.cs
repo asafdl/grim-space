@@ -106,6 +106,37 @@ public sealed class StarMapTests
 		Assert.True(world.WaitingForPlayerInput);
 	}
 
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void Fork_IsolatesRunInventoryPilotsAndIdentities(bool forSimulation)
+	{
+		using var run = GrimSpace.Run.State.CreateNewRun(42);
+		var world = run.StarSystem.Map;
+		var originalPilot = run.PilotRegistry.Assigned.First();
+		var shipId = originalPilot.AssignedShipId!;
+		var originalHull = run.ItemInventory.Get(shipId).CurrentHullPoints;
+		var originalCount = run.PilotRegistry.All.Count;
+
+		var fork = forSimulation ? world.ForkForSimulation() : world.Fork();
+
+		Assert.NotNull(fork.ItemInventory);
+		Assert.NotNull(fork.PilotRegistry);
+		Assert.NotNull(fork.PilotIdentity);
+		Assert.Equal(originalHull, fork.ItemInventory.Get(shipId).CurrentHullPoints);
+		Assert.Equal(originalCount, fork.PilotRegistry.All.Count);
+		Assert.Contains(originalPilot.Name, fork.PilotIdentity.UsedNames);
+
+		fork.ItemInventory.Get(shipId).CurrentHullPoints = 1;
+		fork.PilotRegistry.Remove(originalPilot.Id);
+		fork.PilotIdentity.Claim("fork-only-name", "fork-only-nickname");
+
+		Assert.Equal(originalHull, run.ItemInventory.Get(shipId).CurrentHullPoints);
+		Assert.True(run.PilotRegistry.TryGet(originalPilot.Id, out _));
+		Assert.DoesNotContain("fork-only-name", run.PilotIdentity.UsedNames);
+		Assert.DoesNotContain("fork-only-nickname", run.PilotIdentity.UsedNicknames);
+	}
+
 	[Fact]
 	public void Create_HasFiveDocks_NoStarDock()
 	{

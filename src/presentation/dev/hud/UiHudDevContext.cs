@@ -125,20 +125,6 @@ public sealed class UiHudDevContext
 			new LeadSaleMerchantEndpoint(contractId));
 	}
 
-	public readonly record struct BlackMarketSalePreviewSetup(
-		PilotHirePreviewSetup Pilots,
-		LeadSaleMerchantEndpoint ShipsEndpoint);
-
-	/// <summary>
-	/// Accepted pilot and ship black-market leads. Sales currently carry a single subtype, so each panel needs its own lead endpoint.
-	/// </summary>
-	public BlackMarketSalePreviewSetup PrepareBlackMarketSalePreview()
-	{
-		var pilots = PreparePilotHirePreview();
-		var shipsContractId = AcceptDevBlackMarketLead(EMerchantSubtype.Ships);
-		return new(pilots, new LeadSaleMerchantEndpoint(shipsContractId));
-	}
-
 	private string AcceptDevBlackMarketLead(EMerchantSubtype subtype)
 	{
 		// HUD dev context bumps danger for richer merchant tiers; pilot stock only exists at T0/T0.5.

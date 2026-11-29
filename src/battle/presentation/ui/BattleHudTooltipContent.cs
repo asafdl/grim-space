@@ -9,6 +9,7 @@ public enum Icon
 	Heal,
 	Hull,
 	Shield,
+	Regeneration,
 	Heat,
 	Overdrive,
 	Overheat,

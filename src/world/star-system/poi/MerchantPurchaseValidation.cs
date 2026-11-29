@@ -10,7 +10,8 @@ public static class MerchantPurchaseValidation
 		StarMap map,
 		MerchantEndpoint endpoint,
 		EMerchantSubtype subtype) =>
-		TryResolveMerchantSubtype(map, endpoint, out var resolved)
+		Enum.IsDefined(subtype)
+		&& TryResolveMerchantSubtype(map, endpoint, out var resolved)
 		&& (resolved == subtype || resolved == EMerchantSubtype.BlackMarket);
 
 	public static bool EndpointServesHealingStation(StarMap map, MerchantEndpoint endpoint) =>

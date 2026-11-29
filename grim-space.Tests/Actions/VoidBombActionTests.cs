@@ -1,11 +1,16 @@
+using System.Text.Json;
 using GrimSpace.Battle;
 using GrimSpace.Battle.Abilities;
 using GrimSpace.Battle.ActivationRound;
 using GrimSpace.Battle.Actions;
 using GrimSpace.Battle.Effects;
+using GrimSpace.Battle.Player;
 using GrimSpace.Battle.Units;
 using GrimSpace.Core.Actions;
 using GrimSpace.Math.Grid;
+using GrimSpace.Run.Items;
+using GrimSpace.Run.Persistence;
+using GrimSpace.Units;
 using GrimSpace.Units.Enums;
 using GrimSpace.Units.Loadouts.Abilities;
 
@@ -53,6 +58,94 @@ public sealed class VoidBombActionTests
 		Assert.Equal(pose.Fore, torpedo.State.Fore);
 		Assert.Equal(ETeam.Player, torpedo.Team);
 		Assert.Equal(PlayerId, torpedo.State.ParentId);
+	}
+
+	[Fact]
+	public void FireCopiesMountedCoreDamageIntoProjectile()
+	{
+		var battle = TurnOrchestrationTests.CreateOrchestrator(new Coord(5, 5, 5), new Coord(0, 0, 0));
+		var ship = ShipInstance.FromCatalog(PlayerId, EType.Fighter);
+		var mount = ship.Loadout.InstalledAbilities.Single(ability => ability.Kind == EAbilityKind.VoidBombLauncher).Mount;
+		var core = new CoreItem(
+			"launcher", ECoreKind.Weapon, 2,
+			[
+				new CoreModifier(ECoreModifierKind.AbilityDamageFlat, 30),
+				new CoreModifier(ECoreModifierKind.AbilityDamagePercent, 20),
+			], EAbilityKind.VoidBombLauncher);
+		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, mount.Kind), core);
+		battle.PlayerAgent.Sim.World.StateOf(PlayerId).Loadout = ship.CreateCombatConfiguration().Loadout;
+
+		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(VoidBombDef.Instance.Bind(PlayerId, mount.Facet)));
+
+		var torpedo = Assert.Single(UnitRegistry.For(battle.PlayerAgent.Sim.World).All,
+			unit => unit.State.Type == EType.VoidBomb);
+		Assert.Equal(156, torpedo.State.RequireProjectile().BlastDamage);
+	}
+
+	[Fact]
+	public void LauncherCore_ChangesCooldownAndSpawnedBombAcrossReplayAndSave()
+	{
+		var origin = new Coord(5, 5, 5);
+		var enemyPosition = new Coord(5, 4, 9);
+		var ship = ShipInstance.FromCatalog(PlayerId, EType.Fighter);
+		var mount = ship.Loadout.InstalledAbilities.Single(a => a.Kind == EAbilityKind.VoidBombLauncher).Mount;
+		var core = new CoreItem(
+			"launcher", ECoreKind.Weapon, 4,
+			[
+				new CoreModifier(ECoreModifierKind.VoidBombFuelTurns, 2),
+				new CoreModifier(ECoreModifierKind.VoidBombBlastRadius, 1),
+				new CoreModifier(ECoreModifierKind.VoidBombMovementActionPoints, 2),
+				new CoreModifier(ECoreModifierKind.VoidBombCooldownReduction, 5),
+			], EAbilityKind.VoidBombLauncher);
+		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, mount.Kind), core);
+		var player = Factory.Create(ship, ETeam.Player, origin, new UserExecutionAgent());
+		var battle = BattleTestFixture.BeginSimulation(player, BattleTestFixture.Enemy(enemyPosition));
+		var sim = battle.PlayerAgent.Sim;
+		var action = VoidBombDef.Instance.Bind(PlayerId, mount.Facet);
+
+		Assert.True(sim.TryEnqueue(action));
+		Assert.Equal(1, StateMountTestKit.CooldownRemaining(sim.World.StateOf(PlayerId), mount.Kind, mount.Facet));
+		Assert.Contains(enemyPosition, DetonateDef.Instance.AffectedCells(
+			sim.World, action.SpawnedUnitId, sim.World.StateOf(action.SpawnedUnitId).Position));
+		Assert.True(DetonateDef.Instance.IsLegal(new DetonateAction(action.SpawnedUnitId), sim.World, sim.RuntimeFor(PlayerId)));
+		AssertBomb(sim.World.StateOf(action.SpawnedUnitId));
+
+		sim.Reevaluate();
+		AssertBomb(sim.World.StateOf(action.SpawnedUnitId));
+		AssertBomb(sim.Fork().World.StateOf(action.SpawnedUnitId));
+		AssertBomb(sim.ReplayWorld(sim.Actions.Count).StateOf(action.SpawnedUnitId));
+
+		var movement = sim.Fork();
+		var movingBomb = movement.World.StateOf(action.SpawnedUnitId);
+		movingBomb.Position = new Coord(9, 5, 3);
+		movingBomb.Fore = Coord.Forward;
+		movingBomb.Dorsal = Coord.Up;
+		movingBomb.Starboard = Coord.Cross(Coord.Up, Coord.Forward);
+		for (var step = 0; step < 6; step++)
+			Assert.True(movement.TryEnqueue(new VoidBombMoveStepAction(action.SpawnedUnitId, ESpatialOrientation.Forward)));
+		Assert.False(movement.TryEnqueue(new VoidBombMoveStepAction(action.SpawnedUnitId, ESpatialOrientation.Forward)));
+
+		var options = PersistenceJson.CreateOptions();
+		var saved = JsonSerializer.Serialize(SaveDtoMapper.CaptureBattleUnitState(sim.World.StateOf(action.SpawnedUnitId)), options);
+		var dto = JsonSerializer.Deserialize<BattleUnitStateDto>(saved, options);
+		AssertBomb(SaveDtoMapper.RestoreBattleUnitState(Assert.IsType<BattleUnitStateDto>(dto)));
+		var launcherSaved = JsonSerializer.Serialize(SaveDtoMapper.CaptureBattleUnitState(sim.World.StateOf(PlayerId)), options);
+		var launcherDto = JsonSerializer.Deserialize<BattleUnitStateDto>(launcherSaved, options);
+		var restoredLauncher = SaveDtoMapper.RestoreBattleUnitState(Assert.IsType<BattleUnitStateDto>(launcherDto));
+		var restoredSpec = Assert.IsType<VoidBombLauncherSpec>(restoredLauncher.FindInstalled(mount.Kind, mount.Facet)!.Spec);
+		Assert.Equal(1, restoredSpec.CooldownTurns);
+		Assert.Equal(4, restoredSpec.FuelTurns);
+	}
+
+	private static void AssertBomb(State bomb)
+	{
+		Assert.Equal(4, bomb.FuelRemaining);
+		Assert.Equal(6, bomb.CurrentActionPoints);
+		Assert.Equal(6, bomb.Maneuverability.BaseActionPoints);
+		var projectile = bomb.RequireProjectile();
+		Assert.Equal(4, projectile.FuelTurns);
+		Assert.Equal(4, projectile.BlastRadius);
+		Assert.Equal(6, projectile.MovementActionPoints);
 	}
 
 	[Fact]

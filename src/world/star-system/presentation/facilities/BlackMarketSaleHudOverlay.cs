@@ -6,7 +6,7 @@ using GrimSpace.World.StarSystem.Merchants;
 
 namespace GrimSpace.World.StarSystem.Presentation.Facilities;
 
-/// <summary>One black-market sale modal with a pilot section and a ship section.</summary>
+/// <summary>Black-market pilot hiring.</summary>
 public sealed partial class BlackMarketSaleHudOverlay : Control
 {
 	private static readonly Vector2 PanelSize = new(1240f, 760f);
@@ -17,7 +17,6 @@ public sealed partial class BlackMarketSaleHudOverlay : Control
 	private string _pilotContractId = "";
 
 	public event Action<int>? HireRequested;
-	public event Action<RecruitmentOffer>? RecruitmentRequested;
 	public event Action? Closed;
 
 	public BlackMarketSaleHudOverlay()
@@ -64,36 +63,7 @@ public sealed partial class BlackMarketSaleHudOverlay : Control
 		_shell.SetBackHandler(null);
 		_shell.SetFooter([]);
 
-		var columns = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		columns.AddThemeConstantOverride("separation", HudStyles.HalfMargin);
-		columns.AddChild(CreateShopSection(
-			"Pilots",
-			PilotHireCardList.Build(_run, _pilotContractId, slot => HireRequested?.Invoke(slot))));
-		columns.AddChild(CreateShopSection(
-			"Ships",
-			ShipOfferCardList.Build(_run, offer => RecruitmentRequested?.Invoke(offer))));
-		_shell.SetBody(columns);
-	}
-
-	private static Control CreateShopSection(string heading, Control list)
-	{
-		var column = new VBoxContainer();
-		column.AddThemeConstantOverride("separation", 8);
-		column.AddChild(new Label
-		{
-			Text = heading.ToUpperInvariant(),
-			SizeFlagsHorizontal = SizeFlags.ExpandFill,
-			ThemeTypeVariation = "SectionHeading",
-		});
-		column.AddChild(list);
-
-		var card = new UiNestedContainer(UiContainerVisual.Simple)
-		{
-			SizeFlagsHorizontal = SizeFlags.ExpandFill,
-			SizeFlagsVertical = SizeFlags.ExpandFill,
-		};
-		card.SetContentPadding(0, 0, 0, 0);
-		card.SetContent(column);
-		return card;
+		_shell.SetBody(PilotHireCardList.Build(
+			_run, _pilotContractId, slot => HireRequested?.Invoke(slot)));
 	}
 }

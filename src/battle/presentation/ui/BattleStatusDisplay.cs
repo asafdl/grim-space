@@ -4,7 +4,6 @@ using GrimSpace.Battle.Units;
 using GrimSpace.Components;
 using GrimSpace.Math.Grid;
 using GrimSpace.Pilots;
-using GrimSpace.Units.Loadouts.Abilities;
 
 namespace GrimSpace.Battle.Presentation.Ui;
 
@@ -58,12 +57,12 @@ public sealed record BattleStatusDisplay(
 		IReadOnlyList<BattleStatus> statuses) =>
 		status switch
 		{
-			ProtectionDroneBuff => new(
+			ProtectionDroneBuff drone => new(
 				nameof(ProtectionDroneBuff),
 				"ProtectionDrone",
 				status.Polarity,
 				null,
-				BattleHudCopy.ProtectionDroneTooltipFor(ProtectionDroneSpec.Baseline)),
+				new HudTooltipContent("Protection Drone", $"Reduce damage from each hit by {100 - drone.DamageTakenPercent}%.")),
 			MarkWeakspotDebuff mark => new(
 				nameof(MarkWeakspotDebuff),
 				"Crit",

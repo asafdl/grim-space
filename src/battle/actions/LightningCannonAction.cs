@@ -99,7 +99,7 @@ public sealed class LightningCannonDef
 		var chain = ChainLightning.Resolve(world, action.ActorId, lightningCannon, action.MountedOn);
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerAbilityUse),
+			new HeatChangeEffect(installed.Spec.HeatCost),
 			.. AttackEffects.Chain(
 				world,
 				action.ActorId,

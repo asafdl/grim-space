@@ -204,34 +204,103 @@ public static class SaveDtoMapper
 					installed.MountedOn,
 					installed.Kind,
 					installed.DamageUpgradeTier,
-					installed.RangeUpgradeTier))
+					installed.RangeUpgradeTier,
+					installed.AbilityModifiers))
 				.ToArray(),
 			OwnerId = ownerId,
 			ChassisBuffs = loadout.Buffs.ToArray(),
+			MountedCores = ship.MountedCores
+				.Select(pair => new MountedCorePersistenceDto(pair.Key, CaptureCoreItem(pair.Value)))
+				.ToArray(),
 		});
+	}
+
+	public static InventoryItemPersistenceDto CaptureInventoryItem(IItem item, string ownerId)
+	{
+		ArgumentNullException.ThrowIfNull(item);
+		ArgumentException.ThrowIfNullOrEmpty(ownerId);
+		return item switch
+		{
+			ShipInstance ship => new InventoryItemPersistenceDto(ownerId, CaptureShip(ship, ownerId), null),
+			CoreItem core => new InventoryItemPersistenceDto(ownerId, null, CaptureCoreItem(core)),
+			_ => throw new NotSupportedException(
+				$"Inventory item type '{item.GetType().FullName}' cannot be persisted."),
+		};
+	}
+
+	public static IItem RestoreInventoryItem(InventoryItemPersistenceDto dto)
+	{
+		ArgumentNullException.ThrowIfNull(dto);
+		if ((dto.Ship is null) == (dto.Core is null))
+			throw new InvalidDataException("Inventory item must contain exactly one item payload.");
+		return dto.Ship is { } ship
+			? RestoreShip(ship)
+			: RestoreCoreItem(dto.Core!);
+	}
+
+	public static CoreItemPersistenceDto CaptureCoreItem(CoreItem core)
+	{
+		ArgumentNullException.ThrowIfNull(core);
+		return new CoreItemPersistenceDto(
+			core.Id,
+			core.Kind,
+			core.Tier,
+			core.AbilityKind,
+			core.Modifiers.ToArray());
+	}
+
+	public static CoreItem RestoreCoreItem(CoreItemPersistenceDto dto)
+	{
+		ArgumentNullException.ThrowIfNull(dto);
+		try
+		{
+			return new CoreItem(dto.Id, dto.Kind, dto.Tier, dto.Modifiers, dto.AbilityKind);
+		}
+		catch (ArgumentException exception)
+		{
+			throw new InvalidDataException($"Saved core item '{dto.Id}' is invalid.", exception);
+		}
 	}
 
 	public static ShipInstance RestoreShip(ShipPersistenceDto dto)
 	{
 		ArgumentNullException.ThrowIfNull(dto);
-		var spec = ShipCatalog.SpecFor(dto.Chassis);
-		var installed = dto.InstalledAbilities
-			.Select(RestoreInstalledAbility)
-			.ToArray();
-		var loadout = ShipLoadout.Create(
-			spec,
-			dto.BaseHullPoints,
-			RestoreFaces(dto.BaseShieldPoints),
-			installed,
-			RestoreFaces(dto.ShieldUpgradeTiers),
-			dto.HullUpgradeTier,
-			dto.ChassisBuffs);
-		return new ShipInstance(
-			dto.Id,
-			spec,
-			loadout,
-			dto.CurrentHullPoints,
-			RestoreFaces(dto.CurrentShieldPoints));
+		if (dto.InstalledAbilities is null || dto.ChassisBuffs is null || dto.MountedCores is null)
+			throw new InvalidDataException($"Saved ship '{dto.Id}' is missing loadout or mounted-core data.");
+
+		var mountedCores = dto.MountedCores.Select(mounted =>
+		{
+			if (mounted is null || mounted.Core is null)
+				throw new InvalidDataException($"Saved ship '{dto.Id}' contains a missing mounted core.");
+			return KeyValuePair.Create(mounted.Slot, RestoreCoreItem(mounted.Core));
+		}).ToArray();
+
+		try
+		{
+			var spec = ShipCatalog.SpecFor(dto.Chassis);
+			var installed = dto.InstalledAbilities
+				.Select(RestoreInstalledAbility)
+				.ToArray();
+			var loadout = ShipLoadout.Create(
+				spec,
+				dto.BaseHullPoints,
+				RestoreFaces(dto.BaseShieldPoints),
+				installed,
+				RestoreFaces(dto.ShieldUpgradeTiers),
+				dto.HullUpgradeTier,
+				dto.ChassisBuffs);
+			return new ShipInstance(
+				dto.Id,
+				spec,
+				loadout,
+				dto.CurrentHullPoints,
+				RestoreFaces(dto.CurrentShieldPoints),
+				mountedCores);
+		}
+		catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+		{
+			throw new InvalidDataException($"Saved ship '{dto.Id}' is invalid.", exception);
+		}
 	}
 
 	public static BattleUnitStateDto CaptureBattleUnitState(BattleUnitState state)
@@ -247,6 +316,8 @@ public static class SaveDtoMapper
 		{
 			Ship = ship,
 			state.Initiative,
+			state.Loadout.WeaponDamagePercent,
+			state.Loadout.OverdriveDamageBonusPercent,
 			state.Position,
 			state.Fore,
 			state.Dorsal,
@@ -264,6 +335,7 @@ public static class SaveDtoMapper
 			CryoPlumesCooledThisTurn = state.CryoPlumesCooledThisTurn.ToArray(),
 			state.DefensiveManeuversMpUsed,
 			state.ShieldDynamoGrantedPerFace,
+			state.ShieldRegenerationPerTurn,
 			state.Heat,
 			state.Overdrive,
 			state.Overheat,
@@ -273,9 +345,12 @@ public static class SaveDtoMapper
 				: CaptureFaces(state.ShieldHandoffBasePoints),
 			BaseAp = state.Maneuverability.BaseActionPoints,
 			BaseMp = state.Maneuverability.BaseManeuverPoints,
+			state.Maneuverability.HeatPerActionPoint,
+			state.Maneuverability.HeatPerManeuverPoint,
+			AbilityHeatCosts = CaptureAbilityHeatCosts(state),
 			HeatCapacity = state.HeatProfile.Capacity,
 			HeatClearPerTurn = state.HeatProfile.ClearPerTurn,
-			HeatGainMultiplier = state.HeatProfile.GainMultiplier,
+			state.HeatProfile.PilotAbilityHeatCost,
 			state.Projectile,
 			MountRuntime = state.MountRuntime.Select(pair => new
 			{
@@ -298,6 +373,13 @@ public static class SaveDtoMapper
 			dto.ParentId);
 		state.Starboard = dto.Starboard;
 		state.Initiative = dto.Initiative;
+		state.ShieldRegenerationPerTurn = dto.ShieldRegenerationPerTurn;
+		state.Loadout = state.Loadout with
+		{
+			WeaponDamagePercent = dto.WeaponDamagePercent ?? state.Loadout.WeaponDamagePercent,
+			OverdriveDamageBonusPercent = dto.OverdriveDamageBonusPercent ?? state.Loadout.OverdriveDamageBonusPercent,
+		};
+		RestoreAbilityHeatCosts(state, dto.AbilityHeatCosts);
 		state.CurrentActionPoints = dto.CurrentActionPoints;
 		var maneuverability = dto.Projectile?.Maneuverability() ?? state.Maneuverability;
 		var maxMp = dto.BaseMp;
@@ -312,7 +394,7 @@ public static class SaveDtoMapper
 		state.CryoPlumesCooledThisTurn.UnionWith(dto.CryoPlumesCooledThisTurn ?? []);
 		state.DefensiveManeuversMpUsed = dto.DefensiveManeuversMpUsed;
 		state.ShieldDynamoGrantedPerFace = dto.ShieldDynamoGrantedPerFace;
-		RestoreHeat(state, dto.Heat, dto.HeatCapacity, dto.HeatClearPerTurn, dto.HeatGainMultiplier, dto.Overdrive, dto.Overheat);
+		RestoreHeat(state, dto.Heat, dto.HeatCapacity, dto.HeatClearPerTurn, dto.PilotAbilityHeatCost, dto.Overdrive, dto.Overheat);
 		state.HullHandoffBasePoints = dto.HullHandoffBasePoints;
 		state.ShieldHandoffBasePoints = dto.ShieldHandoffBasePoints is null
 			? null
@@ -320,7 +402,7 @@ public static class SaveDtoMapper
 		state.Projectile = dto.Projectile;
 		state.Maneuverability = maneuverability.WithBudgets(
 			dto.BaseAp,
-			maxMp);
+			maxMp).WithHeatCosts(dto.HeatPerActionPoint, dto.HeatPerManeuverPoint);
 		foreach (var runtime in dto.MountRuntime)
 			state.MountRuntime[new AbilityMount(runtime.Kind, runtime.MountedOn)] =
 				new MountRuntimeCounters
@@ -378,6 +460,8 @@ public static class SaveDtoMapper
 				unit.Faction,
 				AgentKind = BattleAgentFactory.KindOf(unit.ExecutionAgent),
 				state.Initiative,
+				state.Loadout.WeaponDamagePercent,
+				state.Loadout.OverdriveDamageBonusPercent,
 				state.Position,
 				state.Fore,
 				state.Dorsal,
@@ -395,6 +479,7 @@ public static class SaveDtoMapper
 				CryoPlumesCooledThisTurn = state.CryoPlumesCooledThisTurn.ToArray(),
 				state.DefensiveManeuversMpUsed,
 				state.ShieldDynamoGrantedPerFace,
+				state.ShieldRegenerationPerTurn,
 				state.Heat,
 				state.Overdrive,
 				state.Overheat,
@@ -404,9 +489,12 @@ public static class SaveDtoMapper
 					: CaptureFaces(state.ShieldHandoffBasePoints),
 				BaseAp = state.Maneuverability.BaseActionPoints,
 				BaseMp = state.Maneuverability.BaseManeuverPoints,
+				state.Maneuverability.HeatPerActionPoint,
+				state.Maneuverability.HeatPerManeuverPoint,
+				AbilityHeatCosts = CaptureAbilityHeatCosts(state),
 				HeatCapacity = state.HeatProfile.Capacity,
 				HeatClearPerTurn = state.HeatProfile.ClearPerTurn,
-				HeatGainMultiplier = state.HeatProfile.GainMultiplier,
+				state.HeatProfile.PilotAbilityHeatCost,
 				state.Projectile,
 				MountRuntime = state.MountRuntime.Select(pair => new
 				{
@@ -578,12 +666,7 @@ public static class SaveDtoMapper
 				listing.Offering?.Kind,
 				listing.Pricing.Kind,
 				listing.Pricing.FixedCost,
-				listing.Pricing.ShieldRechargeCreditsPerPoint)).ToArray(),
-			market.RecruitmentListings.Select(listing => new RecruitmentListingDto(
-				listing.Id,
-				listing.Chassis,
-				listing.GearTier,
-				listing.Cost)).ToArray());
+				listing.Pricing.ShieldRechargeCreditsPerPoint)).ToArray());
 
 	private static StarMarket RestoreMarket(StarMarketDto dto)
 	{
@@ -608,14 +691,7 @@ public static class SaveDtoMapper
 				pricing);
 		}).ToArray();
 
-		var recruitmentListings = dto.RecruitmentListings.Select(saved =>
-			new RecruitmentListing(
-				saved.Id,
-				saved.Chassis,
-				saved.GearTier,
-				saved.Cost)).ToArray();
-
-		return new StarMarket(merchantListings, recruitmentListings);
+		return new StarMarket(merchantListings);
 	}
 
 	private static StarMapFleetDto CaptureFleet(Fleet fleet) =>
@@ -946,6 +1022,13 @@ public static class SaveDtoMapper
 				unitDto.ParentId);
 			state.Starboard = unitDto.Starboard;
 			state.Initiative = unitDto.Initiative;
+			state.ShieldRegenerationPerTurn = unitDto.ShieldRegenerationPerTurn;
+			state.Loadout = state.Loadout with
+			{
+				WeaponDamagePercent = unitDto.WeaponDamagePercent ?? state.Loadout.WeaponDamagePercent,
+				OverdriveDamageBonusPercent = unitDto.OverdriveDamageBonusPercent ?? state.Loadout.OverdriveDamageBonusPercent,
+			};
+			RestoreAbilityHeatCosts(state, unitDto.AbilityHeatCosts);
 			state.CurrentActionPoints = unitDto.CurrentActionPoints;
 			var maneuverability = unitDto.Projectile?.Maneuverability() ?? state.Maneuverability;
 			var maxMp = unitDto.BaseMp;
@@ -965,7 +1048,7 @@ public static class SaveDtoMapper
 				unitDto.Heat,
 				unitDto.HeatCapacity,
 				unitDto.HeatClearPerTurn,
-				unitDto.HeatGainMultiplier,
+				unitDto.PilotAbilityHeatCost,
 				unitDto.Overdrive,
 				unitDto.Overheat);
 			state.HullHandoffBasePoints = unitDto.HullHandoffBasePoints;
@@ -975,7 +1058,7 @@ public static class SaveDtoMapper
 			state.Projectile = unitDto.Projectile;
 			state.Maneuverability = maneuverability.WithBudgets(
 				unitDto.BaseAp,
-				maxMp);
+				maxMp).WithHeatCosts(unitDto.HeatPerActionPoint, unitDto.HeatPerManeuverPoint);
 			foreach (var runtime in unitDto.MountRuntime)
 				state.MountRuntime[new AbilityMount(runtime.Kind, runtime.MountedOn)] =
 					new MountRuntimeCounters
@@ -1011,7 +1094,42 @@ public static class SaveDtoMapper
 			dto.Kind,
 			dto.MountedOn,
 			dto.DamageUpgradeTier,
-			dto.RangeUpgradeTier);
+			dto.RangeUpgradeTier,
+			dto.AbilityModifiers);
+
+	private static BattleAbilityHeatDto[] CaptureAbilityHeatCosts(BattleUnitState state) =>
+		state.Loadout.InstalledAbilities
+			.Select(ability => new BattleAbilityHeatDto(ability.Kind, ability.MountedOn, ability.Spec.HeatCost))
+			.ToArray();
+
+	private static void RestoreAbilityHeatCosts(BattleUnitState state, IReadOnlyList<BattleAbilityHeatDto> costs)
+	{
+		if (costs is null || costs.Count != state.Loadout.InstalledAbilities.Count)
+			throw new InvalidDataException("Saved battle ability heat costs do not match the loadout.");
+		var byMount = new Dictionary<AbilityMount, decimal>();
+		foreach (var cost in costs)
+		{
+			if (cost is null || cost.HeatCost < 0
+				|| !byMount.TryAdd(new AbilityMount(cost.Kind, cost.MountedOn), cost.HeatCost))
+				throw new InvalidDataException("Saved battle ability heat costs are invalid.");
+		}
+		var abilities = new List<InstalledAbility>();
+		foreach (var ability in state.Loadout.InstalledAbilities)
+		{
+			if (!byMount.TryGetValue(ability.Mount, out var cost))
+				throw new InvalidDataException("Saved battle ability heat costs do not match the loadout.");
+			abilities.Add(ability.WithHeatCost(cost));
+		}
+		try
+		{
+			InstalledAbility.EnsureValidOnShip(abilities);
+		}
+		catch (ArgumentException exception)
+		{
+			throw new InvalidDataException("Saved battle abilities have inconsistent static properties.", exception);
+		}
+		state.Loadout = state.Loadout with { InstalledAbilities = abilities.ToArray() };
+	}
 
 	private static IReadOnlyList<TimelineEntryDto> Flatten<TEntry>(
 		IReadOnlyDictionary<int, IReadOnlyList<TEntry>> buckets,
@@ -1065,14 +1183,14 @@ public static class SaveDtoMapper
 		int heat,
 		int? heatCapacity,
 		int heatClearPerTurn,
-		float heatGainMultiplier,
+		decimal pilotAbilityHeatCost,
 		bool overdrive,
 		bool overheat)
 	{
 		state.Heat = heat;
 		state.Overdrive = overdrive;
 		state.Overheat = overheat;
-		state.HeatProfile = new HeatSpec(heatCapacity, heatClearPerTurn, heatGainMultiplier);
+		state.HeatProfile = new HeatSpec(heatCapacity, heatClearPerTurn, pilotAbilityHeatCost);
 	}
 
 	private static FaceShieldDto CaptureFaces(FaceShieldPoints points) =>

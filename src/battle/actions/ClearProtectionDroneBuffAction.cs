@@ -28,7 +28,7 @@ public sealed class ClearProtectionDroneBuffDef
 		IAction action,
 		BattleWorld world,
 		ActorRuntime runtime) =>
-		[new SetProtectionDroneBuffActiveEffect(Cast(action).ActorId, active: false)];
+		[new SetProtectionDroneBuffActiveEffect(Cast(action).ActorId, null)];
 
 	private static ClearProtectionDroneBuffAction Cast(IAction action) =>
 		action is ClearProtectionDroneBuffAction typed

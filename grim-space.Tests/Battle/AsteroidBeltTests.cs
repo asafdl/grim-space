@@ -15,6 +15,7 @@ using GrimSpace.Core.Engine;
 using GrimSpace.Math.Grid;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
+using GrimSpace.Units.Loadouts.Abilities;
 using GrimSpace.Tests.Actions;
 
 namespace GrimSpace.Tests.Hazards;
@@ -156,7 +157,7 @@ public sealed class AsteroidBeltTests
 			target.State.Position,
 			world.Grid,
 			AsteroidBelt.HighResistancePercent));
-		target.State.Statuses.Add(new ProtectionDroneBuff());
+		target.State.Statuses.Add(new ProtectionDroneBuff(ProtectionDroneSpec.Baseline.DamageTakenPercent));
 
 		Assert.Equal(18, EffectiveDamage(target, world, runtime, world.StateOf("player").Position, 100));
 	}
@@ -366,7 +367,7 @@ public sealed class AsteroidBeltTests
 				EImpactCause.ScrapDroneSwarmBurst,
 				new HashSet<Coord> { targetCell },
 				20),
-			new SetProtectionDroneBuffActiveEffect("enemy", true),
+			new SetProtectionDroneBuffActiveEffect("enemy", new ProtectionDroneBuff(ProtectionDroneSpec.Baseline.DamageTakenPercent)),
 		};
 		foreach (var effect in nonDamageEffects)
 			_ = effect.Apply(world, runtime, "player");

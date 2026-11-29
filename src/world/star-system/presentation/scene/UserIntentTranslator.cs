@@ -1,6 +1,5 @@
 using Godot;
 using GrimSpace.Core.Actions;
-using GrimSpace.Core.Ids;
 using GrimSpace.Math.Grid;
 using GrimSpace.Units;
 using GrimSpace.World.StarSystem;
@@ -99,25 +98,6 @@ public sealed class UserIntentTranslator
 			endpoint,
 			catalog,
 			shipSnapshot));
-
-	public bool TryPurchaseShip(
-		string poiId,
-		string facilityId,
-		string operatorName,
-		RecruitmentOffer offer) =>
-		TryPurchaseShip(
-			new FacilityMerchantEndpoint(poiId, facilityId, operatorName),
-			offer);
-
-	public bool TryPurchaseShip(MerchantEndpoint endpoint, RecruitmentOffer offer) =>
-		TrySubmitImmediately(new PurchaseShipAction(
-			FacilityActorId(),
-			endpoint,
-			new ShipSpawnDeclaration(
-				TypedIdGenerator.NextId(UnitTypeSlug.For(offer.Chassis)),
-				offer.Chassis,
-				offer.GearTier,
-				offer.RollSeed)));
 
 	public bool TryHirePilot(LeadSaleMerchantEndpoint endpoint, int slot) =>
 		TrySubmitImmediately(new HirePilotAction(FacilityActorId(), endpoint, slot));

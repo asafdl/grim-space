@@ -2,12 +2,15 @@ using GrimSpace.Pilots;
 using GrimSpace.Run;
 using GrimSpace.Run.Persistence;
 using GrimSpace.Tests.Run;
+using GrimSpace.Units;
 using GrimSpace.World.StarSystem.Actions;
+using GrimSpace.World.StarSystem.Effects;
 using GrimSpace.World.StarSystem.Events;
 using GrimSpace.World.StarSystem.Generation;
 using GrimSpace.World.StarSystem.Ids;
 using GrimSpace.World.StarSystem.Merchants;
 using GrimSpace.World.StarSystem.Resources;
+using GrimSpace.World.StarSystem.Runtime;
 using RunState = GrimSpace.Run.State;
 
 namespace GrimSpace.Tests.World.StarSystem.Events;
@@ -246,7 +249,11 @@ public sealed class DistressCallTests
 		run.StarSystem.CommitSetup(Accept(pending));
 
 		Assert.Equal(before + 1, run.PilotRegistry.All.Count);
-		Assert.Contains(run.PilotRegistry.All, pilot => pilot.Name == pending.Recruit!.Name);
+		var recruit = Assert.Single(run.PilotRegistry.All, pilot => pilot.Name == pending.Recruit!.Name);
+		Assert.NotNull(recruit.AssignedShipId);
+		Assert.Equal(ShipCatalog.BaselineChassisFor(recruit.ClassId), run.ItemInventory.Get(recruit.AssignedShipId).Spec.Chassis);
+		Assert.Contains(run.StarSystem.Map.FleetRegistry.FleetOf(RunState.PlayerFleetUnitId).Members,
+			member => member.Id == recruit.AssignedShipId);
 		Assert.Equal(fuel, Balance(run, ResourceId.Fuel));
 		Assert.Null(run.StarSystem.Map.PendingWorldEvent);
 	}
@@ -286,6 +293,33 @@ public sealed class DistressCallTests
 		Assert.Equal(fuel, Balance(run, ResourceId.Fuel));
 		Assert.Equal(pending, run.StarSystem.Map.PendingWorldEvent);
 		Assert.True(run.StarSystem.Map.WaitingForPlayerInput);
+	}
+
+	[Fact]
+	public void RecruitmentUndo_PreservesPreviouslyClaimedIdentityAndCapabilities()
+	{
+		using var run = RunTestKit.CreateFighterSupportRun();
+		var pending = OpenRecruit(run);
+		var world = run.StarSystem.Map.Fork();
+		var profile = new PilotRecruitProfile(
+			pending.Recruit!.Name,
+			pending.Recruit.PortraitId,
+			EPilotBackgroundId.ScrapDrone,
+			nickname: pending.Recruit.Nickname);
+		world.PilotIdentity!.Claim(profile.Name, profile.Nickname);
+		var before = world.PilotIdentity.CaptureSnapshot();
+		var runtime = run.StarSystem.RuntimeFor(RunState.PlayerFleetUnitId).Fork();
+		var capabilities = runtime.StrategicCapabilities;
+		var effect = new PilotHireCommittedEffect(new PilotHireCommitted(profile), "pilot-test-recruit", "ship-test-recruit");
+
+		effect.Apply(world, runtime, RunState.PlayerFleetUnitId);
+		Assert.Contains(runtime.StrategicCapabilities,
+			grant => grant.PilotId == "pilot-test-recruit");
+		effect.Undo(world, runtime, RunState.PlayerFleetUnitId);
+
+		Assert.Equal(before.UsedNames, world.PilotIdentity.CaptureSnapshot().UsedNames);
+		Assert.Equal(before.UsedNicknames, world.PilotIdentity.CaptureSnapshot().UsedNicknames);
+		Assert.Equal(capabilities, runtime.StrategicCapabilities);
 	}
 
 	[Fact]
@@ -350,7 +384,13 @@ public sealed class DistressCallTests
 		restored.StarSystem.CommitSetup(Accept(pending));
 
 		Assert.Equal(before + 1, restored.PilotRegistry.All.Count);
-		Assert.Contains(restored.PilotRegistry.All, pilot => pilot.Name == pending.Recruit.Name);
+		var recruit = Assert.Single(restored.PilotRegistry.All, pilot => pilot.Name == pending.Recruit.Name);
+		Assert.NotNull(recruit.AssignedShipId);
+		using var recruitedRestore = RunState.FromSnapshot(restored.CaptureSnapshot(registry), registry);
+		Assert.True(recruitedRestore.PilotRegistry.TryGet(recruit.Id, out var savedPilot));
+		Assert.Equal(recruit.AssignedShipId, savedPilot.AssignedShipId);
+		Assert.Equal(ShipCatalog.BaselineChassisFor(recruit.ClassId),
+			recruitedRestore.ItemInventory.Get(savedPilot.AssignedShipId!).Spec.Chassis);
 	}
 
 	private static Pilot PilotWith(int allegiance, string name = "pilot") =>

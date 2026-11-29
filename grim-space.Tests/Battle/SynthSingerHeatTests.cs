@@ -34,20 +34,16 @@ public sealed class SynthSingerHeatTests
 
 		var unit = Factory.Create(spawn);
 		var baseline = spawn.Ship.Spec.Heat;
-		var expectedGain =
-			baseline.GainMultiplier
-			* (100 + PilotSkillPercents.SynthSinger.HeatGainBonusPercent)
-			/ 100f;
 		var expectedCapacity = (int)System.Math.Round(
 			baseline.EffectiveCapacity
 			* (100 + PilotSkillPercents.SynthSinger.HeatCapacityBonusPercent)
 			/ 100m,
 			MidpointRounding.AwayFromZero);
 
-		Assert.Equal(expectedGain, unit.State.HeatProfile.GainMultiplier);
-		Assert.Equal(12, unit.State.HeatProfile.ScaleGain(10));
+		Assert.Equal(12, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
+		Assert.Equal(24, (int)System.Math.Round(unit.State.HeatProfile.PilotAbilityHeatCost, MidpointRounding.AwayFromZero));
 		Assert.Equal(expectedCapacity, unit.State.HeatProfile.EffectiveCapacity);
-		Assert.Equal(baseline.GainMultiplier, spawn.Ship.Spec.Heat.GainMultiplier);
+		Assert.Equal(baseline.PilotAbilityHeatCost, spawn.Ship.Spec.Heat.PilotAbilityHeatCost);
 		Assert.Equal(baseline.EffectiveCapacity, spawn.Ship.Spec.Heat.EffectiveCapacity);
 		Assert.Equal(baseline.ClearPerTurn, unit.State.HeatProfile.ClearPerTurn);
 	}
@@ -72,18 +68,14 @@ public sealed class SynthSingerHeatTests
 
 		var unit = Factory.Create(spawn);
 		var baseline = spawn.Ship.Spec.Heat;
-		var expectedGain =
-			baseline.GainMultiplier
-			* (100 + 2 * PilotSkillPercents.SynthSinger.HeatGainBonusPercent)
-			/ 100f;
 		var expectedCapacity = (int)System.Math.Round(
 			baseline.EffectiveCapacity
 			* (100 + 2 * PilotSkillPercents.SynthSinger.HeatCapacityBonusPercent)
 			/ 100m,
 			MidpointRounding.AwayFromZero);
 
-		Assert.Equal(expectedGain, unit.State.HeatProfile.GainMultiplier);
-		Assert.Equal(14, unit.State.HeatProfile.ScaleGain(10));
+		Assert.Equal(14, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
+		Assert.Equal(28, (int)System.Math.Round(unit.State.HeatProfile.PilotAbilityHeatCost, MidpointRounding.AwayFromZero));
 		Assert.Equal(expectedCapacity, unit.State.HeatProfile.EffectiveCapacity);
 	}
 }

@@ -11,15 +11,14 @@ namespace GrimSpace.Tests.Units;
 public sealed class HeatStateTests
 {
 	[Theory]
-	[InlineData(EType.Fighter, true, 100, 20, 1f)]
-	[InlineData(EType.Carrier, true, 100, 20, 1f)]
-	[InlineData(EType.VoidBomb, false, null, 0, 1f)]
+	[InlineData(EType.Fighter, true, 100, 20)]
+	[InlineData(EType.Carrier, true, 100, 20)]
+	[InlineData(EType.VoidBomb, false, null, 0)]
 	public void BattleStateInitializesHeatFromChassis(
 		EType chassis,
 		bool participates,
 		int? expectedCapacity,
-		int expectedClearPerTurn,
-		float expectedGainMultiplier)
+		int expectedClearPerTurn)
 	{
 		var spec = ShipCatalog.SpecFor(chassis);
 		var state = State.FromShipInstance(
@@ -30,7 +29,7 @@ public sealed class HeatStateTests
 		Assert.Equal(participates, state.HeatProfile.Participates);
 		Assert.Equal(expectedCapacity, state.HeatProfile.Capacity);
 		Assert.Equal(expectedClearPerTurn, state.HeatProfile.ClearPerTurn);
-		Assert.Equal(expectedGainMultiplier, state.HeatProfile.GainMultiplier);
+		Assert.Equal(20m, state.HeatProfile.PilotAbilityHeatCost);
 		Assert.Equal(0, state.Heat);
 		Assert.False(state.Overdrive);
 		Assert.False(state.Overheat);

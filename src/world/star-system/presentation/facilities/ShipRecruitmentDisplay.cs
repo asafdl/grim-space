@@ -2,8 +2,6 @@ using GrimSpace.Components;
 using GrimSpace.Math.Grid;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
-using GrimSpace.World.StarSystem.Merchants;
-using RunState = GrimSpace.Run.State;
 using BattleUnitState = GrimSpace.Battle.Units.State;
 
 namespace GrimSpace.World.StarSystem.Presentation.Facilities;
@@ -50,32 +48,6 @@ internal static class ShipRecruitmentDisplay
 		Add(ShipStatKind.WeaponDamageBonus, current.Loadout.WeaponDamagePercent, previous?.Loadout.WeaponDamagePercent);
 		Add(ShipStatKind.OverdriveDamageBonus, current.Loadout.OverdriveDamageBonusPercent, previous?.Loadout.OverdriveDamageBonusPercent);
 		return stats;
-	}
-
-	public static ShipInstance? BrokerBaseline(RunState run, EType chassis, Random random)
-	{
-		ArgumentNullException.ThrowIfNull(run);
-		ArgumentNullException.ThrowIfNull(random);
-		var matches = run.GetFieldedShipIds()
-			.Select(run.ItemInventory.Get)
-			.Where(ship => ship.Spec.Chassis == chassis)
-			.Select(ship => (Ship: ship, Tier: ShipLoadoutGearTier.FromLoadout(ship.Loadout, chassis)))
-			.ToArray();
-		if (matches.Length == 0)
-			return null;
-		var highest = matches.Max(match => match.Tier);
-		var best = matches.Where(match => match.Tier == highest).ToArray();
-		return best[random.Next(best.Length)].Ship;
-	}
-
-	public static HudTooltipContent OfferTooltip(RecruitmentOffer offer, ShipInstance? baseline = null)
-	{
-		ArgumentNullException.ThrowIfNull(offer);
-		var ship = ShipInstance.FromSpec(
-			"ship-offer",
-			ShipCatalog.SpecFor(offer.Chassis),
-			ShipCatalog.LoadoutForTier(offer.Chassis, offer.GearTier, offer.RollSeed));
-		return BuildTooltip(ship, offer.GearTier, baseline);
 	}
 
 	public static HudTooltipContent ShipTooltip(ShipInstance ship) =>

@@ -62,6 +62,7 @@ public sealed partial class ModalShell : Control
 	}
 
 	public bool IsOpen => GodotObject.IsInstanceValid(this) && Visible;
+	public Control CloseAnchor => _dismissVisible ? _dismissButton : _headerButton;
 
 	public void Open(string title, string subtitle = "")
 	{
@@ -343,7 +344,7 @@ public sealed partial class ModalShell : Control
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
 		};
-		ApplyScrollBarPalette(_bodyScroll);
+		ApplyScrollBarPalette(_bodyScroll, _palette);
 		_bodyMargin = new MarginContainer
 		{
 			SizeFlagsVertical = SizeFlags.ExpandFill,
@@ -381,22 +382,22 @@ public sealed partial class ModalShell : Control
 			: ScrollContainer.ScrollMode.Disabled;
 	}
 
-	private void ApplyScrollBarPalette(ScrollContainer scroll)
+	public static void ApplyScrollBarPalette(ScrollContainer scroll, HudPalette palette)
 	{
 		var bar = scroll.GetVScrollBar();
 		bar.CustomMinimumSize = new Vector2(12f, 0f);
-		bar.AddThemeStyleboxOverride("scroll", CreateScrollTrackStyle());
-		bar.AddThemeStyleboxOverride("grabber", CreateScrollThumbStyle(_palette.Secondary));
-		bar.AddThemeStyleboxOverride("grabber_highlight", CreateScrollThumbStyle(_palette.Highlight));
-		bar.AddThemeStyleboxOverride("grabber_pressed", CreateScrollThumbStyle(_palette.Primary));
+		bar.AddThemeStyleboxOverride("scroll", CreateScrollTrackStyle(palette));
+		bar.AddThemeStyleboxOverride("grabber", CreateScrollThumbStyle(palette.Secondary));
+		bar.AddThemeStyleboxOverride("grabber_highlight", CreateScrollThumbStyle(palette.Highlight));
+		bar.AddThemeStyleboxOverride("grabber_pressed", CreateScrollThumbStyle(palette.Primary));
 	}
 
-	private StyleBoxFlat CreateScrollTrackStyle()
+	private static StyleBoxFlat CreateScrollTrackStyle(HudPalette palette)
 	{
 		var style = new StyleBoxFlat
 		{
-			BgColor = HudPalettes.WithAlpha(_palette.DeepSurface, 0.72f),
-			BorderColor = HudPalettes.WithAlpha(_palette.Secondary, 0.32f),
+			BgColor = HudPalettes.WithAlpha(palette.DeepSurface, 0.72f),
+			BorderColor = HudPalettes.WithAlpha(palette.Secondary, 0.32f),
 		};
 		style.SetBorderWidthAll(1);
 		return style;

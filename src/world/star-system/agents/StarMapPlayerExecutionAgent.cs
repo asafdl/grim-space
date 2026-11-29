@@ -48,7 +48,6 @@ public sealed class StarMapPlayerExecutionAgent
 	internal bool PendingActionSkipsStrategicAdvance() =>
 		_pendingAction is FetchMerchantCatalogAction
 			or PurchaseAction
-			or PurchaseShipAction
 			or HirePilotAction
 			or AcceptContractAction
 			or DeclineContractAction

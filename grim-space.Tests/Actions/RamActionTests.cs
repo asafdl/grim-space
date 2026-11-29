@@ -2,6 +2,7 @@ using GrimSpace.Battle;
 using GrimSpace.Battle.Actions;
 using GrimSpace.Battle.Units;
 using GrimSpace.Math.Grid;
+using GrimSpace.Run.Items;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
 using GrimSpace.Units.Loadouts.Abilities;
@@ -30,6 +31,27 @@ public sealed class RamActionTests
 		var legal = Capabilities.LegalCapabilities(battle.PlayerAgent.Sim, PlayerId);
 
 		Assert.DoesNotContain(legal, action => action is RamAction);
+	}
+
+	[Fact]
+	public void RamCore_ExtendsLegalRangeAndIncreasesUses()
+	{
+		var ship = ShipInstance.FromCatalog(PlayerId, EType.IndustrialGooper);
+		var mount = ship.Loadout.InstalledAbilities.Single(a => a.Kind == EAbilityKind.Ram).Mount;
+		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, mount.Kind), new CoreItem(
+			"ram", ECoreKind.Weapon, 2,
+			[
+				new CoreModifier(ECoreModifierKind.RamRange, 1),
+				new CoreModifier(ECoreModifierKind.RamUsesPerTurn, 1),
+			], EAbilityKind.Ram));
+		var (_, battle) = RamBattle(enemyOffset: 4, ship);
+		var sim = battle.PlayerAgent.Sim;
+		var action = new RamAction(PlayerId, mount.Facet);
+		Assert.Equal(2, sim.World.StateOf(PlayerId).UsesRemaining(mount));
+		Assert.Contains(action, Capabilities.LegalCapabilities(sim, PlayerId));
+		Assert.True(sim.TryEnqueue(action));
+		Assert.Equal(1, sim.World.StateOf(PlayerId).UsesRemaining(mount));
+		Assert.Equal(new Coord(5, 5, 5) + Coord.Forward * 3, sim.World.StateOf(PlayerId).Position);
 	}
 
 	[Fact]
@@ -89,11 +111,11 @@ public sealed class RamActionTests
 	private static int TotalShields(State state) =>
 		Enum.GetValues<ESpatialOrientation>().Sum(face => state.CurrentShieldPoints[face]);
 
-	private static (Unit Player, BattleOrchestrator Battle) RamBattle(int enemyOffset)
+	private static (Unit Player, BattleOrchestrator Battle) RamBattle(int enemyOffset, ShipInstance? ship = null)
 	{
 		var origin = new Coord(5, 5, 5);
 		var player = Factory.Create(
-			ShipInstance.FromCatalog(PlayerId, EType.IndustrialGooper),
+			ship ?? ShipInstance.FromCatalog(PlayerId, EType.IndustrialGooper),
 			ETeam.Player,
 			origin,
 			BattleAgentFactory.Create(EBattleAgentKind.Player),

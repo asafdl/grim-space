@@ -17,7 +17,7 @@ public sealed class TradeHub : PointOfInterest
 	public const string MarketFacilitySlug = "market";
 	public const string MarketScenePath = "res://scenes/market.tscn";
 	public const string MarketOperatorSceneSlotId = "WeirdDude";
-	public const string ShipMerchantSceneSlotId = "PlainNpc09";
+	public const string MarketOperatorSceneSlotId09 = "PlainNpc09";
 	public const string MarketOperatorSceneSlotId10 = "PlainNpc10";
 	public const string MarketHealingStationSceneSlotId = "HealingStation";
 
@@ -67,7 +67,7 @@ public sealed class TradeHub : PointOfInterest
 				new FacilityOperator(
 					operatorNames.Take(),
 					EFacilityOperatorRole.Dialog,
-					ShipMerchantSceneSlotId),
+					MarketOperatorSceneSlotId09),
 				new FacilityOperator(
 					operatorNames.Take(),
 					EFacilityOperatorRole.Dialog,

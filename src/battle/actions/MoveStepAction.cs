@@ -92,7 +92,7 @@ public sealed class MoveDef
 		var destination = actor.Position + BodyFrame.From(actor).Step(action.Direction);
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerApSpent * cost),
+			new HeatChangeEffect(actor.Maneuverability.HeatPerActionPoint * cost),
 			new MoveEffect(destination),
 			new ApChangeEffect(-cost),
 		];

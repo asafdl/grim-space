@@ -81,7 +81,7 @@ public sealed class State : IDisposable
 		ArgumentNullException.ThrowIfNull(registry);
 		return new RunStateSnapshotDto(
 			ItemInventory.CaptureSnapshot()
-				.Select(entry => SaveDtoMapper.CaptureShip(entry.Ship, entry.OwnerId))
+				.Select(entry => SaveDtoMapper.CaptureInventoryItem(entry.Item, entry.OwnerId))
 				.ToArray(),
 			PilotRegistry.CaptureSnapshot(),
 			_tutorialState is null ? null : new TutorialStateDto(
@@ -112,12 +112,12 @@ public sealed class State : IDisposable
 		ArgumentNullException.ThrowIfNull(registry);
 
 		var run = new State();
-		run.ItemInventory.RestoreSnapshot(snapshot.Ships.Select(dto =>
+		run.ItemInventory.RestoreSnapshot(snapshot.InventoryItems.Select(dto =>
 		{
 			if (string.IsNullOrEmpty(dto.OwnerId))
-				throw new InvalidDataException($"Ship '{dto.Id}' is missing OwnerId.");
+				throw new InvalidDataException("Inventory item is missing OwnerId.");
 
-			return new InventorySnapshotEntry(SaveDtoMapper.RestoreShip(dto), dto.OwnerId);
+			return new InventorySnapshotEntry(SaveDtoMapper.RestoreInventoryItem(dto), dto.OwnerId);
 		}));
 		run.PilotIdentity.RestoreSnapshot(snapshot.PilotIdentity);
 		run.PilotRegistry.RestoreSnapshot(snapshot.Pilots, run.PilotIdentity);
@@ -189,8 +189,6 @@ public sealed class State : IDisposable
 	private IDisposable? _merchantShipPurchaseSubscription;
 	private IDisposable? _fieldedShipDamageSubscription;
 	private IDisposable? _playerShipEnlistedSubscription;
-	private IDisposable? _ownedShipPurchasedSubscription;
-	private IDisposable? _pilotHireCommittedSubscription;
 	private IDisposable? _pilotSalaryPayrollSubscription;
 	private IDisposable? _pilotWalkedOutSubscription;
 	private IDisposable? _pilotHazardPayrollSubscription;
@@ -726,10 +724,6 @@ public sealed class State : IDisposable
 			StarSystem.Subscribe<Record<FieldedShipDamage>>(OnFieldedShipDamage);
 		_playerShipEnlistedSubscription =
 			StarSystem.Subscribe<Record<PlayerShipEnlisted>>(OnPlayerShipEnlisted);
-		_ownedShipPurchasedSubscription =
-			StarSystem.Subscribe<Record<OwnedShipPurchased>>(OnOwnedShipPurchased);
-		_pilotHireCommittedSubscription =
-			StarSystem.Subscribe<Record<PilotHireCommitted>>(OnPilotHireCommitted);
 		_pilotSalaryPayrollSubscription =
 			StarSystem.Subscribe<Record<PilotSalaryPayroll>>(OnPilotSalaryPayroll);
 		_pilotWalkedOutSubscription =
@@ -779,10 +773,6 @@ public sealed class State : IDisposable
 		_fieldedShipDamageSubscription = null;
 		_playerShipEnlistedSubscription?.Dispose();
 		_playerShipEnlistedSubscription = null;
-		_ownedShipPurchasedSubscription?.Dispose();
-		_ownedShipPurchasedSubscription = null;
-		_pilotHireCommittedSubscription?.Dispose();
-		_pilotHireCommittedSubscription = null;
 		_pilotSalaryPayrollSubscription?.Dispose();
 		_pilotSalaryPayrollSubscription = null;
 		_pilotWalkedOutSubscription?.Dispose();
@@ -843,48 +833,6 @@ public sealed class State : IDisposable
 		}
 	}
 
-	private void OnOwnedShipPurchased(Record<OwnedShipPurchased> record)
-	{
-		if (!TryAcquireOwnedShip(record.Value.Declaration))
-		{
-			GameLog.Log(
-				$"Ignoring owned ship purchase for '{record.Value.Declaration.ShipId}'; "
-				+ "run acquire validation failed after merchant purchase committed.");
-		}
-	}
-
-	private void OnPilotHireCommitted(Record<PilotHireCommitted> record)
-	{
-		if (!TryAcquirePilotHire(record.Value))
-		{
-			GameLog.Log(
-				$"Ignoring pilot hire for '{record.Value.Profile.Name}'; "
-				+ "run acquire validation failed after hire committed.");
-		}
-	}
-
-	internal bool TryAcquireOwnedShip(ShipSpawnDeclaration declaration)
-	{
-		ArgumentNullException.ThrowIfNull(declaration);
-		if (!CanCompletePlayerShipAcquire(declaration))
-			return false;
-
-		ItemInventory.Register(declaration, PlayerFleetUnitId);
-		return true;
-	}
-
-	internal bool TryAcquirePilotHire(PilotHireCommitted hire)
-	{
-		ArgumentNullException.ThrowIfNull(hire);
-		if (!PilotRegistry.CanRegister)
-			return false;
-
-		var pilot = Pilot.FromRecruitProfile(null, hire.Profile);
-		PilotIdentity.Claim(pilot.Name, pilot.Nickname);
-		PilotRegistry.Register(pilot);
-		return true;
-	}
-
 	private void ApplyPlayerShipAcquire(
 		ShipSpawnDeclaration declaration,
 		bool createStarterPilot = false,
@@ -935,7 +883,7 @@ public sealed class State : IDisposable
 			registrations[index] = new ShipSpawnDeclaration(
 				shipId,
 				ship.Spec.Chassis,
-				ShipLoadoutGearTier.FromLoadout(ship.Loadout, ship.Spec.Chassis));
+				EShipGearTier.T0);
 		}
 
 		StarSystem.Map.FleetRegistry.Replace(new Fleet(fleet.State, members, registrations));

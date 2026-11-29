@@ -97,7 +97,7 @@ public sealed class DevMarkTargetsDef
 		DevMarkTargetsAction action,
 		BattleWorld world,
 		ActorRuntime runtime) =>
-		[new HeatChangeEffect(HeatChangeEffect.PerAbilityUse)];
+		[new HeatChangeEffect(world.StateOf(action.ActorId).HeatProfile.PilotAbilityHeatCost)];
 
 	private static DevMarkTargetsAction Cast(IAction action) =>
 		action is DevMarkTargetsAction typed

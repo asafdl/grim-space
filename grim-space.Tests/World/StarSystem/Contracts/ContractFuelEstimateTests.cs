@@ -79,7 +79,7 @@ public sealed class ContractFuelEstimateTests(StarMapFixture maps)
 		var contract = ContractWith(
 			new BlackMarketSaleObjective(
 				new BlackMarketFacilityDestination(destination.Id, "facility"),
-				EMerchantSubtype.Ships,
+				EMerchantSubtype.Pilots,
 				10),
 			EContractCategory.Lead);
 

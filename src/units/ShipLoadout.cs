@@ -48,7 +48,7 @@ public sealed record ShipLoadout(
 			ChassisBuffs);
 	}
 
-	public ShipLoadout WithReplacedMount(ShipSpec spec, AbilityMount mount, InstalledAbility replacement)
+	public ShipLoadout WithReplacedAbility(ShipSpec spec, AbilityMount mount, InstalledAbility replacement)
 	{
 		ArgumentNullException.ThrowIfNull(spec);
 		ArgumentNullException.ThrowIfNull(replacement);
@@ -61,11 +61,20 @@ public sealed record ShipLoadout(
 		var updated = InstalledAbilities
 			.Select(installed =>
 			{
-				if (installed.Mount != mount)
+				if (installed.Kind != mount.Kind)
 					return installed;
 
-				found = true;
-				return replacement;
+				if (installed.Mount == mount)
+				{
+					found = true;
+					return replacement;
+				}
+				return new InstalledAbility(
+					replacement.Kind,
+					installed.MountedOn,
+					replacement.DamageUpgradeTier,
+					replacement.RangeUpgradeTier,
+					replacement.AbilityModifiers).WithHeatCost(replacement.Spec.HeatCost);
 			})
 			.ToArray();
 

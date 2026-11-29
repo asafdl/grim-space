@@ -107,7 +107,7 @@ public sealed class SpawnRepurposedMinerDef
 			: throw new InvalidOperationException("Repurposed Miner bay spec missing cooldown.");
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerAbilityUse),
+			new HeatChangeEffect(installed.Spec.HeatCost),
 			new SpawnRepurposedMinerEffect(installed.Mount, action.SpawnedUnitId),
 			new MountCooldownEffect(installed.Mount, cooldown),
 		];

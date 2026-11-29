@@ -134,14 +134,12 @@ public sealed class BattleStatusDisplayTests
 	}
 
 	[Fact]
-	public void ProtectionDroneReusesTheChassisAbilityDescription()
+	public void ProtectionDroneDisplaysItsActualDamageReduction()
 	{
 		var state = CreateState();
-		state.Statuses.Add(new ProtectionDroneBuff());
+		state.Statuses.Add(new ProtectionDroneBuff(72));
 
-		Assert.Equal(
-			(HudTooltipContent)BattleHudCopy.ProtectionDroneTooltipFor(ProtectionDroneSpec.Baseline),
-			Assert.Single(BattleStatusDisplay.Capture(Capture(state))).Tooltip);
+		Assert.Contains("28%", Assert.Single(BattleStatusDisplay.Capture(Capture(state))).Tooltip.Body);
 	}
 
 	[Theory]

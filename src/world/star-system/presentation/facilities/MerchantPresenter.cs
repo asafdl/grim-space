@@ -17,7 +17,6 @@ public sealed class MerchantPresenter
 	private readonly FacilitySceneBinding? _facility;
 	private readonly MapSceneBinding? _map;
 	private readonly CatalogMerchantHudOverlay _catalogHud;
-	private readonly ShipRecruitmentHudOverlay _recruitmentHud;
 	private readonly PilotHiringHudOverlay _pilotHiringHud;
 	private readonly BlackMarketSaleHudOverlay _blackMarketHud;
 	private readonly Action _onStateChanged;
@@ -57,30 +56,23 @@ public sealed class MerchantPresenter
 		_catalogHud.PurchaseRequested += OnCatalogPurchaseRequested;
 		_catalogHud.Closed += OnShopClosed;
 		layer.AddChild(_catalogHud);
-		_recruitmentHud = new ShipRecruitmentHudOverlay();
-		_recruitmentHud.RecruitmentRequested += OnRecruitmentRequested;
-		_recruitmentHud.Closed += OnShopClosed;
-		layer.AddChild(_recruitmentHud);
 		_pilotHiringHud = new PilotHiringHudOverlay();
 		_pilotHiringHud.HireRequested += OnPilotHireRequested;
 		_pilotHiringHud.Closed += OnShopClosed;
 		layer.AddChild(_pilotHiringHud);
 		_blackMarketHud = new BlackMarketSaleHudOverlay();
 		_blackMarketHud.HireRequested += OnPilotHireRequested;
-		_blackMarketHud.RecruitmentRequested += OnRecruitmentRequested;
 		_blackMarketHud.Closed += OnShopClosed;
 		layer.AddChild(_blackMarketHud);
 	}
 
 	public bool IsOpen =>
 		_catalogHud.IsOpen
-		|| _recruitmentHud.IsOpen
 		|| _pilotHiringHud.IsOpen
 		|| _blackMarketHud.IsOpen;
 
 	public bool TryHandleInput(InputEvent @event) =>
 		_catalogHud.TryHandleInput(@event)
-		|| _recruitmentHud.TryHandleInput(@event)
 		|| _pilotHiringHud.TryHandleInput(@event)
 		|| _blackMarketHud.TryHandleInput(@event);
 
@@ -162,9 +154,6 @@ public sealed class MerchantPresenter
 	{
 		switch (MerchantSubtypeRouting.PresentationFor(subtype))
 		{
-			case EMerchantPresentation.Recruitment:
-				_recruitmentHud.Open(Run, title);
-				break;
 			case EMerchantPresentation.PilotHiring:
 				_pilotHiringHud.Open(Run, title, RequireLeadContractId());
 				break;
@@ -195,7 +184,6 @@ public sealed class MerchantPresenter
 	private void Sync()
 	{
 		_catalogHud.Sync(Run);
-		_recruitmentHud.Sync(Run);
 		if (_activeLeadContractId is not null)
 		{
 			_pilotHiringHud.Sync(Run, _activeLeadContractId);
@@ -225,25 +213,6 @@ public sealed class MerchantPresenter
 		}
 
 		_catalogHud.RefreshCatalog();
-		_onStateChanged();
-	}
-
-	private void OnRecruitmentRequested(RecruitmentOffer offer)
-	{
-		if (!Intents.TryPurchaseShip(_endpoint, offer))
-		{
-			if (!Map.PlayerResources.CanApply(offer.Cost.Negate()))
-				PresentInsufficientFunds();
-			else
-				PresentSystemError(
-					"Could not purchase ship.",
-					"Ship purchase was rejected despite sufficient resources.");
-			Sync();
-			_onStateChanged();
-			return;
-		}
-
-		Sync();
 		_onStateChanged();
 	}
 

@@ -3,19 +3,19 @@ using GrimSpace.World.StarSystem.Presentation.Facilities;
 
 namespace GrimSpace.Presentation.Dev.Hud;
 
-/// <summary>Black-market sale with pilot hiring and ship purchases in one modal.</summary>
+/// <summary>Black-market pilot hiring preview.</summary>
 public sealed partial class BlackMarketSaleHudPreview : Control
 {
 	public override void _Ready()
 	{
 		var dev = UiHudDevContext.Create();
-		var setup = dev.PrepareBlackMarketSalePreview();
-		var pilotContractId = setup.Pilots.ContractId;
+		var setup = dev.PreparePilotHirePreview();
+		var pilotContractId = setup.ContractId;
 
 		UiHudPreviewChrome.Attach(
 			this,
 			"Black market sale HUD preview",
-			"Pilots and ships share one credit pool");
+			"Hire pilots with baseline ships");
 
 		var hud = new BlackMarketSaleHudOverlay();
 		UiHudPreviewChrome.MountOverlay(this, hud);
@@ -29,14 +29,8 @@ public sealed partial class BlackMarketSaleHudPreview : Control
 
 		hud.HireRequested += slot =>
 		{
-			if (!dev.Intents.TryHirePilot(setup.Pilots.Endpoint, slot))
+			if (!dev.Intents.TryHirePilot(setup.Endpoint, slot))
 				GD.PushWarning($"Pilot hire rejected for slot {slot}.");
-			Sync();
-		};
-		hud.RecruitmentRequested += offer =>
-		{
-			if (!dev.Intents.TryPurchaseShip(setup.ShipsEndpoint, offer))
-				GD.PushWarning($"Ship purchase rejected for {offer.Chassis} {offer.GearTier}.");
 			Sync();
 		};
 	}

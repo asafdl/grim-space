@@ -84,7 +84,7 @@ public sealed class BraceDef
 		var delay = FollowUpDelayTicks;
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerAbilityUse),
+			new HeatChangeEffect(world.StateOf(actorId).HeatProfile.PilotAbilityHeatCost),
 			new ActivateShieldBraceEffect(action.Face),
 			new ScheduleActivationRoundEffect(
 				EUnitActivationPhase.End,

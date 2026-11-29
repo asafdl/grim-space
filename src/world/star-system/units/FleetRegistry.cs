@@ -49,5 +49,5 @@ public sealed class FleetRegistry
 		return clone;
 	}
 
-	private static Fleet CloneFleet(Fleet fleet) => new(fleet.State.Clone(), fleet.Members);
+	private static Fleet CloneFleet(Fleet fleet) => new(fleet.State.Clone(), fleet.Members, fleet.Registrations);
 }

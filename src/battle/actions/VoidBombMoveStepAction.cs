@@ -88,7 +88,7 @@ public sealed class VoidBombMoveDef
 
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerApSpent * stepCost),
+			new HeatChangeEffect(actor.Maneuverability.HeatPerActionPoint * stepCost),
 			new MoveEffect(to),
 			new ApChangeEffect(-stepCost),
 		];

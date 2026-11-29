@@ -46,7 +46,8 @@ internal sealed class BattleStatusJsonConverter : JsonConverter<BattleStatus>
 				mark.Face),
 			ThirstForScrap thirst => new(nameof(ThirstForScrap), thirst.Polarity, Stacks: thirst.Stacks),
 			ReactiveShields reactive => new(nameof(ReactiveShields), reactive.Polarity, Stacks: reactive.Stacks),
-			ProtectionDroneBuff => new(nameof(ProtectionDroneBuff), status.Polarity),
+			ProtectionDroneBuff drone => new(
+				nameof(ProtectionDroneBuff), drone.Polarity, DamageTakenPercent: drone.DamageTakenPercent),
 			SpawnedAllyDamageBuff => new(nameof(SpawnedAllyDamageBuff), status.Polarity),
 			ScrapDroneSwarmDamageBonus => new(nameof(ScrapDroneSwarmDamageBonus), status.Polarity),
 			HealingSkillRangeBonus => new(nameof(HealingSkillRangeBonus), status.Polarity),
@@ -94,7 +95,8 @@ internal sealed class BattleStatusJsonConverter : JsonConverter<BattleStatus>
 			},
 			nameof(ThirstForScrap) => new ThirstForScrap { Stacks = dto.Stacks },
 			nameof(ReactiveShields) => new ReactiveShields { Stacks = dto.Stacks },
-			nameof(ProtectionDroneBuff) => new ProtectionDroneBuff(),
+			nameof(ProtectionDroneBuff) => new ProtectionDroneBuff(
+				dto.DamageTakenPercent ?? throw Missing(dto.TypeName, nameof(dto.DamageTakenPercent))),
 			nameof(SpawnedAllyDamageBuff) => new SpawnedAllyDamageBuff(),
 			nameof(ScrapDroneSwarmDamageBonus) => new ScrapDroneSwarmDamageBonus(),
 			nameof(HealingSkillRangeBonus) => new HealingSkillRangeBonus(),

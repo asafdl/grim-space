@@ -66,6 +66,7 @@ public sealed partial class BattleCommandHud : Control
 	private readonly Button _inspectBackButton;
 	private readonly Label _inspectBackHotkey;
 	private string? _abilityLayoutKey;
+	private string? _heatTooltipUnitId;
 
 	public event Action<AbilityHudCatalog.Spec>? AbilityModeRequested;
 	public event Action? FocusRequested;
@@ -262,13 +263,13 @@ public sealed partial class BattleCommandHud : Control
 		resourceHost.AddChild(ResourceMeters);
 		_apBar = new BattleResourceBar(
 			ActionPointsBarColor,
-			BattleHudCopy.ActionPointsTooltip,
+			BattleHudTooltipContent.Plain("Moves cost Action Points."),
 			ActionPointsIconPath,
 			ActionPointsBarColor);
 		ResourceMeters.AddChild(_apBar);
 		_mpBar = new BattleResourceBar(
 			color: ManeuverPointsBarColor,
-			tooltip: BattleHudCopy.ManeuverPointsTooltip,
+			tooltip: BattleHudTooltipContent.Plain("Yaw, pitch, and roll maneuvers cost Maneuver Points."),
 			iconPath: ManeuverPointsIconPath,
 			iconTint: ManeuverPointsBarColor);
 		ResourceMeters.AddChild(_mpBar);
@@ -346,9 +347,13 @@ public sealed partial class BattleCommandHud : Control
 		UnitDisplayState focusState)
 	{
 		_apBar.Apply(actionPoints, baseActionPoints);
-		_apBar.SetTooltip(BattleHudCopy.ActionPointsTooltip);
 		_mpBar.Apply(maneuverPoints, baseManeuverPoints);
-		_mpBar.SetTooltip(BattleHudCopy.ManeuverPointsTooltip);
+		if (_heatTooltipUnitId != focusState.Id)
+		{
+			_heatTooltipUnitId = focusState.Id;
+			_apBar.SetTooltip(BattleHudCopy.ActionPointsTooltip(focusState));
+			_mpBar.SetTooltip(BattleHudCopy.ManeuverPointsTooltip(focusState));
+		}
 
 		var participates = focusState.HeatProfile.Participates;
 		_heatBar.Visible = participates;
@@ -363,10 +368,11 @@ public sealed partial class BattleCommandHud : Control
 		int currentHullPoints,
 		int baseHullPoints,
 		FaceShieldPoints currentShieldPoints,
-		FaceShieldPoints baseShieldPoints)
+		FaceShieldPoints baseShieldPoints,
+		int shieldRegenerationPerTurn)
 	{
 		_healthBar.Set(currentHullPoints, baseHullPoints);
-		_shieldBar.Set(currentShieldPoints, baseShieldPoints);
+		_shieldBar.Set(currentShieldPoints, baseShieldPoints, shieldRegenerationPerTurn);
 	}
 
 	public void ApplyPilotPortrait(string? portraitId)

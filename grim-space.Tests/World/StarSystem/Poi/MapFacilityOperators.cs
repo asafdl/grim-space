@@ -16,26 +16,12 @@ internal static class MapFacilityOperators
 			map,
 			TradeHub.DockyardFacilitySlug,
 			TradeHub.ShopOperatorSceneSlotId,
-			EMerchantSubtype.Ships);
+			EMerchantSubtype.Pilots);
 		return OperatorNameBySceneSlot(
 			map,
 			SupplySystemPlan.Copper.TradeHubPoiId,
 			TradeHub.DockyardFacilitySlug,
 			TradeHub.ShopOperatorSceneSlotId);
-	}
-
-	public static string ShipMerchantOperatorName(StarMap map)
-	{
-		EnsureTradeHubMerchant(
-			map,
-			TradeHub.MarketFacilitySlug,
-			TradeHub.ShipMerchantSceneSlotId,
-			EMerchantSubtype.Ships);
-		return OperatorNameBySceneSlot(
-			map,
-			SupplySystemPlan.Copper.TradeHubPoiId,
-			TradeHub.MarketFacilitySlug,
-			TradeHub.ShipMerchantSceneSlotId);
 	}
 
 	public static string MarketOperatorName(StarMap map) =>

@@ -1,5 +1,6 @@
 using GrimSpace.Battle.Actions;
 using GrimSpace.Units;
+using GrimSpace.Units.Heat;
 using GrimSpace.Battle.Runtime;
 using GrimSpace.Battle.Statuses;
 using GrimSpace.Battle.World;
@@ -9,9 +10,9 @@ namespace GrimSpace.Battle.Effects;
 
 public sealed class HeatChangeEffect : IEffect<BattleWorld, ActorRuntime>
 {
-	public const int PerApSpent = 10;
-	public const int PerMpSpent = 5;
-	public const int PerAbilityUse = 20;
+	public const int PerApSpent = HeatSpec.DefaultActionPointHeat;
+	public const int PerMpSpent = HeatSpec.DefaultManeuverPointHeat;
+	public const int PerAbilityUse = HeatSpec.DefaultAbilityHeat;
 	public const int OverheatDelayTicks = 1;
 	public const int OverdriveDamageBonusPercent = ShipLoadout.BaselineOverdriveDamageBonusPercent;
 
@@ -20,20 +21,25 @@ public sealed class HeatChangeEffect : IEffect<BattleWorld, ActorRuntime>
 	private bool _applied;
 	private int _scheduledTick;
 	private EnterOverheatAction? _scheduledOverheat;
-	private readonly int _delta;
+	private readonly decimal _delta;
 	private readonly bool _forceToCapacity;
 
-	public HeatChangeEffect(int delta) : this(delta, forceToCapacity: false) { }
+	public HeatChangeEffect(decimal delta) : this(delta, forceToCapacity: false) { }
 
-	private HeatChangeEffect(int delta, bool forceToCapacity)
+	private HeatChangeEffect(decimal delta, bool forceToCapacity)
 	{
+		if (delta < 0 && delta != decimal.Truncate(delta))
+			throw new ArgumentOutOfRangeException(nameof(delta), "Heat reductions must be whole numbers.");
 		_delta = delta;
 		_forceToCapacity = forceToCapacity;
 	}
 
 	public static HeatChangeEffect FillToCapacity() => new(0, forceToCapacity: true);
 
-	public int Delta => _delta;
+	public decimal Delta => _delta;
+
+	public static int RoundAmount(decimal amount) =>
+		(int)System.Math.Round(amount, MidpointRounding.AwayFromZero);
 
 	public IReadOnlyList<IRecord> Apply(BattleWorld world, ActorRuntime runtime, string actorId)
 	{
@@ -46,9 +52,7 @@ public sealed class HeatChangeEffect : IEffect<BattleWorld, ActorRuntime>
 		if (!actor.HeatProfile.Participates || actor.Overheat || (!_forceToCapacity && _delta == 0))
 			return [];
 
-		var appliedDelta = _delta > 0
-			? actor.HeatProfile.ScaleGain(_delta)
-			: _delta;
+		var appliedDelta = RoundAmount(_delta);
 		if (!_forceToCapacity && appliedDelta == 0)
 			return [];
 

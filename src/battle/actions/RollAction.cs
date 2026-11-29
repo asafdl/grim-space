@@ -70,7 +70,7 @@ public sealed class RollDef
 
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerMpSpent * cost),
+			new HeatChangeEffect(actor.Maneuverability.HeatPerManeuverPoint * cost),
 			new RollEffect(action.Direction),
 			new MpChangeEffect(-cost),
 		];

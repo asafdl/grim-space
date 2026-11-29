@@ -1,5 +1,4 @@
 using GrimSpace.Math.Grid;
-using GrimSpace.Units.Heat;
 using GrimSpace.Units.Loadouts.Abilities;
 using GrimSpace.Units.Specs;
 
@@ -29,14 +28,14 @@ public enum EChassisBuffOffer
 	ActionPointHeat,
 }
 
-internal readonly record struct ChassisBuffTotals(
+internal readonly record struct LegacyChassisBuffTotals(
 	int ShieldFlat,
-	int ShieldPercent,
-	int HullPercent,
-	int HeatCapacityPercent,
-	int HeatRecoveryPercent,
-	int OverdrivePoints,
-	int WeaponDamagePercent,
+	PercentStack ShieldPercent,
+	PercentStack HullPercent,
+	PercentStack HeatCapacityPercent,
+	PercentStack HeatRecoveryPercent,
+	PercentStack OverdrivePoints,
+	PercentStack WeaponDamagePercent,
 	int RangeSteps,
 	int CurrentActionPoints,
 	int CurrentManeuverPoints);
@@ -99,20 +98,20 @@ internal static class ChassisBuffCatalog
 		return true;
 	}
 
-	public static ChassisBuffTotals Sum(IReadOnlyList<EChassisBuffOffer>? offers)
+	public static LegacyChassisBuffTotals Sum(IReadOnlyList<EChassisBuffOffer>? offers)
 	{
 		var shieldFlat = 0;
-		var shieldPercent = 0;
-		var hullPercent = 0;
-		var heatCapacityPercent = 0;
-		var heatRecoveryPercent = 0;
-		var overdrivePoints = 0;
-		var weaponDamagePercent = 0;
+		var shieldPercent = new PercentStack();
+		var hullPercent = new PercentStack();
+		var heatCapacityPercent = new PercentStack();
+		var heatRecoveryPercent = new PercentStack();
+		var overdrivePoints = new PercentStack();
+		var weaponDamagePercent = new PercentStack();
 		var rangeSteps = 0;
 		var actionPoints = 0;
 		var maneuverPoints = 0;
 		if (offers is null)
-			return new ChassisBuffTotals();
+			return new LegacyChassisBuffTotals();
 
 		foreach (var offer in offers)
 		{
@@ -122,50 +121,50 @@ internal static class ChassisBuffCatalog
 					shieldFlat += 30;
 					break;
 				case EChassisBuffOffer.ShieldPercent:
-					shieldPercent += 15;
+					shieldPercent = shieldPercent.Add(15);
 					break;
 				case EChassisBuffOffer.HullPercent:
-					hullPercent += 15;
+					hullPercent = hullPercent.Add(15);
 					break;
 				case EChassisBuffOffer.HeatCapacity:
-					heatCapacityPercent += 20;
+					heatCapacityPercent = heatCapacityPercent.Add(20);
 					break;
 				case EChassisBuffOffer.HeatRecovery:
-					heatRecoveryPercent += 20;
+					heatRecoveryPercent = heatRecoveryPercent.Add(20);
 					break;
 				case EChassisBuffOffer.OverdriveDamage:
-					overdrivePoints += 20;
+					overdrivePoints = overdrivePoints.Add(20);
 					break;
 				case EChassisBuffOffer.WeaponDamage:
-					weaponDamagePercent += 20;
+					weaponDamagePercent = weaponDamagePercent.Add(20);
 					break;
 				case EChassisBuffOffer.ShieldFlatHeavy:
 					shieldFlat += 80;
-					heatCapacityPercent -= 15;
+					heatCapacityPercent = heatCapacityPercent.Add(-15);
 					break;
 				case EChassisBuffOffer.ShieldPercentHeavy:
-					shieldPercent += 40;
-					heatRecoveryPercent -= 15;
+					shieldPercent = shieldPercent.Add(40);
+					heatRecoveryPercent = heatRecoveryPercent.Add(-15);
 					break;
 				case EChassisBuffOffer.HullPercentHeavy:
-					hullPercent += 40;
-					heatCapacityPercent -= 15;
+					hullPercent = hullPercent.Add(40);
+					heatCapacityPercent = heatCapacityPercent.Add(-15);
 					break;
 				case EChassisBuffOffer.HeatCapacityHeavy:
-					heatCapacityPercent += 50;
-					shieldPercent -= 15;
+					heatCapacityPercent = heatCapacityPercent.Add(50);
+					shieldPercent = shieldPercent.Add(-15);
 					break;
 				case EChassisBuffOffer.HeatRecoveryHeavy:
-					heatRecoveryPercent += 50;
-					hullPercent -= 15;
+					heatRecoveryPercent = heatRecoveryPercent.Add(50);
+					hullPercent = hullPercent.Add(-15);
 					break;
 				case EChassisBuffOffer.OverdriveDamageHeavy:
-					overdrivePoints += 50;
-					weaponDamagePercent -= 15;
+					overdrivePoints = overdrivePoints.Add(50);
+					weaponDamagePercent = weaponDamagePercent.Add(-15);
 					break;
 				case EChassisBuffOffer.WeaponDamageHeavy:
-					weaponDamagePercent += 50;
-					heatCapacityPercent -= 15;
+					weaponDamagePercent = weaponDamagePercent.Add(50);
+					heatCapacityPercent = heatCapacityPercent.Add(-15);
 					break;
 				case EChassisBuffOffer.WeaponRange:
 					rangeSteps += 1;
@@ -178,22 +177,22 @@ internal static class ChassisBuffCatalog
 					break;
 				case EChassisBuffOffer.WeaponRangeHeat:
 					rangeSteps += 1;
-					heatCapacityPercent -= 10;
+					heatCapacityPercent = heatCapacityPercent.Add(-10);
 					break;
 				case EChassisBuffOffer.ManeuverPointHeat:
 					maneuverPoints += 1;
-					heatCapacityPercent -= 10;
+					heatCapacityPercent = heatCapacityPercent.Add(-10);
 					break;
 				case EChassisBuffOffer.ActionPointHeat:
 					actionPoints += 1;
-					heatCapacityPercent -= 10;
+					heatCapacityPercent = heatCapacityPercent.Add(-10);
 					break;
 				default:
 					throw new ArgumentOutOfRangeException(nameof(offers), offer, null);
 			}
 		}
 
-		return new ChassisBuffTotals(
+		return new LegacyChassisBuffTotals(
 			shieldFlat,
 			shieldPercent,
 			hullPercent,
@@ -211,8 +210,8 @@ internal static class ChassisBuffCatalog
 	{
 		var totals = Sum(offers);
 		return (
-			totals.WeaponDamagePercent,
-			ShipLoadout.BaselineOverdriveDamageBonusPercent + totals.OverdrivePoints);
+			totals.WeaponDamagePercent.ToPercent(),
+			ShipLoadout.BaselineOverdriveDamageBonusPercent + totals.OverdrivePoints.ToPercent());
 	}
 
 	public static ShipLoadout Apply(
@@ -223,13 +222,22 @@ internal static class ChassisBuffCatalog
 		ArgumentNullException.ThrowIfNull(spec);
 		ArgumentNullException.ThrowIfNull(baseline);
 		ArgumentNullException.ThrowIfNull(offers);
-		var totals = Sum(offers);
-		var shields = baseline.BaseShieldPoints.Clone();
-		var shieldScale = 100 + totals.ShieldPercent;
-		foreach (ESpatialOrientation face in Enum.GetValues<ESpatialOrientation>())
-			shields[face] = System.Math.Max(0, Scale(shields[face] + totals.ShieldFlat, shieldScale));
+		return ApplyTotals(spec, baseline, Sum(offers), offers);
+	}
 
-		var hull = System.Math.Max(0, Scale(baseline.BaseHullPoints, 100 + totals.HullPercent));
+	private static ShipLoadout ApplyTotals(
+		ShipSpec spec,
+		ShipLoadout baseline,
+		LegacyChassisBuffTotals totals,
+		IReadOnlyList<EChassisBuffOffer> buffs)
+	{
+		var shields = baseline.BaseShieldPoints.Clone();
+		foreach (ESpatialOrientation face in Enum.GetValues<ESpatialOrientation>())
+			shields[face] = System.Math.Max(
+				0,
+				totals.ShieldPercent.Scale(shields[face] + totals.ShieldFlat));
+
+		var hull = System.Math.Max(0, totals.HullPercent.Scale(baseline.BaseHullPoints));
 		return ShipLoadout.Create(
 			spec,
 			hull,
@@ -237,19 +245,12 @@ internal static class ChassisBuffCatalog
 			ApplyRange(baseline.InstalledAbilities, totals.RangeSteps),
 			baseline.ShieldUpgradeTiers,
 			baseline.HullUpgradeTier,
-			offers);
-	}
-
-	public static HeatSpec ScaleHeat(HeatSpec baseline, ChassisBuffTotals totals)
-	{
-		ArgumentNullException.ThrowIfNull(baseline);
-		if (!baseline.Participates)
-			return baseline;
-
-		return new HeatSpec(
-			System.Math.Max(0, Scale(baseline.EffectiveCapacity, 100 + totals.HeatCapacityPercent)),
-			System.Math.Max(0, Scale(baseline.ClearPerTurn, 100 + totals.HeatRecoveryPercent)),
-			baseline.GainMultiplier);
+			buffs) with
+		{
+			WeaponDamagePercent = totals.WeaponDamagePercent.ToPercent(),
+			OverdriveDamageBonusPercent = ShipLoadout.BaselineOverdriveDamageBonusPercent
+				+ totals.OverdrivePoints.ToPercent(),
+		};
 	}
 
 	public static int Scale(int amount, int percent) =>

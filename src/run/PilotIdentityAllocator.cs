@@ -11,6 +11,14 @@ public sealed class PilotIdentityAllocator
 	public IReadOnlySet<string> UsedNames => _usedNames;
 	public IReadOnlySet<string> UsedNicknames => _usedNicknames;
 
+	internal PilotIdentityAllocator CloneForFork()
+	{
+		var clone = new PilotIdentityAllocator();
+		clone._usedNames.UnionWith(_usedNames);
+		clone._usedNicknames.UnionWith(_usedNicknames);
+		return clone;
+	}
+
 	public (string Name, string Nickname) Roll(
 		EPilotBackgroundId backgroundId,
 		IReadOnlyList<EPilotQuirkId> quirkIds,

@@ -11,6 +11,7 @@ using GrimSpace.Core.Actions;
 using GrimSpace.Math.Grid;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
+using GrimSpace.Units.Loadouts.Abilities;
 using GrimSpace.Units.Specs;
 
 namespace GrimSpace.Dev;
@@ -137,7 +138,7 @@ public partial class ProtectionDronePreview : Node3D
 		{
 			case 0:
 			case 4:
-				var status = new ProtectionDroneBuff();
+				var status = new ProtectionDroneBuff(ProtectionDroneSpec.Baseline.DamageTakenPercent);
 				target.Statuses.Add(status);
 				history = [new Record<ProtectionDroneChangedFacts>(
 					new("drone-caster", target.Id, status.DeepCopy()))];

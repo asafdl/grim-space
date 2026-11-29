@@ -117,7 +117,7 @@ public sealed class VoidBombDef
 			: throw new InvalidOperationException("VoidBomb launcher spec missing cooldown.");
 		return
 		[
-			new HeatChangeEffect(HeatChangeEffect.PerAbilityUse),
+			new HeatChangeEffect(installed.Spec.HeatCost),
 			new SpawnVoidBombEffect(installed.Mount, action.SpawnedUnitId),
 			new MountCooldownEffect(installed.Mount, cooldown),
 		];

@@ -454,7 +454,7 @@ public sealed class ContractBoardExecutionAgentTests(StarMapFixture maps)
 	}
 
 	[Fact]
-	public void Plan_GeneratedLead_SellsPilotsAndShips()
+	public void Plan_GeneratedLead_OffersPilotsOnly()
 	{
 		var map = maps.Fresh(42);
 		var config = new ContractBoardConfig
@@ -470,6 +470,7 @@ public sealed class ContractBoardExecutionAgentTests(StarMapFixture maps)
 		var objective = Assert.IsType<BlackMarketSaleObjective>(
 			Assert.Single(LeadAdditions(action)).Contract.Objective);
 		Assert.Equal(EMerchantSubtype.BlackMarket, objective.MerchantSubtype);
+		Assert.True(MerchantSubtypeStock.HasOffers(map, EMerchantSubtype.Pilots));
 	}
 
 	[Fact]

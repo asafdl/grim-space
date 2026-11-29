@@ -296,7 +296,7 @@ public sealed class ContractRegistryTests(StarMapFixture maps)
 			contractId,
 			new BlackMarketSaleObjective(
 				new BlackMarketFacilityDestination("poi-trade", "market"),
-				EMerchantSubtype.Ships,
+				EMerchantSubtype.Pilots,
 				300),
 			EDangerLevel.VeryLow,
 			EFaction.TheOptimality,

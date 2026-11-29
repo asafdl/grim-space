@@ -15,6 +15,8 @@ using GrimSpace.Battle.Units;
 using GrimSpace.Battle.World;
 using GrimSpace.Core.Engine;
 using GrimSpace.Math.Grid;
+using GrimSpace.Run.Items;
+using GrimSpace.Run.Persistence;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
 using GrimSpace.Units.Loadouts.Abilities;
@@ -202,6 +204,42 @@ public sealed class GoopGunActionTests
 	}
 
 	[Fact]
+	public void GoopCore_ChangesAreaRangeDurationRecoilAndCooldown()
+	{
+		var origin = new Coord(8, 8, 8);
+		var ship = ShipInstance.FromCatalog(PlayerId, EType.IndustrialGooper);
+		var mount = ship.Loadout.InstalledAbilities.Single(a => a.Kind == EAbilityKind.GoopGun).Mount;
+		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, mount.Kind), new CoreItem(
+			"goop", ECoreKind.Weapon, 5,
+			[
+				new CoreModifier(ECoreModifierKind.GoopRange, 1),
+				new CoreModifier(ECoreModifierKind.GoopArea, 1),
+				new CoreModifier(ECoreModifierKind.GoopDurationTicks, 1),
+				new CoreModifier(ECoreModifierKind.GoopRecoilCells, 1),
+				new CoreModifier(ECoreModifierKind.GoopCooldownReduction, 1),
+			], EAbilityKind.GoopGun));
+		var battle = CreateGoopGunOrchestrator(origin, origin + Coord.Forward * 10, ship);
+		var sim = battle.PlayerAgent.Sim;
+		var action = GoopGunDef.Instance.Bind(PlayerId, mount.Facet);
+		var state = sim.World.StateOf(PlayerId);
+		Assert.True(sim.TryEnqueue(action));
+		var hazard = Assert.IsType<GoopHazard>(sim.World.NonUnits[action.GoopHazardId]);
+		Assert.Equal(origin - Coord.Forward * 4, hazard.Center);
+		Assert.Equal(25, hazard.Cells.Count);
+		Assert.Equal(origin + Coord.Forward * 4, state.Position);
+		Assert.Equal(2, state.CooldownRemaining(mount));
+		var restored = SaveDtoMapper.RestoreBattleUnitState(SaveDtoMapper.CaptureBattleUnitState(state));
+		Assert.Equal(state.FindInstalled(mount.Kind, mount.Facet)!.Spec, restored.FindInstalled(mount.Kind, mount.Facet)!.Spec);
+
+		BattleTestActions.CommitAndResolve(battle);
+		Assert.Contains(action.GoopHazardId, battle.Engine.World.NonUnits.Keys);
+		battle.Engine.AdvanceTick();
+		Assert.Contains(action.GoopHazardId, battle.Engine.World.NonUnits.Keys);
+		battle.Engine.AdvanceTick();
+		Assert.DoesNotContain(action.GoopHazardId, battle.Engine.World.NonUnits.Keys);
+	}
+
+	[Fact]
 	public void AffectedCellsExcludeCellsBehindGoopOnBurstAxis()
 	{
 		var playerPos = new Coord(5, 5, 5);
@@ -246,10 +284,11 @@ public sealed class GoopGunActionTests
 			Cells = new HashSet<Coord> { cell }.ToFrozenSet(),
 		};
 
-	private static BattleOrchestrator CreateGoopGunOrchestrator(Coord playerPos, Coord enemyPos)
+	private static BattleOrchestrator CreateGoopGunOrchestrator(
+		Coord playerPos, Coord enemyPos, ShipInstance? ship = null)
 	{
 		var player = Factory.Create(
-			BattleSpawnTestKit.FighterWithGoopGun(PlayerId),
+			ship ?? BattleSpawnTestKit.FighterWithGoopGun(PlayerId),
 			ETeam.Player,
 			playerPos,
 			new UserExecutionAgent());

@@ -31,18 +31,15 @@ public sealed record OperatorInteraction
 		if (role != EFacilityOperatorRole.Merchant)
 			return new OperatorInteraction(role);
 
-		var subtype = catalog switch
+		throw catalog switch
 		{
-			EMerchantCatalog.Ships => EMerchantSubtype.Ships,
-			EMerchantCatalog.Healing => throw new ArgumentException(
+			EMerchantCatalog.Healing => new ArgumentException(
 				"Merchant interactions cannot use the healing catalog.",
 				nameof(catalog)),
-			null => throw new ArgumentException(
-				"Merchant interactions require a merchant catalog.",
+			null => new ArgumentException(
+				"Static merchant interactions require a merchant subtype.",
 				nameof(catalog)),
-			_ => throw new ArgumentOutOfRangeException(nameof(catalog), catalog, null),
+			_ => new ArgumentOutOfRangeException(nameof(catalog), catalog, null),
 		};
-
-		return new OperatorInteraction(role, subtype);
 	}
 }

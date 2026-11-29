@@ -1,5 +1,6 @@
 using GrimSpace.Core.Actions;
 using GrimSpace.Core.Engine;
+using GrimSpace.Core.Ids;
 using GrimSpace.World.StarSystem.Effects;
 using GrimSpace.World.StarSystem.Events;
 using GrimSpace.World.StarSystem.Merchants;
@@ -12,6 +13,9 @@ public sealed record AcceptDistressRecruitAction(
 	string ActorId,
 	string PendingId) : IAction<StarMap, ActorRuntime>
 {
+	public string PilotId { get; init; } = TypedIdGenerator.NextId("pilot");
+	public string ShipId { get; init; } = TypedIdGenerator.NextId("ship");
+
 	public IActionDef<IAction, StarMap, ActorRuntime, IEffect<StarMap, ActorRuntime>> Definition =>
 		AcceptDistressRecruitDef.Instance;
 }
@@ -31,8 +35,7 @@ public sealed class AcceptDistressRecruitDef
 		&& world.PendingWorldEvent is { EventId: EWorldEventId.DistressCall, Reward: null } pending
 		&& pending.Recruit is not null
 		&& string.Equals(pending.Id, accept.PendingId, StringComparison.Ordinal)
-		&& world.PilotRegistry is { CanRegister: true }
-		&& world.FleetRegistry.TryGet(accept.ActorId, out _);
+		&& PilotHireCommittedEffect.CanApply(world, accept.ActorId, accept.PilotId, accept.ShipId, pending.Recruit);
 
 	public IReadOnlyList<IEffect<StarMap, ActorRuntime>> Resolve(
 		IAction action,
@@ -43,9 +46,10 @@ public sealed class AcceptDistressRecruitDef
 			return [];
 
 		var pending = world.PendingWorldEvent!;
+		var accept = (AcceptDistressRecruitAction)action;
 		return
 		[
-			new PilotHireCommittedEffect(new PilotHireCommitted(pending.Recruit!)),
+			new PilotHireCommittedEffect(new PilotHireCommitted(pending.Recruit!), accept.PilotId, accept.ShipId),
 			new SetPendingWorldEventEffect(null),
 			new PlayerInputEffect(false),
 		];

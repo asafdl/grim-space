@@ -108,7 +108,7 @@ public sealed class ShipInstanceSupportTests
 	}
 
 	[Fact]
-	public void TryWithDamageUpgraded_ReplacesOnlyTargetMountAndBumpsDamageTier()
+	public void TryWithDamageUpgraded_UpgradesEveryMountOfTheAbility()
 	{
 		var ship = FullCatalogFighter("fighter-1");
 		var mount = new AbilityMount(EAbilityKind.ScrapDroneSwarm, ESpatialOrientation.Port);
@@ -122,7 +122,7 @@ public sealed class ShipInstanceSupportTests
 		Assert.Equal(1, ((ScrapDroneSwarmSpec)port.Spec).DamageUpgradeTier);
 
 		var starboard = after.Loadout.InstalledAbilities.First(a => a.MountedOn == ESpatialOrientation.Starboard);
-		Assert.Equal(0, ((ScrapDroneSwarmSpec)starboard.Spec).DamageUpgradeTier);
+		Assert.Equal(port.Spec, starboard.Spec);
 	}
 
 	[Fact]
@@ -137,6 +137,27 @@ public sealed class ShipInstanceSupportTests
 		var swarm = (ScrapDroneSwarmSpec)after.Loadout.InstalledAbilities.First(a => a.Mount == mount).Spec;
 		Assert.Equal(beforeRange + 1, swarm.BurstRange);
 		Assert.Equal(1, swarm.RangeUpgradeTier);
+		Assert.All(after.Loadout.InstalledAbilities.Where(a => a.Kind == mount.Kind),
+			ability => Assert.Equal(swarm, ability.Spec));
+	}
+
+	[Fact]
+	public void TargetTierUpgrades_ApplyToEveryMountOfTheAbility()
+	{
+		var ship = FullCatalogFighter("miner");
+		var mount = new AbilityMount(EAbilityKind.ScrapDroneSwarm, ESpatialOrientation.Port);
+
+		Assert.True(ship.TryWithDamageUpgradeTier(mount, 2, out ship));
+		Assert.True(ship.TryWithRangeUpgradeTier(mount, 2, out ship));
+
+		var mounts = ship.Loadout.InstalledAbilities.Where(a => a.Kind == mount.Kind).ToArray();
+		Assert.Equal(2, mounts.Length);
+		Assert.All(mounts, ability =>
+		{
+			Assert.Equal(2, ability.DamageUpgradeTier);
+			Assert.Equal(2, ability.RangeUpgradeTier);
+			Assert.Equal(mounts[0].Spec, ability.Spec);
+		});
 	}
 
 	[Fact]

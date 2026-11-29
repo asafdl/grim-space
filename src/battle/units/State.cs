@@ -12,6 +12,8 @@ namespace GrimSpace.Battle.Units;
 
 public sealed class State
 {
+	private int _shieldRegenerationPerTurn;
+
 	public required string Id { get; init; }
 	public required EType Type { get; init; }
 	public required int Initiative { get; set; }
@@ -28,6 +30,15 @@ public sealed class State
 	public int CurrentManeuverPoints { get; set; }
 	public int CurrentHullPoints { get; set; }
 	public FaceShieldPoints CurrentShieldPoints { get; set; } = new();
+	public int ShieldRegenerationPerTurn
+	{
+		get => _shieldRegenerationPerTurn;
+		set
+		{
+			ArgumentOutOfRangeException.ThrowIfNegative(value);
+			_shieldRegenerationPerTurn = value;
+		}
+	}
 	public Dictionary<AbilityMount, MountRuntimeCounters> MountRuntime { get; } = new();
 	public int FuelRemaining { get; set; }
 	public VoidBombProjectile? Projectile { get; set; }
@@ -151,6 +162,7 @@ public sealed class State
 			HullHandoffBasePoints = HullHandoffBasePoints,
 			ShieldHandoffBasePoints = ShieldHandoffBasePoints?.Clone(),
 			CurrentShieldPoints = CurrentShieldPoints.Clone(),
+			ShieldRegenerationPerTurn = ShieldRegenerationPerTurn,
 			FuelRemaining = FuelRemaining,
 			Projectile = Projectile,
 			ParentId = ParentId,
@@ -187,37 +199,32 @@ public sealed class State
 		var projectile = ship.Spec.Chassis == EType.VoidBomb
 			? VoidBombProjectile.CatalogDefault()
 			: null;
-		var buffs = ChassisBuffCatalog.Sum(ship.Loadout.Buffs);
-		var maneuverability = buffs.CurrentActionPoints == 0 && buffs.CurrentManeuverPoints == 0
-			? ship.Spec.Maneuverability
-			: ship.Spec.Maneuverability.WithBudgets(
-				ship.Spec.Maneuverability.BaseActionPoints + buffs.CurrentActionPoints,
-				ship.Spec.Maneuverability.BaseManeuverPoints + buffs.CurrentManeuverPoints);
-		var heatProfile = buffs.HeatCapacityPercent == 0 && buffs.HeatRecoveryPercent == 0
-			? ship.Spec.Heat
-			: ChassisBuffCatalog.ScaleHeat(ship.Spec.Heat, buffs);
+		var combat = ship.CreateCombatConfiguration();
 		var state = new State
 		{
 			Id = ship.Id,
 			Type = ship.Spec.Chassis,
-			Initiative = ship.Spec.Initiative,
-			Loadout = ship.Loadout.DeepCopy(),
+			Initiative = combat.Initiative,
+			Loadout = combat.Loadout.DeepCopy(),
+			HullHandoffBasePoints = combat.HandoffBaseHullPoints,
+			ShieldHandoffBasePoints = combat.HandoffBaseShieldPoints?.Clone(),
 			Position = position,
 			Fore = fore,
 			Dorsal = dorsal,
 			Starboard = Coord.Cross(dorsal, fore),
-			CurrentActionPoints = maneuverability.BaseActionPoints,
-			CurrentManeuverPoints = maneuverability.BaseManeuverPoints,
-			CurrentHullPoints = ship.CurrentHullPoints,
-			CurrentShieldPoints = ship.CurrentShieldPoints.Clone(),
+			CurrentActionPoints = combat.Maneuverability.BaseActionPoints,
+			CurrentManeuverPoints = combat.Maneuverability.BaseManeuverPoints,
+			CurrentHullPoints = combat.CurrentHullPoints,
+			CurrentShieldPoints = combat.CurrentShieldPoints.Clone(),
+			ShieldRegenerationPerTurn = combat.ShieldRegenerationPerTurn,
 			FuelRemaining = 0,
 			Projectile = projectile,
 			ParentId = parentId,
-			Maneuverability = maneuverability,
-			HeatProfile = heatProfile,
+			Maneuverability = combat.Maneuverability,
+			HeatProfile = combat.Heat,
 			Heat = 0,
 		};
-		foreach (var installed in ship.Loadout.InstalledAbilities)
+		foreach (var installed in combat.Loadout.InstalledAbilities)
 			state.MountRuntime[installed.Mount] = installed.Spec.CreateInitialRuntime();
 		return state;
 	}

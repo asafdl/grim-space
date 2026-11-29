@@ -23,6 +23,7 @@ public static class HudTooltipIconCatalog
 		["Heal"] = new("res://assets/ui/battle/heal.png", new Color(0.45f, 0.92f, 0.38f), "Restores shields, then hull.", TintIcon: false), // hex #72e962
 		["Hull"] = new("res://assets/ui/battle/hull.png", new Color(0.82f, 0.08f, 0.16f), "At zero hull, the ship is destroyed."), // hex #d2142a
 		["Shield"] = new("res://assets/ui/battle/shield.png", new Color(0.12f, 0.58f, 0.94f), "Absorbs damage on the hit face."), // hex #1e93f0
+		["Regeneration"] = new("res://assets/ui/battle/regeneration.png", new Color(0.12f, 0.58f, 0.94f), "Shields restored each turn.", TintIcon: false),
 		["Heat"] = new("res://assets/ui/battle/heat.png", new Color(0.78f, 0.3f, 0.08f), "Ships accumulate heat by doing actions, at max heat, enter overdrive, then for next turn overheat."), // hex #c64d14
 		["Overdrive"] = new("res://assets/ui/battle/heat.png", new Color(1f, 0.68f, 0.1f), "At max heat, get a damage bonus for all further damage this turn, overheat next turn."), // hex #ffad1a
 		["Overheat"] = new("res://assets/ui/battle/heat.png", new Color(0.04f, 0.58f, 1f), "Abilities are unavailable when overheated."), // hex #0a94ff

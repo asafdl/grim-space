@@ -39,7 +39,7 @@ public sealed class LeadSaleSavePersistenceTests
 				new ContractNarrative("Quiet Opportunity", "A seller is available."),
 				300,
 				SpaceMeetingChance: 0,
-				MerchantSubtype: EMerchantSubtype.Ships));
+				MerchantSubtype: EMerchantSubtype.Pilots));
 		Assert.True(map.ContractRegistry.TryAdd(contract));
 		var shipId = map.FleetRegistry.FleetOf(State.PlayerFleetUnitId).Members[0].Id;
 		runRegistry.Register(

@@ -157,19 +157,6 @@ public sealed class ChassisBuffTests
 	}
 
 	[Fact]
-	public void RecruitmentOffer_UsesStableListingSeed()
-	{
-		var offers = StarMarketSeed.Create().ListRecruitmentOffers();
-		var again = StarMarketSeed.Create().ListRecruitmentOffers();
-		Assert.Equal(offers.Select(offer => offer.RollSeed), again.Select(offer => offer.RollSeed));
-
-		var fighter = offers.Single(offer =>
-			offer.Chassis == EType.Fighter && offer.GearTier == EShipGearTier.T1);
-		var loadout = ShipCatalog.LoadoutForTier(fighter.Chassis, fighter.GearTier, fighter.RollSeed);
-		Assert.NotEmpty(loadout.Buffs);
-	}
-
-	[Fact]
 	public void ShipStats_CompareMaximumValuesAndApplyChassisBonuses()
 	{
 		var spec = FighterSpec.Instance;
@@ -192,43 +179,14 @@ public sealed class ChassisBuffTests
 	}
 
 	[Fact]
-	public void BrokerBaseline_UsesHighestTierAssignedShipOfSameChassis()
+	public void ShipTooltip_ShowsRolledStatsAndAddsComparisonOnlyWithBaseline()
 	{
-		using var run = RunTestKit.CreateFighterSupportRun();
-		Assert.True(run.TryEnlistPlayerShip(new ShipSpawnDeclaration("assigned-t1", EType.Fighter, EShipGearTier.T1)));
-		Assert.True(run.TryAcquireOwnedShip(new ShipSpawnDeclaration("unassigned-t3", EType.Fighter, EShipGearTier.T3)));
+		var rolled = ShipCatalog.LoadoutForTier(EType.Fighter, EShipGearTier.T1, rollSeed: 7);
+		var candidate = ShipInstance.FromSpec("candidate", ShipCatalog.SpecFor(EType.Fighter), rolled);
+		var baseline = ShipInstance.FromCatalog("baseline", EType.Fighter);
 
-		var baseline = ShipRecruitmentDisplay.BrokerBaseline(run, EType.Fighter, new Random(1));
-
-		Assert.NotNull(baseline);
-		Assert.Equal("assigned-t1", baseline.Id);
-		Assert.Null(ShipRecruitmentDisplay.BrokerBaseline(run, EType.Rogue, new Random(1)));
-	}
-
-	[Fact]
-	public void BrokerBaseline_RandomlySelectsAmongHighestTierTies()
-	{
-		using var run = RunTestKit.CreateFighterSupportRun();
-		Assert.True(run.TryEnlistPlayerShip(new ShipSpawnDeclaration("assigned-a", EType.Fighter, EShipGearTier.T1)));
-		Assert.True(run.TryEnlistPlayerShip(new ShipSpawnDeclaration("assigned-b", EType.Fighter, EShipGearTier.T1)));
-		var random = new Random(1);
-
-		var choices = Enumerable.Range(0, 20)
-			.Select(_ => ShipRecruitmentDisplay.BrokerBaseline(run, EType.Fighter, random)!.Id)
-			.ToHashSet();
-
-		Assert.Equal(new HashSet<string> { "assigned-a", "assigned-b" }, choices);
-	}
-
-	[Fact]
-	public void OfferTooltip_ShowsRolledStatsAndAddsComparisonOnlyWithBaseline()
-	{
-		var offer = new RecruitmentOffer(EType.Fighter, EShipGearTier.T1, ResourceBundle.Empty, RollSeed: 7);
-		var rolled = ShipCatalog.LoadoutForTier(offer.Chassis, offer.GearTier, offer.RollSeed);
-		var baseline = ShipInstance.FromCatalog("baseline", offer.Chassis);
-
-		var normal = ShipRecruitmentDisplay.OfferTooltip(offer);
-		var comparison = ShipRecruitmentDisplay.OfferTooltip(offer, baseline);
+		var normal = ShipRecruitmentDisplay.ShipTooltip(candidate);
+		var comparison = ShipRecruitmentDisplay.CompareTooltip(candidate, baseline);
 
 		Assert.Null(normal.Comparison);
 		Assert.NotNull(normal.Rows);

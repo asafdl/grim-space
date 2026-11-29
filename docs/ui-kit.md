@@ -16,6 +16,7 @@ The UI kit provides reusable, asset-backed Godot controls for the game's sci-fi 
 | [`UiListItem`](../src/ui/components/UiListItem.cs) | Short, wide selectable rows for shops and other collections | `Tag`, `Bracket`, `Technical` |
 | [`UiCard`](../src/ui/components/UiCard.cs) | Rich content requiring title, subtitle, description, trailing value, and optional image | `Angled`, `Framed`, `Technical` |
 | [`UiReticle`](../src/ui/components/UiReticle.cs) | Decorative status/target reticle | `Blue`, `Cyan`, `Teal`, `White` |
+| [`UiInventorySlot`](../src/ui/components/UiInventorySlot.cs) | Square item slot with optional icon and icon color | Normal, selected, disabled |
 | [`RobotPortrait`](../src/ui/portraits/RobotPortrait.cs) | Layered SVG robot portrait compositor and parts preview | 9 eye styles × 9 mouths, 6 screens, 5 ear pairs, 4 antenna options, 5 pauldron pairs, 1 chest |
 | [`PilotPortrait`](../src/ui/portraits/PilotPortrait.cs) | Seeded robot avatar rendered as a texture for pilot UI | Persisted identity, legacy-ID compatibility |
 | [`HudTooltipCard`](../src/components/HudTooltipCard.cs) | Pointer-following world-object tooltip card | Blue-cyan |
@@ -138,7 +139,6 @@ Production overlays have dedicated dev scenes under [`scenes/dev/`](../scenes/de
 |-------|---------|
 | [`contract_hud_preview.tscn`](../scenes/dev/contract_hud_preview.tscn) | Contract board |
 | [`pilot_hiring_hud_preview.tscn`](../scenes/dev/pilot_hiring_hud_preview.tscn) | Pilot broker |
-| [`ship_recruitment_hud_preview.tscn`](../scenes/dev/ship_recruitment_hud_preview.tscn) | Ship broker |
 | [`black_market_sale_hud_preview.tscn`](../scenes/dev/black_market_sale_hud_preview.tscn) | Black-market sale (one modal with pilot and ship sections) |
 | [`healing_station_hud_preview.tscn`](../scenes/dev/healing_station_hud_preview.tscn) | Healing station |
 | [`engagement_hud_preview.tscn`](../scenes/dev/engagement_hud_preview.tscn) | Engagement (with contract) |

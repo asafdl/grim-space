@@ -11,7 +11,7 @@ public sealed class DevBlackMarketLeadSpawnerTests(StarMapFixture maps)
 {
 	[Theory]
 	[InlineData(EMerchantSubtype.Pilots)]
-	[InlineData(EMerchantSubtype.Ships)]
+	[InlineData(EMerchantSubtype.BlackMarket)]
 	public void TrySpawn_AddsPendingLeadOfRequestedSubtype(EMerchantSubtype subtype)
 	{
 		var map = maps.Fresh(42);
@@ -25,5 +25,14 @@ public sealed class DevBlackMarketLeadSpawnerTests(StarMapFixture maps)
 		Assert.Equal(contractId, lead.Id);
 		var objective = Assert.IsType<BlackMarketSaleObjective>(lead.Objective);
 		Assert.Equal(subtype, objective.MerchantSubtype);
+	}
+
+	[Fact]
+	public void TrySpawn_RejectsUnknownSubtype()
+	{
+		var map = maps.Fresh(42);
+		Assert.Throws<ArgumentOutOfRangeException>(() => DevBlackMarketLeadSpawner.TrySpawn(
+			map, (EMerchantSubtype)0, out _, out _));
+		Assert.DoesNotContain(map.ContractRegistry.Pending, contract => contract.Category == EContractCategory.Lead);
 	}
 }

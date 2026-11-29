@@ -1,9 +1,11 @@
 using GrimSpace.Battle;
 using GrimSpace.Battle.Abilities;
+using GrimSpace.Battle.Actions;
 using GrimSpace.Battle.Ai;
 using GrimSpace.Battle.Player;
 using GrimSpace.Battle.Units;
 using GrimSpace.Math.Grid;
+using GrimSpace.Run.Items;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
 using GrimSpace.Units.Loadouts.Abilities;
@@ -97,6 +99,41 @@ public sealed class ChainLightningTests
 
 		Assert.Equal(2, result.Hops.Count);
 		Assert.Equal(result.Hops.Select(hop => hop.TargetId).Distinct().Count(), result.Hops.Count);
+	}
+
+	[Fact]
+	public void EquippedLightningCore_ExtendsBeamAndChainsWithReducedFalloff()
+	{
+		var origin = new Coord(5, 5, 1);
+		var first = origin + Coord.Forward * 8;
+		var second = first + Coord.Up * 4;
+		var third = second + new Coord(4, 0, 0);
+		var ship = ShipInstance.FromCatalog("player", EType.Fighter);
+		var mount = ship.Loadout.InstalledAbilities.Single(a => a.Kind == EAbilityKind.LightningCannon).Mount;
+		var core = new CoreItem(
+			"lightning", ECoreKind.Weapon, 4,
+			[
+				new CoreModifier(ECoreModifierKind.LightningBeamRange, 1),
+				new CoreModifier(ECoreModifierKind.LightningChainCount, 1),
+				new CoreModifier(ECoreModifierKind.LightningChainRange, 1),
+				new CoreModifier(ECoreModifierKind.LightningChainFalloffReductionPercent, 20),
+			], EAbilityKind.LightningCannon);
+		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, mount.Kind), core);
+		var player = Factory.Create(ship, ETeam.Player, origin, new UserExecutionAgent());
+		var enemies = new[] { EnemyAt(first, "enemy-a"), EnemyAt(second, "enemy-b"), EnemyAt(third, "enemy-c") };
+		foreach (var enemy in enemies)
+		{
+			enemy.State.CurrentHullPoints = 1000;
+			foreach (var face in Enum.GetValues<ESpatialOrientation>())
+				enemy.State.CurrentShieldPoints[face] = 0;
+		}
+		var battle = BattleTestFixture.BeginSimulation(player, enemies, BattleTestFixture.Grid(20));
+
+		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(new LightningCannonAction("player", mount.Facet)));
+
+		Assert.Equal(800, battle.PlayerAgent.Sim.World.StateOf("enemy-a").CurrentHullPoints);
+		Assert.Equal(840, battle.PlayerAgent.Sim.World.StateOf("enemy-b").CurrentHullPoints);
+		Assert.Equal(872, battle.PlayerAgent.Sim.World.StateOf("enemy-c").CurrentHullPoints);
 	}
 
 	private static Unit EnemyAt(Coord position, string id) =>

@@ -8,6 +8,28 @@ public static class HudWidgets
 {
 	public const string LeaveButtonLabel = "Leave";
 
+	public static Control CreateCenteredDivider(float height, Color color)
+	{
+		var host = new Control
+		{
+			CustomMinimumSize = new Vector2(2f, 0f),
+			SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+			ClipContents = true,
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+		};
+		host.AddChild(new ColorRect
+		{
+			AnchorTop = 0.5f,
+			AnchorBottom = 0.5f,
+			OffsetTop = -height / 2f,
+			OffsetRight = 2f,
+			OffsetBottom = height / 2f,
+			Color = color,
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+		});
+		return host;
+	}
+
 	public static UiButton CreateLeaveButton()
 	{
 		var button = new UiButton(LeaveButtonLabel, HudActionKind.Secondary, HudPalettes.BlueCyan)

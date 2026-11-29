@@ -156,13 +156,13 @@ public sealed class StarMap : IWorld<StarMap>, IActorWorld, IActorStateWorld<Sta
 			PlayerResources.CloneForFork(),
 			Market.CloneForFork(),
 			PathfindingTerrain,
-			ItemInventory,
+			ItemInventory?.CloneForFork(),
 			WaitingForPlayerInput,
 			PendingWorldEvent)
 		{
 			DebugAdditionalCompletedContracts = DebugAdditionalCompletedContracts,
-			PilotRegistry = PilotRegistry,
-			PilotIdentity = PilotIdentity,
+			PilotRegistry = PilotRegistry?.CloneForFork(),
+			PilotIdentity = PilotIdentity?.CloneForFork(),
 		};
 
 	public static bool PoisOverlap(PointOfInterest a, PointOfInterest b)

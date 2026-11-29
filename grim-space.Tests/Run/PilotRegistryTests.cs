@@ -158,8 +158,8 @@ public sealed class PilotRegistryTests
 		var starterShipId = RunTestKit.StarterFighterShipId(run);
 		Assert.True(run.PilotRegistry.TryGetForShip(starterShipId, out var pilot));
 		var emptyShipId = TypedIdGenerator.NextId("fighter");
-		Assert.True(run.TryAcquireOwnedShip(
-			new ShipSpawnDeclaration(emptyShipId, BattleUnitType.Fighter, EShipGearTier.T1)));
+		run.ItemInventory.Register(
+			new ShipSpawnDeclaration(emptyShipId, BattleUnitType.Fighter, EShipGearTier.T1), State.PlayerFleetUnitId);
 		var activeBefore = run.PilotRegistry.Assigned.Count;
 
 		Assert.True(run.TryAssignPilotToShip(pilot.Id, emptyShipId));
@@ -178,8 +178,8 @@ public sealed class PilotRegistryTests
 		using var run = RunTestKit.CreateFighterSupportRun();
 		Assert.Equal(2, run.PilotRegistry.Assigned.Count);
 		var emptyShipId = TypedIdGenerator.NextId("fighter");
-		Assert.True(run.TryAcquireOwnedShip(
-			new ShipSpawnDeclaration(emptyShipId, BattleUnitType.Fighter, EShipGearTier.T1)));
+		run.ItemInventory.Register(
+			new ShipSpawnDeclaration(emptyShipId, BattleUnitType.Fighter, EShipGearTier.T1), State.PlayerFleetUnitId);
 		var reserve = Pilot.CreateForShip("reserve-for-empty");
 		run.PilotRegistry.Register(reserve);
 		run.PilotRegistry.Unassign(reserve.Id);
@@ -218,7 +218,7 @@ public sealed class PilotRegistryTests
 		using var run = RunTestKit.CreateFighterSupportRun();
 		var pilot = RunTestKit.StarterRangerPilot(run);
 		var shipId = "unclassified-reserve";
-		Assert.True(run.TryAcquireOwnedShip(new ShipSpawnDeclaration(shipId, BattleUnitType.Gunship)));
+		run.ItemInventory.Register(new ShipSpawnDeclaration(shipId, BattleUnitType.Gunship), State.PlayerFleetUnitId);
 		var fieldedBefore = run.GetFieldedShipIds().ToArray();
 		var activeBefore = run.PilotRegistry.Assigned.ToArray();
 
@@ -240,7 +240,7 @@ public sealed class PilotRegistryTests
 		using var run = RunTestKit.CreateFighterSupportRun();
 		var fighterShipId = RunTestKit.StarterFighterShipId(run);
 		var minerShipId = "unclassified-swap";
-		Assert.True(run.TryAcquireOwnedShip(new ShipSpawnDeclaration(minerShipId, BattleUnitType.RepurposedMiner)));
+		run.ItemInventory.Register(new ShipSpawnDeclaration(minerShipId, BattleUnitType.RepurposedMiner), State.PlayerFleetUnitId);
 		var pilot = RunTestKit.StarterRangerPilot(run);
 		var reservePilot = Pilot.CreateForShip("reserve-id");
 		run.PilotRegistry.Register(reservePilot);
@@ -491,8 +491,8 @@ public sealed class PilotRegistryTests
 	{
 		using var run = RunTestKit.CreateFighterSupportRun();
 		var minerId = "restored-unclassified-ship";
-		Assert.True(run.TryAcquireOwnedShip(
-			new ShipSpawnDeclaration(minerId, BattleUnitType.RepurposedMiner)));
+		run.ItemInventory.Register(
+			new ShipSpawnDeclaration(minerId, BattleUnitType.RepurposedMiner), State.PlayerFleetUnitId);
 		var registry = PersistenceRegistry.CreateDefault();
 		var pilot = run.PilotRegistry.CaptureSnapshot()
 			.Single(snapshot => snapshot.ClassId == EOperatorClassId.SpaceRanger);
@@ -554,19 +554,18 @@ public sealed class PilotRegistryTests
 	}
 
 	[Fact]
-	public void TryAcquirePilotHire_AddsReservesBeyondFourAndRoundTrips()
+	public void UnassignedPilotsBeyondFourRoundTrip()
 	{
 		using var run = RunTestKit.CreateFighterSupportRun();
 		RunTestKit.EnlistFourPilots(run);
 		var fieldedBefore = run.GetFieldedShipIds().ToArray();
 
 		for (var index = 0; index < 6; index++)
-			Assert.True(run.TryAcquirePilotHire(new PilotHireCommitted(
-				new PilotRecruitProfile($"Reserve {index}", "pilot_03", EPilotBackgroundId.PodRacer))));
+			run.PilotRegistry.Register(Pilot.FromRecruitProfile(null,
+				new PilotRecruitProfile($"Reserve {index}", "pilot_03", EPilotBackgroundId.PodRacer)));
 
 		Assert.Equal(10, run.PilotRegistry.All.Count);
-		Assert.False(run.TryAcquirePilotHire(new PilotHireCommitted(
-			new PilotRecruitProfile("Eleventh", "pilot_03", EPilotBackgroundId.PodRacer))));
+		Assert.False(run.PilotRegistry.CanRegister);
 		Assert.Equal(4, run.PilotRegistry.Assigned.Count);
 		Assert.Equal(fieldedBefore, run.GetFieldedShipIds());
 		var registry = PersistenceRegistry.CreateDefault();

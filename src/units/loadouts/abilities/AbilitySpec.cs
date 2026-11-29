@@ -1,4 +1,5 @@
 using GrimSpace.Math.Grid;
+using GrimSpace.Units.Heat;
 using GrimSpace.Units.Specs;
 
 namespace GrimSpace.Units.Loadouts.Abilities;
@@ -6,6 +7,7 @@ namespace GrimSpace.Units.Loadouts.Abilities;
 public abstract record AbilitySpec
 {
 	public abstract EAbilityKind Kind { get; }
+	public decimal HeatCost { get; init; } = HeatSpec.DefaultAbilityHeat;
 
 	public virtual int DamageUpgradeTier { get; init; }
 	public virtual int RangeUpgradeTier { get; init; }
@@ -242,7 +244,8 @@ public sealed record GoopGunSpec(
 	int HalfWidth = 1,
 	int HalfHeight = 1,
 	int UnavailableTurns = 2,
-	int RecoilCells = 3) : AbilitySpec, ICooldownAbility, IAreaDamage
+	int RecoilCells = 3,
+	int DurationTicks = 2) : AbilitySpec, ICooldownAbility, IAreaDamage
 {
 	public static GoopGunSpec Baseline { get; } = new();
 

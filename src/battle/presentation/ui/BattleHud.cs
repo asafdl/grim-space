@@ -351,7 +351,8 @@ public partial class BattleHud : Node
 			focusState.CurrentHullPoints,
 			focusState.BaseHullPoints,
 			focusState.CurrentShieldPoints,
-			focusState.Loadout.BaseShieldPoints);
+			focusState.Loadout.BaseShieldPoints,
+			focusState.ShieldRegenerationPerTurn);
 		CommandHud.ApplyPilotPortrait(focusState.PilotPortraitId);
 		CommandHud.StatusBar.Apply(focusState);
 		CommandHud.ApplyMainActions(

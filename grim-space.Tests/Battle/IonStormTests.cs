@@ -25,7 +25,7 @@ public sealed class IonStormTests
 		var runtime = battle.Engine.ActorRuntimes.For(PlayerId);
 		var actor = world.StateOf(PlayerId);
 		world.AddNonUnit(IonStorm.Create("ionstorm-a", StormCell, world.Grid));
-		actor.HeatProfile = new HeatSpec(100, 20, 0.1f);
+		actor.HeatProfile = new HeatSpec(100, 20, 2m);
 		actor.Heat = 10;
 		TemporaryShields.GrantPerFace(actor, "ability", 3);
 		var move = new MoveEffect(StormCell);

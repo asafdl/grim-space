@@ -42,7 +42,7 @@ public sealed record FieldedShipDamage(
 		if (hull < minimumHull)
 			hull = System.Math.Min(before.CurrentHullPoints, minimumHull);
 
-		return new ShipInstance(before.Id, before.Spec, before.Loadout, hull, shields);
+		return new ShipInstance(before.Id, before.Spec, before.Loadout, hull, shields, before.MountedCores);
 	}
 }
 

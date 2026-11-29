@@ -2,8 +2,7 @@ namespace GrimSpace.World.StarSystem.Merchants;
 
 public enum EMerchantSubtype
 {
-	Ships,
-	Pilots,
-	/// <summary>Sells both pilots and ships.</summary>
+	Pilots = 1,
+	/// <summary>Sells pilots through a black-market lead.</summary>
 	BlackMarket,
 }

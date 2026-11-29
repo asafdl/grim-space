@@ -18,11 +18,7 @@ public sealed class HeatQuirkTests
 	{
 		var spawn = QuirkSpawn(EPilotQuirkId.IceGears);
 		var unit = Factory.Create(spawn);
-		var retained = (100 - PilotSkillPercents.PodRacer.HeatGainReductionPercent) / 100f;
-
-		Assert.Equal(
-			spawn.Ship.Spec.Heat.GainMultiplier * retained,
-			unit.State.HeatProfile.GainMultiplier);
+		Assert.Equal(8, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
 	}
 
 	[Fact]
@@ -30,11 +26,7 @@ public sealed class HeatQuirkTests
 	{
 		var spawn = QuirkSpawn(EPilotQuirkId.FurnaceCore);
 		var unit = Factory.Create(spawn);
-		var bonus = (100 + PilotSkillPercents.SynthSinger.HeatGainBonusPercent) / 100f;
-
-		Assert.Equal(
-			spawn.Ship.Spec.Heat.GainMultiplier * bonus,
-			unit.State.HeatProfile.GainMultiplier);
+		Assert.Equal(12, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
 	}
 
 	[Fact]

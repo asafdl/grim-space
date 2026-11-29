@@ -57,7 +57,7 @@ public sealed class FacilityOperatorTemporaryRolesTests
 			"Operator",
 			new OperatorInteraction(
 				EFacilityOperatorRole.Merchant,
-				EMerchantSubtype.Ships),
+				EMerchantSubtype.BlackMarket),
 			EOperatorAssignmentPriority.Merchant,
 			"merchant-1");
 
@@ -81,7 +81,7 @@ public sealed class FacilityOperatorTemporaryRolesTests
 			"Operator",
 			new OperatorInteraction(
 				EFacilityOperatorRole.Merchant,
-				EMerchantSubtype.Ships),
+				EMerchantSubtype.Pilots),
 			EOperatorAssignmentPriority.Merchant,
 			"merchant-1",
 			acceptsSourcesUntilTick: 300);
@@ -95,13 +95,13 @@ public sealed class FacilityOperatorTemporaryRolesTests
 		Assert.Equal(EFacilityOperatorRole.DeliveryTurnIn, activeRole);
 		var suspended = Assert.Single(
 			roles.AssignmentsIncludingSuspended(EFacilityOperatorRole.Merchant));
-		Assert.Equal(EMerchantSubtype.Ships, suspended.MerchantSubtype);
+		Assert.Equal(EMerchantSubtype.Pilots, suspended.MerchantSubtype);
 
 		roles.RevokeBySource("delivery-1");
 
 		Assert.True(roles.TryGetAssignment("poi-a.facility", "Operator", out var restored));
 		Assert.Equal(EFacilityOperatorRole.Merchant, restored.Role);
-		Assert.Equal(EMerchantSubtype.Ships, restored.MerchantSubtype);
+		Assert.Equal(EMerchantSubtype.Pilots, restored.MerchantSubtype);
 		Assert.Equal(300, restored.AcceptsSourcesUntilTick);
 	}
 
@@ -114,7 +114,7 @@ public sealed class FacilityOperatorTemporaryRolesTests
 			"Operator",
 			new OperatorInteraction(
 				EFacilityOperatorRole.Merchant,
-				EMerchantSubtype.Ships),
+				EMerchantSubtype.Pilots),
 			EOperatorAssignmentPriority.Merchant,
 			"merchant-1",
 			acceptsSourcesUntilTick: 300);
@@ -128,7 +128,7 @@ public sealed class FacilityOperatorTemporaryRolesTests
 		restored.RevokeBySource("delivery-1");
 
 		Assert.True(restored.TryGetAssignment("poi-a.facility", "Operator", out var merchant));
-		Assert.Equal(EMerchantSubtype.Ships, merchant.MerchantSubtype);
+		Assert.Equal(EMerchantSubtype.Pilots, merchant.MerchantSubtype);
 		Assert.Equal(EOperatorAssignmentPriority.Merchant, merchant.Priority);
 		Assert.Equal(300, merchant.AcceptsSourcesUntilTick);
 	}
@@ -142,7 +142,7 @@ public sealed class FacilityOperatorTemporaryRolesTests
 			"Operator",
 			new OperatorInteraction(
 				EFacilityOperatorRole.Merchant,
-				EMerchantSubtype.Ships),
+				EMerchantSubtype.Pilots),
 			EOperatorAssignmentPriority.Merchant,
 			"merchant-1");
 
@@ -151,7 +151,7 @@ public sealed class FacilityOperatorTemporaryRolesTests
 
 		Assert.False(clone.TryGetInteraction("poi-a.facility", "Operator", out _));
 		Assert.True(roles.TryGetInteraction("poi-a.facility", "Operator", out var original));
-		Assert.Equal(EMerchantSubtype.Ships, original.MerchantSubtype);
+		Assert.Equal(EMerchantSubtype.Pilots, original.MerchantSubtype);
 	}
 
 	[Fact]

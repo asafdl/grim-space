@@ -35,9 +35,15 @@ public sealed record BattleUnitSaveDto(
 	int Heat,
 	int? HeatCapacity,
 	int HeatClearPerTurn,
-	float HeatGainMultiplier,
+	decimal PilotAbilityHeatCost,
 	bool Overdrive,
 	bool Overheat,
+	int ShieldRegenerationPerTurn,
+	decimal HeatPerActionPoint,
+	decimal HeatPerManeuverPoint,
+	IReadOnlyList<BattleAbilityHeatDto> AbilityHeatCosts,
 	int? HullHandoffBasePoints = null,
 	FaceShieldDto? ShieldHandoffBasePoints = null,
-	IReadOnlyList<string>? CryoPlumesCooledThisTurn = null);
+	IReadOnlyList<string>? CryoPlumesCooledThisTurn = null,
+	int? WeaponDamagePercent = null,
+	int? OverdriveDamageBonusPercent = null);

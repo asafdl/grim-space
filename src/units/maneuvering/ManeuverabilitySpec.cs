@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using GrimSpace.Math.Grid;
+using GrimSpace.Units.Heat;
 
 namespace GrimSpace.Units.Maneuvering;
 
@@ -11,6 +12,8 @@ public sealed class ManeuverabilitySpec
 
 	public int BaseActionPoints { get; }
 	public int BaseManeuverPoints { get; }
+	public decimal HeatPerActionPoint { get; }
+	public decimal HeatPerManeuverPoint { get; }
 	public IReadOnlyCollection<ESpatialOrientation> SupportedTranslations => _translationApCosts.Keys;
 	public IReadOnlyCollection<EHeadingTurn> SupportedHeadingTurns => _headingMpCosts.Keys;
 	public IReadOnlyCollection<ERollDirection> SupportedRolls => _rollMpCosts.Keys;
@@ -20,13 +23,19 @@ public sealed class ManeuverabilitySpec
 		int baseManeuverPoints,
 		IReadOnlyDictionary<ESpatialOrientation, int> translationApCosts,
 		IReadOnlyDictionary<EHeadingTurn, int> headingMpCosts,
-		IReadOnlyDictionary<ERollDirection, int> rollMpCosts)
+		IReadOnlyDictionary<ERollDirection, int> rollMpCosts,
+		decimal heatPerActionPoint = HeatSpec.DefaultActionPointHeat,
+		decimal heatPerManeuverPoint = HeatSpec.DefaultManeuverPointHeat)
 	{
 		ArgumentOutOfRangeException.ThrowIfNegative(baseActionPoints);
 		ArgumentOutOfRangeException.ThrowIfNegative(baseManeuverPoints);
+		ArgumentOutOfRangeException.ThrowIfNegative(heatPerActionPoint);
+		ArgumentOutOfRangeException.ThrowIfNegative(heatPerManeuverPoint);
 
 		BaseActionPoints = baseActionPoints;
 		BaseManeuverPoints = baseManeuverPoints;
+		HeatPerActionPoint = heatPerActionPoint;
+		HeatPerManeuverPoint = heatPerManeuverPoint;
 		_translationApCosts = ValidateAndFreeze(translationApCosts);
 		_headingMpCosts = ValidateAndFreeze(headingMpCosts);
 		_rollMpCosts = ValidateAndFreeze(rollMpCosts);
@@ -47,7 +56,13 @@ public sealed class ManeuverabilitySpec
 			baseManeuverPoints,
 			_translationApCosts,
 			_headingMpCosts,
-			_rollMpCosts);
+			_rollMpCosts,
+			HeatPerActionPoint,
+			HeatPerManeuverPoint);
+
+	public ManeuverabilitySpec WithHeatCosts(decimal heatPerActionPoint, decimal heatPerManeuverPoint) =>
+		new(BaseActionPoints, BaseManeuverPoints, _translationApCosts, _headingMpCosts, _rollMpCosts,
+			heatPerActionPoint, heatPerManeuverPoint);
 
 	public static ManeuverabilitySpec StandardShip(
 		int baseActionPoints,
