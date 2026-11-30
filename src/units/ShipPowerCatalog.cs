@@ -28,13 +28,22 @@ public static class ShipPowerCatalog
 
 	public static int PowerFor(EType chassis, EShipGearTier tier)
 	{
-		foreach (var level in Levels)
+		return TryGet(chassis, tier, out var level) ? level.Power : 0;
+	}
+
+	public static bool TryGet(EType chassis, EShipGearTier tier, out ShipPowerLevel level)
+	{
+		foreach (var candidate in Levels)
 		{
-			if (level.Chassis == chassis && level.Tier == tier)
-				return level.Power;
+			if (candidate.Chassis == chassis && candidate.Tier == tier)
+			{
+				level = candidate;
+				return true;
+			}
 		}
 
-		return 0;
+		level = default;
+		return false;
 	}
 
 	public static ShipPowerLevel PickRandomWithinBudget(StableRandom rng, int powerBudget)

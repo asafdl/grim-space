@@ -71,6 +71,13 @@ internal static class BattleHudCopy
 	public const string VictoryTitle = "Victory";
 	public const string DefeatTitle = "Objective Failed";
 	public const string ScrappedStamp = "SCRAP";
+	public const string ItemDropsHeading = "Battle Item Drops";
+	public const string RecoveredCoresHeading = "Recovered Cores";
+	public const string OverflowScrapHeading = "Overflow Converted to Scrap";
+	public const string CoreAwardedTooltip = "Added to fleet inventory.";
+	public const string StashFullConversionMetadata = "Converted because the core stash was full";
+	public const string OverflowConversionTooltip =
+		"Not added to fleet inventory; converted to scrap alloy because the core stash was full.";
 
 	public static string ScorecardTitle(EBattleResult result) =>
 		result == EBattleResult.Lose ? DefeatTitle : VictoryTitle;

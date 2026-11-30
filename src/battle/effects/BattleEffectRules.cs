@@ -38,5 +38,6 @@ public static class BattleEffectRules
 			new ThirstForScrap.KillStackReaction(),
 			new ResetCooldownOnKillReaction(),
 			new ReactiveShields.HitStackReaction(),
+			new BattleItemDropReaction(),
 		]);
 }

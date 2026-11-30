@@ -143,7 +143,10 @@ public sealed class State : IDisposable
 			: SaveDtoMapper.RestoreBattleEncounter(snapshot.ActiveBattle);
 		run.RestoredBattleWorld = snapshot.BattleWorld is null
 			? null
-			: SaveDtoMapper.RestoreBattleWorld(snapshot.BattleWorld, registry);
+			: SaveDtoMapper.RestoreBattleWorld(
+				snapshot.BattleWorld,
+				registry,
+				run.ActiveBattle?.DropContext);
 		run.PendingBattleOutcome = snapshot.PendingBattleOutcome;
 		run._resolvedBattleIds.UnionWith(snapshot.ResolvedBattleIds);
 		run._launchedEngagementIds.UnionWith(snapshot.LaunchedEngagementIds);
@@ -180,6 +183,39 @@ public sealed class State : IDisposable
 			.Where(ship => PilotRegistry.TryGetForShip(ship.Id, out _))
 			.Select(ship => ship.Id)
 			.ToArray();
+	}
+
+	public BattleDropSettlementResult? BattleDropSettlementFor(string battleId)
+	{
+		ArgumentException.ThrowIfNullOrEmpty(battleId);
+		return StarSystem.Map.Timeline.ToSnapshot().History
+			.OrderBy(entry => entry.Key)
+			.SelectMany(entry => entry.Value)
+			.OfType<Record<BattleDropSettlementResult>>()
+			.Select(record => record.Value)
+			.LastOrDefault(result => string.Equals(result.BattleId, battleId, StringComparison.Ordinal));
+	}
+
+	public ResourceBundle BattleLootResourcesFor(string battleId)
+	{
+		ArgumentException.ThrowIfNullOrEmpty(battleId);
+		var totals = new Dictionary<ResourceId, int>();
+		var history = StarSystem.Map.Timeline.ToSnapshot().History.Values.SelectMany(entries => entries);
+		foreach (var entry in history)
+		{
+			if (entry is Record<BattleLootResourceAward> award && award.Value.BattleId == battleId)
+			{
+				foreach (var (id, amount) in award.Value.Resources)
+					totals[id] = checked(totals.GetValueOrDefault(id) + amount);
+			}
+			else if (entry is Record<BattleDropSettlementResult> settlement && settlement.Value.BattleId == battleId)
+			{
+				foreach (var conversion in settlement.Value.ScrapConversions)
+					totals[ResourceId.ScrapAlloy] = checked(
+						totals.GetValueOrDefault(ResourceId.ScrapAlloy) + conversion.ScrapAlloy);
+			}
+		}
+		return ResourceBundle.Create(totals);
 	}
 
 	private readonly HashSet<string> _resolvedBattleIds = new(StringComparer.Ordinal);
@@ -1208,7 +1244,8 @@ public sealed class State : IDisposable
 			fact.InitiatorFleetId,
 			BuildPilotBattleSnapshots(playerDeployShipIds),
 			tutorialScriptedSpawn: tutorialScriptedSpawn,
-			playerDeployShipIds: playerDeployShipIds);
+			playerDeployShipIds: playerDeployShipIds,
+			coreDropProgressionMultiplier: CoreDropProgressionMultiplier());
 	}
 
 	private void PrepareBattle()
@@ -1241,6 +1278,7 @@ public sealed class State : IDisposable
 			var tutorialScriptedSpawn = TutorialBeatContracts.RequiresCanonicalFirstBattleLayout(
 				_tutorialState, map, participantIds);
 			var seed = Random.Shared.Next();
+			var coreDropProgressionMultiplier = CoreDropProgressionMultiplier();
 			var engagementId = engagement.Id;
 
 			_preparedBattle = new PreparedBattle(
@@ -1257,7 +1295,8 @@ public sealed class State : IDisposable
 						engagementId,
 						initiatorId,
 						pilots,
-						tutorialScriptedSpawn: tutorialScriptedSpawn);
+						tutorialScriptedSpawn: tutorialScriptedSpawn,
+						coreDropProgressionMultiplier: coreDropProgressionMultiplier);
 					var battle = BattleOrchestrator.PrepareFromEncounter(encounter);
 					battle.Preload("encounter ready");
 					if (battle.Phase == EBattlePhase.PlayerTurn)
@@ -1265,11 +1304,17 @@ public sealed class State : IDisposable
 					return new PreparedBattleBuild(encounter, battle);
 				}));
 		}
+
 		catch (Exception ex)
 		{
 			GameLog.LogException(ex, "Failed to prepare battle for pending engagement.");
 		}
 	}
+
+	private double CoreDropProgressionMultiplier() =>
+		CoreItemRoller.ProgressionMultiplierForDangerWeights(
+			StarSystemDangerProgression.WeightsFor(
+				StarSystemDangerProgression.EffectiveCompletedContractCount(StarSystem.Map)));
 
 	private Task<PreparedBattleBuild>? TakePreparedBattle(EngagementCommitted fact)
 	{

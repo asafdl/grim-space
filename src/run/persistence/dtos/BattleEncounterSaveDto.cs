@@ -1,4 +1,5 @@
 using GrimSpace.Battle.Objectives;
+using GrimSpace.Battle.World;
 
 namespace GrimSpace.Run.Persistence;
 
@@ -8,4 +9,5 @@ public sealed record BattleEncounterSaveDto(
 	EObjective Objective,
 	int XpDifficulty,
 	IReadOnlyList<BattleEncounterSpawnDto> Spawns,
-	IReadOnlyList<BattleEncounterHazardDto> Hazards);
+	IReadOnlyList<BattleEncounterHazardDto> Hazards,
+	BattleDropContext? DropContext = null);

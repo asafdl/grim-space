@@ -41,8 +41,11 @@ public partial class TurnReplayPlayer : Node3D
 	private Action<ImpactFacts, ETeam, IReadOnlyList<string>, Action> _playImpactReaction =
 		(_, _, _, completed) => completed();
 	private HazardBurstView _hazardBursts = null!;
+	private Node3D _dropEffectsRoot = null!;
 	private ReplayClipContext _clipContext = null!;
 	private IReadOnlyList<ITimelineEntry> _history = [];
+	private IReadOnlyDictionary<int, IReadOnlyList<BattleItemDropFact>> _dropsByImpactIndex =
+		new Dictionary<int, IReadOnlyList<BattleItemDropFact>>();
 	private IReadOnlyList<string> _activationOrder = [];
 	private int _flowCompletedCount;
 	private int _entryIndex;
@@ -69,6 +72,7 @@ public partial class TurnReplayPlayer : Node3D
 	private int _impactCount;
 
 	public bool IsPlaying { get; private set; }
+	public bool ItemDropSoundEnabled { get; set; } = true;
 
 	/// <summary>Per-turn timing diagnostics; off for decorative replays such as the menu backdrop.</summary>
 	public bool LogTimings { get; set; } = true;
@@ -79,6 +83,7 @@ public partial class TurnReplayPlayer : Node3D
 	{
 		_tearingDown = true;
 		IsPlaying = false;
+		ClearDropEffects();
 		base._ExitTree();
 	}
 
@@ -109,6 +114,8 @@ public partial class TurnReplayPlayer : Node3D
 
 		_hazardBursts = new HazardBurstView { Name = "HazardBursts" };
 		AddChild(_hazardBursts);
+		_dropEffectsRoot = new Node3D { Name = "BattleItemDropEffects" };
+		AddChild(_dropEffectsRoot);
 	}
 
 	public void ResetToLive(
@@ -117,6 +124,8 @@ public partial class TurnReplayPlayer : Node3D
 		Action<CameraInterest>? reportInterest = null,
 		Action<ImpactShakeScale>? reportImpactShake = null)
 	{
+		ClearDropEffects();
+		_dropsByImpactIndex = new Dictionary<int, IReadOnlyList<BattleItemDropFact>>();
 		var replayState = new ReplayState(turnStart);
 		_clipContext = new ReplayClipContext(
 			replayState,
@@ -151,7 +160,9 @@ public partial class TurnReplayPlayer : Node3D
 		int turnNumber,
 		IReadOnlyDictionary<string, ETeam> participants)
 	{
+		ClearDropEffects();
 		_history = replay.History;
+		_dropsByImpactIndex = BattleItemDropReplayLinker.Associate(_history);
 		_activationOrder = replay.ActivationOrder;
 		_flowCompletedCount = 0;
 		_entryIndex = 0;
@@ -279,7 +290,7 @@ public partial class TurnReplayPlayer : Node3D
 				case Record<ImpactFacts> { Value: var impact }:
 					BeginPhase(ReplayActorPhase.Classify(impact.SourceId, _participants));
 					_impactCount++;
-					if (PlayImpact(impact))
+					if (PlayImpact(impact, _entryIndex - 1))
 					{
 						_impactWorkMs += Stopwatch.GetElapsedTime(entryStart).TotalMilliseconds;
 						return;
@@ -454,8 +465,11 @@ public partial class TurnReplayPlayer : Node3D
 		_currentAction is MoveStepAction or HeadingTurnAction or RollAction
 		&& _currentAction.ActorId == actorId;
 
-	private bool PlayImpact(ImpactFacts impact)
+	private bool PlayImpact(ImpactFacts impact, int entryIndex)
 	{
+		if (impact.IsLethal)
+			ShowDropEffects(entryIndex);
+
 		ReportImpactInterest(impact);
 		_clipContext.ReplayState.ApplyImpact(impact);
 		if (!_clipContext.ReplayState.Contains(impact.TargetId))
@@ -527,6 +541,41 @@ public partial class TurnReplayPlayer : Node3D
 				livingAllies, PlayNext);
 		});
 		return true;
+	}
+
+	private void ShowDropEffects(int impactEntryIndex)
+	{
+		if (!_dropsByImpactIndex.TryGetValue(impactEntryIndex, out var drops))
+			return;
+
+		var camera = GetViewport().GetCamera3D()
+			?? throw new InvalidOperationException("Battle replay requires an active camera for item drop effects.");
+		foreach (var drop in drops)
+		{
+			var effect = new CoreDropEffect
+			{
+				Name = $"ItemDrop_{drop.TargetId}",
+				TopLevel = true,
+			};
+			_dropEffectsRoot.AddChild(effect);
+			effect.GlobalPosition = WorldMapping.ToWorld(drop.DeathPosition);
+			effect.Play(
+				drop.Item,
+				camera,
+				startDelaySeconds: CoreDropEffect.BattleStartDelaySeconds,
+				pace: _clipContext.Pace,
+				playSound: ItemDropSoundEnabled);
+		}
+	}
+
+	private void ClearDropEffects()
+	{
+		if (_dropEffectsRoot is null || !IsInstanceValid(_dropEffectsRoot))
+			return;
+
+		foreach (var effect in _dropEffectsRoot.GetChildren().OfType<CoreDropEffect>())
+			if (IsInstanceValid(effect))
+				effect.Cancel();
 	}
 
 	private void DismissUnitPresentation(string unitId)

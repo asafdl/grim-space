@@ -100,7 +100,12 @@ public static class CommitBattleOutcomeRules
 				ShipLoadoutGearTier.FromLoadout(unit.State.Loadout, unit.State.Type)))
 			.ToArray();
 		if (result != EBattleResult.Win)
-			return new BattleOutcome(world.BattleId, result, handoffs);
+			return new BattleOutcome(
+				world.BattleId,
+				result,
+				handoffs,
+				BattleOutcome.EmptyPerformancePoints,
+				[]);
 
 		var playerUnitIds = UnitRegistry.For(world).All
 			.Where(unit =>
@@ -110,7 +115,12 @@ public static class CommitBattleOutcomeRules
 			.ToHashSet(StringComparer.Ordinal);
 		var timeline = BuildPerformanceTimeline(world);
 		var performancePoints = BattleUnitPerformance.PerformancePointsByUnit(timeline, playerUnitIds);
-		return new BattleOutcome(world.BattleId, result, handoffs, performancePoints);
+		return new BattleOutcome(
+			world.BattleId,
+			result,
+			handoffs,
+			performancePoints,
+			world.PendingItemDrops);
 	}
 
 	private static IReadOnlyList<ITimelineEntry> BuildPerformanceTimeline(BattleWorld world)

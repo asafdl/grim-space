@@ -92,6 +92,34 @@ public sealed class CoreItemRollerTests
 		Assert.All(values.Values, count => Assert.InRange(count, average * 0.5, average * 1.5));
 	}
 
+	[Fact]
+	public void RollAtTier_UsesWeightedModifierSelectionAndValueBands()
+	{
+		foreach (var slot in CoreSlotCatalog.MerchantRollableTypes)
+		{
+			var pool = slot.AbilityKind is { } ability
+				? CoreModifierCatalog.RollableWeaponModifiersFor(ability)
+				: CoreModifierCatalog.RollableModifiersFor(slot.Kind);
+			for (ulong seed = 0; seed < 100; seed++)
+			{
+				var core = CoreItemRoller.RollAtTier(
+					"core", slot.Kind, slot.AbilityKind, 1, seed);
+				Assert.Equal(1, core.Tier);
+				var modifier = Assert.Single(core.Modifiers);
+				Assert.Contains(pool, roll => roll.Kind == modifier.Kind);
+				var (minimum, maximum) = CoreModifierCatalog.ValueBandFor(modifier.Kind);
+				Assert.InRange(modifier.Value, minimum, maximum);
+			}
+		}
+	}
+
+	[Fact]
+	public void ProgressionMultiplierForDangerWeights_MatchesMerchantCurve()
+	{
+		Assert.Equal(1, CoreItemRoller.ProgressionMultiplierForDangerWeights([1, 0, 0, 0, 0]));
+		Assert.Equal(3.5, CoreItemRoller.ProgressionMultiplierForDangerWeights([0, 0, 0, 0, 1]));
+	}
+
 	[Theory]
 	[InlineData(0.99)]
 	[InlineData(3.51)]

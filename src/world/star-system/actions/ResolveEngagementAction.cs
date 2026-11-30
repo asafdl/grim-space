@@ -35,15 +35,22 @@ public sealed class ResolveEngagementDef
 
 	public bool IsPossible(IAction action, StarMap world, ActorRuntime runtime) => true;
 
-	public bool IsLegal(IAction action, StarMap world, ActorRuntime runtime) =>
-		action is ResolveEngagementAction resolve
-		&& resolve.Outcome.Result != EBattleResult.Ongoing
-		&& world.FleetRegistry.TryGet(resolve.InitiatorId, out var initiator)
-		&& initiator.State.CurrentEngagement is
-		{
-			Phase: EEngagementPhase.Engaged,
-		} engagement
-		&& engagement.Id == resolve.Outcome.BattleId;
+	public bool IsLegal(IAction action, StarMap world, ActorRuntime runtime)
+	{
+		if (action is not ResolveEngagementAction resolve
+			|| resolve.Outcome.Result == EBattleResult.Ongoing
+			|| !world.FleetRegistry.TryGet(resolve.InitiatorId, out var initiator)
+			|| initiator.State.CurrentEngagement is not
+			{
+				Phase: EEngagementPhase.Engaged,
+			} engagement
+			|| engagement.Id != resolve.Outcome.BattleId)
+			return false;
+
+		return resolve.Outcome.Result != EBattleResult.Win
+			|| resolve.ActorId != Run.State.PlayerFleetUnitId
+			|| SettleBattleItemDropsEffect.CanSettle(world, resolve.Outcome, resolve.ActorId);
+	}
 	public IReadOnlyList<IEffect<StarMap, ActorRuntime>> Resolve(
 		IAction action,
 		StarMap world,
@@ -53,14 +60,17 @@ public sealed class ResolveEngagementDef
 		if (!IsLegal(resolve, world, runtime))
 			return [];
 
-		var effects = new List<IEffect<StarMap, ActorRuntime>>
-		{
-			new ResolveEngagementEffect(resolve.Outcome),
-		};
+		var effects = new List<IEffect<StarMap, ActorRuntime>>();
+		if (resolve.Outcome.Result == EBattleResult.Win
+			&& resolve.ActorId == Run.State.PlayerFleetUnitId)
+			effects.Add(new SettleBattleItemDropsEffect(resolve.Outcome));
+
+		effects.Add(new ResolveEngagementEffect(resolve.Outcome));
 		if (!resolve.LootTotal.IsEmpty && resolve.ActorId == Run.State.PlayerFleetUnitId)
 			effects.Add(new AwardEngagementLootEffect(
 				resolve.LootRolls,
-				resolve.LootTotal));
+				resolve.LootTotal,
+				resolve.Outcome.BattleId));
 
 		return effects;
 	}

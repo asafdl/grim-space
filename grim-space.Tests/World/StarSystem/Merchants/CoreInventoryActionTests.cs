@@ -61,19 +61,56 @@ public sealed class CoreInventoryActionTests(StarMapFixture maps)
 		Assert.False(simulation.TryEnqueue(new ScrapCoresAction(actor, [low.Id, low.Id])));
 		var action = new ScrapCoresAction(actor, [low.Id, high.Id]);
 		var before = engine.World.PlayerResources.GetBalance(ResourceId.ScrapAlloy);
+		var industrialCores = engine.World.PlayerResources.GetBalance(ResourceId.IndustrialCore);
 
 		Assert.True(simulation.TryEnqueue(action));
 		Assert.Equal(before + 150, simulation.World.PlayerResources.GetBalance(ResourceId.ScrapAlloy));
+		Assert.Equal(industrialCores + 1, simulation.World.PlayerResources.GetBalance(ResourceId.IndustrialCore));
 		Assert.False(simulation.World.ItemInventory!.TryGetItem(low.Id, out _));
 		simulation.Dequeue();
 		Assert.Equal(before, simulation.World.PlayerResources.GetBalance(ResourceId.ScrapAlloy));
+		Assert.Equal(industrialCores, simulation.World.PlayerResources.GetBalance(ResourceId.IndustrialCore));
 		Assert.True(simulation.World.ItemInventory!.TryGetItem(high.Id, out _));
 		engine.Commit(action);
 		Assert.Equal(before + 150, engine.World.PlayerResources.GetBalance(ResourceId.ScrapAlloy));
+		Assert.Equal(industrialCores + 1, engine.World.PlayerResources.GetBalance(ResourceId.IndustrialCore));
 		Assert.False(inventory.TryGetItem(high.Id, out _));
 		Assert.True(inventory.TryGetItem(mounted.Id, out _));
 		var registry = PersistenceRegistry.CreateDefault();
 		Assert.Equal(action.CoreIds, Assert.IsType<ScrapCoresAction>(registry.Read(registry.Write(action))).CoreIds);
+	}
+
+	[Theory]
+	[InlineData(1, 30, 0)]
+	[InlineData(2, 60, 0)]
+	[InlineData(3, 90, 0)]
+	[InlineData(4, 120, 1)]
+	public void ScrapYield_UsesTierAlloyAndOnlyTierFourReturnsAnIndustrialCore(
+		int tier,
+		int expectedAlloy,
+		int expectedIndustrialCores)
+	{
+		var resources = Inventory.ScrapYieldFor(Shield($"yield-{tier}", tier));
+
+		resources.TryGet(ResourceId.ScrapAlloy, out var alloy);
+		resources.TryGet(ResourceId.IndustrialCore, out var industrialCores);
+		Assert.Equal(expectedAlloy, alloy);
+		Assert.Equal(expectedIndustrialCores, industrialCores);
+	}
+
+	[Fact]
+	public void Scrap_RejectsResourceOverflowWithoutRemovingCore()
+	{
+		var (engine, actor, _, inventory) = MerchantPurchaseTestHarness.CreateEngine(maps);
+		var core = Shield("overflow-yield", 4);
+		inventory.Register(core, actor);
+		var balance = engine.World.PlayerResources.GetBalance(ResourceId.IndustrialCore);
+		Assert.True(engine.World.PlayerResources.TryApply(
+			ResourceBundle.Of(ResourceId.IndustrialCore, int.MaxValue - balance)));
+
+		Assert.False(engine.CreateSimulation().TryEnqueue(new ScrapCoresAction(actor, [core.Id])));
+		Assert.True(inventory.TryGetItem(core.Id, out _));
+		Assert.Equal(int.MaxValue, engine.World.PlayerResources.GetBalance(ResourceId.IndustrialCore));
 	}
 
 	[Fact]

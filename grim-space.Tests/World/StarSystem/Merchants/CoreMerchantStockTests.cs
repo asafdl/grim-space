@@ -1,9 +1,11 @@
+using GrimSpace.Math;
 using GrimSpace.Run.Items;
 using GrimSpace.Units.Loadouts.Abilities;
 using GrimSpace.World.StarSystem;
 using GrimSpace.World.StarSystem.Contracts;
 using GrimSpace.World.StarSystem.Contracts.Objectives;
 using GrimSpace.World.StarSystem.Merchants;
+using GrimSpace.World.StarSystem.Resources;
 
 namespace GrimSpace.Tests.World.StarSystem.Merchants;
 
@@ -69,6 +71,21 @@ public sealed class CoreMerchantStockTests(StarMapFixture maps)
 	}
 
 	[Fact]
+	public void SeededRoll_PreservesCoreTypesTiersAndModifiers()
+	{
+		var map = maps.Fresh(42);
+		var expected = RollBeforeSharedPool(map, "core-sale");
+		var actual = CoreMerchantStock.Roll(map, "core-sale");
+
+		Assert.Equal(expected.Count, actual.Count);
+		for (var slot = 0; slot < expected.Count; slot++)
+		{
+			Assert.True(expected[slot].Item.Matches(actual[slot].Item));
+			Assert.Equal(expected[slot].Cost, actual[slot].Cost);
+		}
+	}
+
+	[Fact]
 	public void DangerProgression_IncreasesHigherTierStockAcrossNewLeads()
 	{
 		var early = maps.Fresh(42);
@@ -93,6 +110,44 @@ public sealed class CoreMerchantStockTests(StarMapFixture maps)
 			new LeadCreateArgs(ELeadKind.BlackMarketSale,
 				new ContractNarrative("Core sale", "A core seller is available."),
 				300, SpaceMeetingChance: meetingChance, MerchantSubtype: EMerchantSubtype.Cores));
+
+	private static IReadOnlyList<CoreMerchantStock.Offering> RollBeforeSharedPool(
+		StarMap map,
+		string contractId)
+	{
+		CoreSlot[] coreTypes =
+		[
+			new(ECoreKind.Shield),
+			new(ECoreKind.Generator),
+			new(ECoreKind.Weapon, EAbilityKind.ScrapDroneSwarm),
+			new(ECoreKind.Weapon, EAbilityKind.LightningCannon),
+			new(ECoreKind.Weapon, EAbilityKind.VoidBombLauncher),
+			new(ECoreKind.Weapon, EAbilityKind.GoopGun),
+			new(ECoreKind.Weapon, EAbilityKind.Ram),
+			new(ECoreKind.Weapon, EAbilityKind.HighVelocityRod),
+			new(ECoreKind.Weapon, EAbilityKind.RoadsWeDontNeedRoads),
+			new(ECoreKind.Weapon, EAbilityKind.ProtectionDrone),
+		];
+		var dangerWeights = StarSystemDangerProgression.WeightsFor(
+			StarSystemDangerProgression.EffectiveCompletedContractCount(map));
+		var expectedDanger = dangerWeights.Select((weight, index) => weight * index).Sum();
+		var progression = System.Math.Clamp(1 + 2.5 * expectedDanger / 4, 1, 3.5);
+		var offerings = new CoreMerchantStock.Offering[CoreMerchantStock.ItemsPerLead];
+		for (var slot = 0; slot < offerings.Length; slot++)
+		{
+			var modifierSeed = StableSeedMixer.From(map.Seed)
+				.Add(contractId).Add("core-sale-modifiers").Add(slot).Value;
+			var typeRandom = new StableRandom(StableSeedMixer.From(map.Seed)
+				.Add(contractId).Add("core-sale-type").Add(slot).Value);
+			var type = coreTypes[slot < 2 ? slot : (int)(typeRandom.NextDouble() * coreTypes.Length)];
+			var core = CoreItemRoller.Roll(
+				$"{contractId}.core-{slot}", type.Kind, type.AbilityKind, progression, modifierSeed);
+			offerings[slot] = new CoreMerchantStock.Offering(
+				slot, core, CoreMerchantStock.PriceFor(core.Tier));
+		}
+
+		return offerings;
+	}
 
 	[Fact]
 	public void GeneratedLeads_HaveDeterministicEvenCoreAndPilotMix()

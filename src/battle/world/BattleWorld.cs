@@ -25,6 +25,8 @@ public sealed class BattleWorld
 		IActorStateWorld<State, BattleWorld>
 {
 	private readonly Dictionary<string, NonUnit> _nonUnits;
+	private readonly List<BattleItemDropFact> _pendingItemDrops;
+	private readonly IReadOnlyList<BattleItemDropFact> _pendingItemDropsView;
 	private FrozenDictionary<Coord, ImmutableArray<NonUnit>> _nonUnitsByCell;
 	private FrozenSet<Coord> _abilityBlockingCells;
 
@@ -35,6 +37,10 @@ public sealed class BattleWorld
 	public BoundedGrid Grid { get; }
 	public IReadOnlySet<Coord> BlockedCells { get; }
 	public Timeline Timeline { get; }
+	public BattleDropContext DropContext { get; }
+	public IReadOnlyList<BattleItemDropFact> PendingItemDrops => _pendingItemDropsView;
+	public bool TutorialMinerDropConsumed =>
+		_pendingItemDrops.Any(drop => drop.UsedTutorialGuarantee);
 
 	public State StateOf(string unitId) => UnitRegistry.UnitOf(unitId).State;
 
@@ -212,10 +218,14 @@ public sealed class BattleWorld
 		Timeline timeline,
 		string battleId,
 		EObjective objective,
-		IReadOnlySet<string> engagedShipIds)
+		IReadOnlySet<string> engagedShipIds,
+		BattleDropContext dropContext,
+		List<BattleItemDropFact> pendingItemDrops)
 	{
 		UnitRegistry = unitRegistry;
 		_nonUnits = nonUnits;
+		_pendingItemDrops = pendingItemDrops;
+		_pendingItemDropsView = _pendingItemDrops.AsReadOnly();
 		ActivationRoundLists = activationRoundLists;
 		_nonUnitsByCell = nonUnitsByCell;
 		_abilityBlockingCells = abilityBlockingCells;
@@ -225,6 +235,7 @@ public sealed class BattleWorld
 		BattleId = battleId;
 		Objective = objective;
 		EngagedShipIds = engagedShipIds;
+		DropContext = dropContext;
 	}
 
 	public static BattleWorld FromSnapshot(
@@ -235,7 +246,8 @@ public sealed class BattleWorld
 		string battleId,
 		EObjective objective,
 		IReadOnlySet<string> engagedShipIds,
-		Timeline? timeline = null) =>
+		Timeline? timeline = null,
+		BattleDropContext? dropContext = null) =>
 		FromRoster(
 			roster.Select(CloneForSnapshot).ToList(),
 			nonUnits.ToDictionary(),
@@ -244,7 +256,8 @@ public sealed class BattleWorld
 			battleId,
 			objective,
 			engagedShipIds,
-			timeline);
+			timeline,
+			dropContext);
 
 	public static BattleWorld FromLive(
 		IReadOnlyList<Unit> roster,
@@ -254,7 +267,8 @@ public sealed class BattleWorld
 		string battleId,
 		EObjective objective,
 		IReadOnlySet<string> engagedShipIds,
-		Timeline? timeline = null) =>
+		Timeline? timeline = null,
+		BattleDropContext? dropContext = null) =>
 		FromRoster(
 			roster,
 			nonUnits.ToDictionary(),
@@ -263,7 +277,8 @@ public sealed class BattleWorld
 			battleId,
 			objective,
 			engagedShipIds,
-			timeline);
+			timeline,
+			dropContext);
 
 	private static BattleWorld FromRoster(
 		IReadOnlyList<Unit> roster,
@@ -273,7 +288,8 @@ public sealed class BattleWorld
 		string battleId,
 		EObjective objective,
 		IReadOnlySet<string> engagedShipIds,
-		Timeline? timeline)
+		Timeline? timeline,
+		BattleDropContext? dropContext)
 	{
 		var units = new UnitRegistry();
 		foreach (var unit in roster)
@@ -290,7 +306,9 @@ public sealed class BattleWorld
 			timeline ?? new Timeline(),
 			battleId,
 			objective,
-			engagedShipIds);
+			engagedShipIds,
+			dropContext ?? BattleDropContext.Default(0),
+			[]);
 	}
 
 	private static Unit CloneForSnapshot(Unit unit) =>
@@ -312,7 +330,29 @@ public sealed class BattleWorld
 			timeline,
 			BattleId,
 			Objective,
-			EngagedShipIds);
+			EngagedShipIds,
+			DropContext,
+			_pendingItemDrops.ToList());
+
+	internal void AddPendingItemDrop(BattleItemDropFact drop)
+	{
+		if (_pendingItemDrops.Any(existing => existing.TargetId == drop.TargetId))
+			throw new InvalidOperationException($"Unit '{drop.TargetId}' already has a pending item drop.");
+		if (drop.UsedTutorialGuarantee
+			&& (!DropContext.IsScriptedFirstTutorialBattle || TutorialMinerDropConsumed))
+			throw new InvalidOperationException("The scripted tutorial miner drop guarantee is unavailable.");
+
+		_pendingItemDrops.Add(drop);
+	}
+
+	internal void RemovePendingItemDrop(string targetId)
+	{
+		var index = _pendingItemDrops.FindLastIndex(drop => drop.TargetId == targetId);
+		if (index < 0)
+			throw new InvalidOperationException($"Unit '{targetId}' has no pending item drop to undo.");
+
+		_pendingItemDrops.RemoveAt(index);
+	}
 
 	private static FrozenDictionary<Coord, ImmutableArray<NonUnit>> IndexNonUnitsByCell(
 		IEnumerable<NonUnit> nonUnits)

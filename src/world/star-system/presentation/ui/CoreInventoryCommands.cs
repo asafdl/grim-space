@@ -16,6 +16,15 @@ internal sealed class CoreInventoryCommands(
         Finish(intents.TryScrapCores(coreIds),
             "Could not scrap selected cores.", "Core scrap request was rejected; selection may have changed.");
 
+    public bool TryScrapBattleLoot(string battleId, string coreId)
+    {
+        var settlement = run.BattleDropSettlementFor(battleId);
+        var belongsToBattle = settlement is not null
+            && settlement.AwardedCores.Any(award => award.Core.Id == coreId);
+        return Finish(belongsToBattle && intents.TryScrapCores([coreId], battleId),
+            "Could not scrap selected core.", $"Battle loot scrap request was rejected for '{coreId}'.");
+    }
+
     public void LearnSkill(string pilotId, EPilotSkillId skill) =>
         Finish(run.TryLearnPilotSkill(pilotId, skill), "Could not learn skill.", $"Pilot '{pilotId}' cannot learn '{skill}'.");
 

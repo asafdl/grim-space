@@ -4,6 +4,7 @@ using GrimSpace.Battle.Presentation;
 using GrimSpace.Core.Actions;
 using GrimSpace.Pilots;
 using GrimSpace.Run;
+using GrimSpace.Run.Items;
 using GrimSpace.Units.Enums;
 using GrimSpace.World.StarSystem.Presentation.Facilities;
 
@@ -16,12 +17,16 @@ public static class BattleVictorySummaryBuilder
 		IReadOnlyList<BattleSpawn> spawns,
 		int xpDifficulty,
 		IReadOnlyList<ITimelineEntry> timeline,
-		Func<string, Pilot?> resolvePilot)
+		Func<string, Pilot?> resolvePilot,
+		BattleDropSettlementResult? dropSettlement = null)
 	{
 		ArgumentNullException.ThrowIfNull(outcome);
 		ArgumentNullException.ThrowIfNull(spawns);
 		ArgumentNullException.ThrowIfNull(timeline);
 		ArgumentNullException.ThrowIfNull(resolvePilot);
+		if (dropSettlement is not null
+			&& !string.Equals(dropSettlement.BattleId, outcome.BattleId, StringComparison.Ordinal))
+			throw new InvalidOperationException("Battle drop settlement does not match the scorecard outcome.");
 
 		var handoffs = outcome.StateHandoffs.ToDictionary(h => h.Id, StringComparer.Ordinal);
 		var playerUnitIds = spawns
@@ -80,6 +85,8 @@ public static class BattleVictorySummaryBuilder
 				: string.Compare(left.DisplayName, right.DisplayName, StringComparison.Ordinal);
 		});
 
-		return new BattleVictorySummary(pilotRows);
+		return new BattleVictorySummary(
+			pilotRows,
+			outcome.Result == EBattleResult.Win ? dropSettlement : null);
 	}
 }

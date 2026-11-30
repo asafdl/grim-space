@@ -5,6 +5,7 @@ using GrimSpace.Battle.Encounter.Generation;
 using GrimSpace.Battle.Objectives;
 using GrimSpace.Battle.Player;
 using GrimSpace.Battle.PilotCapabilities;
+using GrimSpace.Battle.World;
 using GrimSpace.Core.Ids;
 using GrimSpace.Math.Grid;
 using GrimSpace.Pilots;
@@ -18,6 +19,7 @@ namespace GrimSpace.Battle.Encounter;
 public sealed class BattleEncounter
 {
 	public required int Seed { get; init; }
+	public BattleDropContext? DropContext { get; init; }
 
 	public required string Id { get; init; }
 	public required IReadOnlyList<BattleSpawn> Spawns { get; init; }
@@ -76,6 +78,7 @@ public sealed class BattleEncounter
 		{
 			Id = TypedIdGenerator.NextId("engagement-dev"),
 			Seed = seed,
+			DropContext = BattleDropContext.Default(seed),
 			Spawns = spawns,
 			DevPilots = pilots.All.ToArray(),
 			Objective = EObjective.EliminateOpponents,

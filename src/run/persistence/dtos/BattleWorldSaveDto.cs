@@ -1,5 +1,6 @@
 using GrimSpace.Battle;
 using GrimSpace.Battle.Objectives;
+using GrimSpace.Battle.World;
 using GrimSpace.Math.Grid;
 
 namespace GrimSpace.Run.Persistence;
@@ -15,4 +16,6 @@ public sealed record BattleWorldSaveDto(
 	EBattleResult BattleResult,
 	IReadOnlyList<BattleUnitSaveDto> Units,
 	IReadOnlyList<HazardSaveDto> Hazards,
-	TimelineSnapshotDto Timeline);
+	TimelineSnapshotDto Timeline,
+	BattleDropContext? DropContext = null,
+	IReadOnlyList<BattleItemDropSaveDto>? PendingItemDrops = null);

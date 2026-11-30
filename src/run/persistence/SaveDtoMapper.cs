@@ -4,6 +4,7 @@ using GrimSpace.Core.Actions;
 using GrimSpace.Core.Engine;
 using GrimSpace.Math.Grid;
 using GrimSpace.Battle;
+using GrimSpace.Battle.Effects;
 using GrimSpace.Battle.Encounter;
 using GrimSpace.Battle.Ids;
 using GrimSpace.Pilots;
@@ -103,6 +104,7 @@ public static class SaveDtoMapper
 			encounter.Id,
 			encounter.Objective,
 			encounter.XpDifficulty,
+			DropContext = encounter.DropContext ?? BattleDropContext.Default(encounter.Seed),
 			Spawns = encounter.Spawns.Select(spawn =>
 				ReflectionJson.Map<BattleEncounterSpawnDto>(new
 				{
@@ -139,6 +141,7 @@ public static class SaveDtoMapper
 		{
 			Seed = dto.Seed,
 			Id = dto.Id,
+			DropContext = dto.DropContext ?? BattleDropContext.Default(dto.Seed),
 			Objective = dto.Objective,
 			XpDifficulty = dto.XpDifficulty,
 			Spawns = dto.Spawns.Select(RestoreBattleSpawn).ToArray(),
@@ -519,6 +522,12 @@ public static class SaveDtoMapper
 			BattleResult = world.battleResult,
 			Units = units,
 			Hazards = hazards,
+			world.DropContext,
+			PendingItemDrops = world.PendingItemDrops.Select(drop => new BattleItemDropSaveDto(
+				drop.TargetId,
+				CaptureCoreItem(drop.Item),
+				drop.DeathPosition,
+				drop.UsedTutorialGuarantee)).ToArray(),
 			Timeline = CaptureTimeline(world.Timeline.ToSnapshot(), registry),
 		});
 	}
@@ -1007,7 +1016,8 @@ public static class SaveDtoMapper
 
 	public static BattleWorld RestoreBattleWorld(
 		BattleWorldSaveDto dto,
-		PersistenceRegistry registry)
+		PersistenceRegistry registry,
+		BattleDropContext? fallbackDropContext = null)
 	{
 		ArgumentNullException.ThrowIfNull(dto);
 		var grid = new Grid(dto.GridWidth, dto.GridHeight, dto.GridDepth);
@@ -1084,7 +1094,29 @@ public static class SaveDtoMapper
 			dto.BattleId,
 			dto.Objective,
 			dto.EngagedShipIds.ToHashSet(StringComparer.Ordinal),
-			Timeline.From(RestoreTimeline(dto.Timeline, registry)));
+			Timeline.From(RestoreTimeline(dto.Timeline, registry)),
+			dto.DropContext ?? fallbackDropContext ?? BattleDropContext.Default(0));
+		foreach (var savedDrop in dto.PendingItemDrops ?? [])
+		{
+			if (savedDrop is null || savedDrop.Item is null)
+				throw new InvalidDataException("Saved battle item drop is missing its core item.");
+
+			try
+			{
+				world.AddPendingItemDrop(new BattleItemDropFact(
+					savedDrop.TargetId,
+					RestoreCoreItem(savedDrop.Item),
+					savedDrop.DeathPosition,
+					savedDrop.UsedTutorialGuarantee));
+			}
+			catch (InvalidOperationException exception)
+			{
+				throw new InvalidDataException(
+					$"Saved battle item drop for '{savedDrop.TargetId}' is invalid.",
+					exception);
+			}
+		}
+
 		world.battleResult = dto.BattleResult;
 		return world;
 	}

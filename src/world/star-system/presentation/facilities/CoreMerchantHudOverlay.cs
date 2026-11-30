@@ -5,10 +5,11 @@ using GrimSpace.Ui.Components;
 using GrimSpace.Run;
 using GrimSpace.Run.Items;
 using GrimSpace.Pilots;
+using GrimSpace.Presentation;
 using GrimSpace.World.StarSystem.Merchants;
 using GrimSpace.World.StarSystem.Presentation.Ui;
 using GrimSpace.World.StarSystem.Resources;
-using DisplayItem = GrimSpace.World.StarSystem.Presentation.Ui.CoreItemDisplay.Item;
+using DisplayItem = GrimSpace.Presentation.CoreItemPresentation.Item;
 
 namespace GrimSpace.World.StarSystem.Presentation.Facilities;
 
@@ -71,12 +72,12 @@ public sealed partial class CoreMerchantHudOverlay : Control
         foreach (var offer in CoreMerchantStock.AvailableFor(run.StarSystem.Map, _endpoint))
         {
             _offers.Add(offer.Slot, offer);
-            _wares[offer.Slot] = CoreItemDisplay.Create(offer.Item);
+            _wares[offer.Slot] = CoreItemPresentation.Create(offer.Item);
         }
         Array.Clear(_fleetItems);
         var stash = run.ItemInventory.StashCoresOwnedBy(State.PlayerFleetUnitId);
         for (var index = 0; index < stash.Count; index++)
-            _fleetItems[index] = CoreItemDisplay.Create(stash[index]);
+            _fleetItems[index] = CoreItemPresentation.Create(stash[index]);
         while (_fleetSlotCount < System.Math.Max(FleetInventoryHudOverlay.MinimumStashSlots, stash.Count))
             AddInventorySlot(_fleetGrid, HudPalettes.BlueCyan, merchant: false, _fleetSlotCount++);
         for (var index = 0; index < _fleetSlotCount; index++)
@@ -373,7 +374,7 @@ public sealed partial class CoreMerchantHudOverlay : Control
         }
         slot.SetIcon(LoadIcon(item), FleetInventoryHudOverlay.TierColor(item.Tier));
         tooltip.SetTooltip(new HudTooltipContent(item.Name,
-            merchant && _offers.TryGetValue(index, out var offer) ? CoreItemDisplay.PriceLine(offer.Cost) : "")
+            merchant && _offers.TryGetValue(index, out var offer) ? CoreItemPresentation.PriceLine(offer.Cost) : "")
         {
             Rows = item.Modifiers,
         });

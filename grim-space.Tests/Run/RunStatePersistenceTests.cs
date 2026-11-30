@@ -1,5 +1,9 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using GrimSpace.Battle;
+using GrimSpace.Battle.Effects;
 using GrimSpace.Battle.Encounter;
+using GrimSpace.Battle.Objectives;
 using GrimSpace.Math.Grid;
 using GrimSpace.Run;
 using GrimSpace.Run.Items;
@@ -120,6 +124,43 @@ public sealed class RunStatePersistenceTests
 		Assert.Equal(
 			battle.Engine.World.UnitRegistry.Ids.Order(),
 			restoredWorld.UnitRegistry.Ids.Order());
+	}
+
+	[Fact]
+	public void PendingBattleOutcome_PreservesExactDropDataAcrossSaveLoad()
+	{
+		using var run = RunTestKit.CreateFighterSupportRun();
+		var drop = new BattleItemDropFact(
+			"enemy-miner",
+			CoreItemRoller.RollAtTier("pending-outcome-core", ECoreKind.Shield, null, 2, 123),
+			new Coord(9, 5, 5),
+			UsedTutorialGuarantee: false);
+		var outcome = new BattleOutcome(
+			"pending-outcome-battle",
+			EBattleResult.Win,
+			[],
+			BattleOutcome.EmptyPerformancePoints,
+			[drop]);
+		var registry = PersistenceRegistry.CreateDefault();
+		var snapshot = run.CaptureSnapshot(registry) with { PendingBattleOutcome = outcome };
+		var document = SaveGameDocument.Create(
+			"pending-outcome",
+			outcome.BattleId,
+			snapshot,
+			options: registry.Options);
+		var decoded = ReflectionJson.Read<RunStateSnapshotDto>(document.Payload, registry.Options);
+
+		using var restored = State.FromSnapshot(decoded, registry);
+		var restoredDrop = Assert.Single(restored.PendingBattleOutcome!.PendingItemDrops);
+		Assert.Equal(drop.TargetId, restoredDrop.TargetId);
+		Assert.True(drop.Item.Matches(restoredDrop.Item));
+		Assert.Equal(drop.DeathPosition, restoredDrop.DeathPosition);
+		Assert.Equal(drop.UsedTutorialGuarantee, restoredDrop.UsedTutorialGuarantee);
+
+		var legacyOutcomeJson = JsonSerializer.SerializeToNode(outcome, registry.Options)!.AsObject();
+		legacyOutcomeJson.Remove("pendingItemDrops");
+		var legacyOutcome = legacyOutcomeJson.Deserialize<BattleOutcome>(registry.Options)!;
+		Assert.Empty(legacyOutcome.PendingItemDrops);
 	}
 
 	[Fact]

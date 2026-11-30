@@ -3,6 +3,7 @@ using GrimSpace.Units;
 using GrimSpace.Units.Enums;
 using GrimSpace.Units.Loadouts.Abilities;
 using GrimSpace.World.StarSystem.Ids;
+using GrimSpace.World.StarSystem.Resources;
 
 namespace GrimSpace.Run.Items;
 
@@ -85,6 +86,28 @@ public sealed class Inventory
 	}
 
 	public static int ScrapAlloyFor(CoreItem core) => checked(30 * core.Tier);
+
+	public static ResourceBundle ScrapYieldFor(CoreItem core) =>
+		ResourceBundle.Create(
+			(ResourceId.ScrapAlloy, ScrapAlloyFor(core)),
+			(ResourceId.IndustrialCore, core.Tier == 4 ? 1 : 0));
+
+	public static ResourceBundle ScrapYieldFor(IEnumerable<CoreItem> cores)
+	{
+		ArgumentNullException.ThrowIfNull(cores);
+		var alloy = 0;
+		var industrialCores = 0;
+		foreach (var core in cores)
+		{
+			alloy = checked(alloy + ScrapAlloyFor(core));
+			if (core.Tier == 4)
+				industrialCores++;
+		}
+
+		return ResourceBundle.Create(
+			(ResourceId.ScrapAlloy, alloy),
+			(ResourceId.IndustrialCore, industrialCores));
+	}
 
 	public void Register(ShipInstance ship, string ownerId) => Register((IItem)ship, ownerId);
 

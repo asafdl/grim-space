@@ -133,7 +133,8 @@ public sealed class BattleOrchestrator : IDisposable
 			encounter.Id,
 			encounter.Objective,
 			engagedShipIds,
-			timeline);
+			timeline,
+			encounter.DropContext ?? BattleDropContext.Default(encounter.Seed));
 		var layout = BattleLayout.FromEncounter(grid, asteroids, units);
 		var pilotsByActorId = encounter.Spawns.ToDictionary(
 			spawn => spawn.Ship.Id,

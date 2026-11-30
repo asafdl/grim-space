@@ -46,7 +46,7 @@ jobs:
         run: |
           ulimit -c unlimited
           dotnet test --configuration Release --no-build \
-            --output Minimal --show-stdout Failed --show-stderr Failed \
+            --output Normal --show-stdout Failed --show-stderr Failed \
             2>&1 | tee "$RUNNER_TEMP/grim-space-ci/tests.log"
 
       - name: Download .NET native symbols
@@ -155,4 +155,4 @@ jobs:
             --filter-method 'GrimSpace.Tests.Dfs.SearchBridgeTests.MovementMatchesOrderedPathsAndCompleteWorlds' \
             --filter-method 'GrimSpace.Tests.Dfs.SearchBridgeTests.BoundedSearchMatchesBestExhaustiveScoreAndReturnsOnlyWinner' \
             --filter-method 'GrimSpace.Tests.Ai.EnemySearchPerformanceTests.PlainFourApAdvanceDoesNotEnumerateMillionsOfFrames' \
-            --output Minimal --show-stdout Failed --show-stderr Failed
+            --output Normal --show-stdout Failed --show-stderr Failed

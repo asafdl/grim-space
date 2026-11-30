@@ -5,9 +5,9 @@ using GrimSpace.Units;
 using GrimSpace.Units.Loadouts.Abilities;
 using GrimSpace.World.StarSystem.Resources;
 
-namespace GrimSpace.World.StarSystem.Presentation.Ui;
+namespace GrimSpace.Presentation;
 
-internal static class CoreItemDisplay
+internal static class CoreItemPresentation
 {
     internal const string IconRoot = "res://assets/ui/items/cores/";
     internal sealed record Item(CoreItem Core, string Name, string Icon, int Tier,
@@ -18,11 +18,17 @@ internal static class CoreItemDisplay
         var name = core.Kind == ECoreKind.Weapon
             ? Split(core.AbilityKind!.Value.ToString()) + " core"
             : core.Kind + " core";
-        var icon = core.Kind switch
+        var icon = IconFor(new CoreSlot(core.Kind, core.AbilityKind));
+        return new Item(core, name, icon, core.Tier, new CoreSlot(core.Kind, core.AbilityKind),
+            core.Modifiers.Select(ModifierRow).ToArray());
+    }
+
+    internal static string IconFor(CoreSlot slot) =>
+        slot.Kind switch
         {
-            ECoreKind.Shield => IconRoot + "shield_bubble.png",
-            ECoreKind.Generator => IconRoot + "generator_orb.png",
-            ECoreKind.Weapon => core.AbilityKind switch
+            ECoreKind.Shield when slot.AbilityKind is null => IconRoot + "shield_bubble.png",
+            ECoreKind.Generator when slot.AbilityKind is null => IconRoot + "generator_orb.png",
+            ECoreKind.Weapon => slot.AbilityKind switch
             {
                 EAbilityKind.LightningCannon => IconRoot + "lightning_cannon.png",
                 EAbilityKind.VoidBombLauncher => IconRoot + "void_bomb.png",
@@ -33,13 +39,20 @@ internal static class CoreItemDisplay
                 EAbilityKind.ProtectionDrone => IconRoot + "protection_drone.png",
                 EAbilityKind.ScrapDroneSwarm => IconRoot + "scrap_drone_swarm.png",
                 EAbilityKind.MinerBay => "res://assets/ui/abilities/repurposed-miner.svg",
-                _ => throw new ArgumentOutOfRangeException(nameof(core)),
+                _ => throw new ArgumentOutOfRangeException(nameof(slot)),
             },
-            _ => throw new ArgumentOutOfRangeException(nameof(core)),
+            _ => throw new ArgumentOutOfRangeException(nameof(slot)),
         };
-        return new Item(core, name, icon, core.Tier, new CoreSlot(core.Kind, core.AbilityKind),
-            core.Modifiers.Select(ModifierRow).ToArray());
-    }
+
+    internal static CoreTierColor TierColor(int tier) =>
+        tier switch
+        {
+            1 => new CoreTierColor(0.42f, 1f, 0.52f),
+            2 => new CoreTierColor(0.38f, 0.62f, 1f),
+            3 => new CoreTierColor(0.72f, 0.42f, 1f),
+            4 => new CoreTierColor(1f, 0.82f, 0.28f),
+            _ => throw new ArgumentOutOfRangeException(nameof(tier), tier, "Unknown core tier."),
+        };
 
     internal static string PriceLine(ResourceBundle cost)
     {
@@ -64,3 +77,5 @@ internal static class CoreItemDisplay
 
     private static string Split(string name) => Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", " ");
 }
+
+internal readonly record struct CoreTierColor(float Red, float Green, float Blue);

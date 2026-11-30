@@ -31,6 +31,9 @@ using GrimSpace.Ui.Portraits;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
 using GrimSpace.World.StarSystem.Presentation.Scene;
+using GrimSpace.World.StarSystem.Presentation.Ui;
+using StrategicIntentTranslator = GrimSpace.World.StarSystem.Presentation.Scene.UserIntentTranslator;
+using RunState = GrimSpace.Run.State;
 
 namespace GrimSpace.Battle.Presentation.Scene;
 
@@ -523,6 +526,7 @@ public partial class BattleController : Node3D
 		_battleHud.CommandHud.CycleTargetRequested += CycleEnemyFocus;
 		_battleHud.CommandHud.ReturnToPlayerRequested += _translator.OnReturnToPlayer;
 		_battleHud.VictoryOverlay.ContinueRequested += OnScorecardContinue;
+		_battleHud.VictoryOverlay.ScrapRequested += OnOutcomeScrapRequested;
 		_battleHud.RestartRequested += _translator.OnRestart;
 		_battleHud.RetireRequested += _translator.OnRetire;
 		_battleHud.MainMenuRequested += GoToMainMenu;
@@ -1670,14 +1674,42 @@ public partial class BattleController : Node3D
 			_battle.Engine.World,
 			frame.Outcome);
 		var run = Session.Instance.Run;
-		return BattleVictorySummaryBuilder.Build(
+		var dropSettlement = frame.Outcome == EBattleResult.Win
+			&& _strategicBattle
+				? run.BattleDropSettlementFor(outcome.BattleId)
+				: null;
+		var summary = BattleVictorySummaryBuilder.Build(
 			outcome,
 			_encounterSpawns,
 			_xpDifficulty,
 			_frames.BattleTimelineEntries,
 			pilotId => run.PilotRegistry.TryGet(pilotId, out var pilot)
 				? pilot
-				: _encounterPilots.GetValueOrDefault(pilotId));
+				: _encounterPilots.GetValueOrDefault(pilotId),
+			dropSettlement);
+		if (dropSettlement is not null)
+		{
+			var stash = run.ItemInventory.StashCoresOwnedBy(RunState.PlayerFleetUnitId)
+				.ToDictionary(core => core.Id, StringComparer.Ordinal);
+			summary = summary with
+			{
+				Loot = new BattleVictoryLoot(
+					dropSettlement.AwardedCores.Select(award => stash.GetValueOrDefault(award.Core.Id)).ToArray(),
+					run.BattleLootResourcesFor(outcome.BattleId)),
+			};
+		}
+		return summary;
+	}
+
+	private void OnOutcomeScrapRequested(string coreId)
+	{
+		var run = Session.Instance.Run;
+		var intents = new StrategicIntentTranslator(RunState.PlayerFleetUnitId,
+			run.StarSystem.ImmediatePlayerActions
+				?? throw new InvalidOperationException("Battle loot requires immediate player actions."));
+		var commands = new CoreInventoryCommands(run, intents, RefreshPresentation,
+			(_, details) => _battleHud.VictoryOverlay.ShowScrapError(details));
+		commands.TryScrapBattleLoot(_battle.Engine.World.BattleId, coreId);
 	}
 
 	private void OnScorecardContinue()

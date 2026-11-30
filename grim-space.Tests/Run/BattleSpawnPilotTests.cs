@@ -2,6 +2,7 @@ using GrimSpace.Battle;
 using GrimSpace.Battle.Encounter;
 using GrimSpace.Battle.Objectives;
 using GrimSpace.Battle.Units;
+using GrimSpace.Battle.World;
 using GrimSpace.Core.Ids;
 using GrimSpace.Pilots;
 using GrimSpace.Run;
@@ -33,8 +34,10 @@ public sealed class BattleSpawnPilotTests
 			seed: 7,
 			id: "pilot-snapshot-test",
 			initiatorFleetId: playerFleet.State.Id,
-			shipIdToPilotSnapshot: shipToPilot);
+			shipIdToPilotSnapshot: shipToPilot,
+			coreDropProgressionMultiplier: 2.75);
 
+		Assert.Equal(new BattleDropContext(7, 2.75, false), encounter.DropContext);
 		Assert.All(
 			encounter.Spawns.Where(spawn => spawn.Team == ETeam.Player),
 			spawn =>
@@ -63,16 +66,20 @@ public sealed class BattleSpawnPilotTests
 			seed: 3,
 			id: "pilot-save-test",
 			initiatorFleetId: playerFleet.State.Id,
-			shipIdToPilotSnapshot: shipToPilot);
+			shipIdToPilotSnapshot: shipToPilot,
+			coreDropProgressionMultiplier: 2.75);
 		var expectedPilot = RunTestKit.StarterFighterBattleSpawn(encounter.Spawns).Pilot;
 
 		var dto = SaveDtoMapper.CaptureBattleEncounter(encounter);
 		var restored = SaveDtoMapper.RestoreBattleEncounter(dto);
+		var legacy = SaveDtoMapper.RestoreBattleEncounter(dto with { DropContext = null });
 
 		var restoredPilot = RunTestKit.StarterFighterBattleSpawn(restored.Spawns).Pilot;
 		Assert.NotNull(expectedPilot);
 		Assert.NotNull(expectedPilot.PortraitId);
 		Assert.NotNull(restoredPilot);
+		Assert.Equal(new BattleDropContext(3, 2.75, false), restored.DropContext);
+		Assert.Equal(BattleDropContext.Default(3), legacy.DropContext);
 		Assert.Equal(expectedPilot.PilotId, restoredPilot.PilotId);
 		Assert.Equal(expectedPilot.PortraitId, restoredPilot.PortraitId);
 		Assert.Equal(expectedPilot.CapabilityGrants, restoredPilot.CapabilityGrants);

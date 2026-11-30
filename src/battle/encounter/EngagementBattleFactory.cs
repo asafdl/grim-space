@@ -1,5 +1,6 @@
 using GrimSpace.Battle.Encounter.Generation;
 using GrimSpace.Battle.Objectives;
+using GrimSpace.Battle.World;
 using GrimSpace.Math.Grid;
 using GrimSpace.Run.Items;
 using GrimSpace.World.StarSystem.Units;
@@ -17,7 +18,8 @@ public static class EngagementBattleFactory
 		IReadOnlyDictionary<string, PilotBattleSnapshot>? shipIdToPilotSnapshot = null,
 		bool canonicalLayout = false,
 		bool tutorialScriptedSpawn = false,
-		IReadOnlySet<string>? playerDeployShipIds = null)
+		IReadOnlySet<string>? playerDeployShipIds = null,
+		double coreDropProgressionMultiplier = 1)
 	{
 		ArgumentNullException.ThrowIfNull(registry);
 
@@ -38,6 +40,7 @@ public static class EngagementBattleFactory
 		{
 			Id = id,
 			Seed = seed,
+			DropContext = new BattleDropContext(seed, coreDropProgressionMultiplier, tutorialScriptedSpawn),
 			Spawns = spawns,
 			Objective = EObjective.EliminateOpponents,
 			WorldHazards = tutorialScriptedSpawn

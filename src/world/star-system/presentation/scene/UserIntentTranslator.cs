@@ -109,8 +109,8 @@ public sealed class UserIntentTranslator
 	public bool TryInstallCore(string coreId, string shipId, CoreSlot slot, string? expectedCoreId) =>
 		TrySubmitImmediately(new InstallCoreAction(FacilityActorId(), coreId, shipId, slot, expectedCoreId));
 
-	public bool TryScrapCores(IReadOnlyList<string> coreIds) =>
-		TrySubmitImmediately(new ScrapCoresAction(FacilityActorId(), coreIds));
+	public bool TryScrapCores(IReadOnlyList<string> coreIds, string? battleId = null) =>
+		TrySubmitImmediately(new ScrapCoresAction(FacilityActorId(), coreIds, battleId));
 
 	public bool TryCompleteDeliveryFacilityLeg(
 		string poiId,

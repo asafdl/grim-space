@@ -12,11 +12,13 @@ public sealed record ScrapCoresAction : IAction<StarMap, ActorRuntime>
 {
 	public string ActorId { get; }
 	public IReadOnlyList<string> CoreIds { get; }
-	public ScrapCoresAction(string actorId, IReadOnlyList<string> coreIds)
+	public string? BattleId { get; }
+	public ScrapCoresAction(string actorId, IReadOnlyList<string> coreIds, string? battleId = null)
 	{
 		ArgumentNullException.ThrowIfNull(coreIds);
 		ActorId = actorId;
 		CoreIds = Array.AsReadOnly(coreIds.ToArray());
+		BattleId = battleId;
 	}
 	public IActionDef<IAction, StarMap, ActorRuntime, IEffect<StarMap, ActorRuntime>> Definition =>
 		ScrapCoresActionDef.Instance;
@@ -33,12 +35,15 @@ public sealed class ScrapCoresActionDef
 		if (action is not ScrapCoresAction scrap || scrap.ActorId != GrimSpace.Run.State.PlayerFleetUnitId
 			|| scrap.CoreIds.Count == 0 || scrap.CoreIds.Any(string.IsNullOrEmpty)
 			|| scrap.CoreIds.Distinct(StringComparer.Ordinal).Count() != scrap.CoreIds.Count
+			|| scrap.BattleId is not null && string.IsNullOrWhiteSpace(scrap.BattleId)
 			|| !world.FleetRegistry.TryGet(scrap.ActorId, out var fleet)
 			|| fleet.State.CurrentEngagement?.Phase == EEngagementPhase.Engaged
 			|| world.ItemInventory is not { } inventory)
 			return false;
 		var stash = inventory.StashCoresOwnedBy(scrap.ActorId).ToDictionary(core => core.Id);
-		return scrap.CoreIds.All(stash.ContainsKey);
+		if (!scrap.CoreIds.All(stash.ContainsKey))
+			return false;
+		return world.PlayerResources.CanApply(Inventory.ScrapYieldFor(scrap.CoreIds.Select(id => stash[id])));
 	}
 	public IReadOnlyList<IEffect<StarMap, ActorRuntime>> Resolve(IAction action, StarMap world, ActorRuntime runtime)
 	{
@@ -47,9 +52,9 @@ public sealed class ScrapCoresActionDef
 		var cores = scrap.CoreIds.Select(id => (CoreItem)world.ItemInventory!.GetItem(id)).ToArray();
 		return
 		[
-			new ScrapCoresEffect(cores),
+			new ScrapCoresEffect(cores, scrap.BattleId),
 			new ChangeResourceEffect(TransactionSource.CoreScrap,
-				ResourceBundle.Of(ResourceId.ScrapAlloy, cores.Sum(Inventory.ScrapAlloyFor))),
+				Inventory.ScrapYieldFor(cores)),
 		];
 	}
 }

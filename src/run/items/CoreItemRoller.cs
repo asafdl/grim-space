@@ -24,21 +24,51 @@ public static class CoreItemRoller
 		double progressionMultiplier,
 		ulong seed)
 	{
-		ArgumentException.ThrowIfNullOrEmpty(id);
-		if (!Enum.IsDefined(kind))
-			throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
-		if (kind == ECoreKind.Weapon)
-		{
-			if (abilityKind is null || !Enum.IsDefined(abilityKind.Value))
-				throw new ArgumentException("Weapon cores require a valid ability kind.", nameof(abilityKind));
-		}
-		else if (abilityKind is not null)
-		{
-			throw new ArgumentException("Only weapon cores may specify an ability kind.", nameof(abilityKind));
-		}
+		ValidateCore(id, kind, abilityKind);
 
 		var random = new StableRandom(seed);
 		var tier = RollTier(progressionMultiplier, random.NextDouble());
+		return RollAtTier(id, kind, abilityKind, tier, random);
+	}
+
+	public static CoreItem RollAtTier(
+		string id,
+		ECoreKind kind,
+		EAbilityKind? abilityKind,
+		int tier,
+		ulong seed)
+	{
+		ValidateCore(id, kind, abilityKind);
+		if (tier <= 0)
+			throw new ArgumentOutOfRangeException(nameof(tier), tier, null);
+
+		return RollAtTier(id, kind, abilityKind, tier, new StableRandom(seed));
+	}
+
+	public static double ProgressionMultiplierForDangerWeights(IReadOnlyList<float> dangerWeights)
+	{
+		ArgumentNullException.ThrowIfNull(dangerWeights);
+		if (dangerWeights.Count == 0)
+			throw new ArgumentException("At least one danger weight is required.", nameof(dangerWeights));
+
+		for (var index = 0; index < dangerWeights.Count; index++)
+		{
+			var weight = dangerWeights[index];
+			if (!float.IsFinite(weight) || weight < 0)
+				throw new ArgumentOutOfRangeException(nameof(dangerWeights), weight, null);
+		}
+
+		var expectedDanger = dangerWeights.Select((weight, index) => weight * index).Sum();
+		return System.Math.Clamp(1 + 2.5 * expectedDanger / 4, MinProgressionMultiplier, MaxProgressionMultiplier);
+	}
+
+	private static CoreItem RollAtTier(
+		string id,
+		ECoreKind kind,
+		EAbilityKind? abilityKind,
+		int tier,
+		StableRandom random)
+	{
 		var pool = (abilityKind is { } ability
 			? CoreModifierCatalog.RollableWeaponModifiersFor(ability)
 			: CoreModifierCatalog.RollableModifiersFor(kind)).ToList();
@@ -57,6 +87,22 @@ public static class CoreItemRoller
 		}
 
 		return new CoreItem(id, kind, tier, modifiers, abilityKind);
+	}
+
+	private static void ValidateCore(string id, ECoreKind kind, EAbilityKind? abilityKind)
+	{
+		ArgumentException.ThrowIfNullOrEmpty(id);
+		if (!Enum.IsDefined(kind))
+			throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
+		if (kind == ECoreKind.Weapon)
+		{
+			if (abilityKind is null || !Enum.IsDefined(abilityKind.Value))
+				throw new ArgumentException("Weapon cores require a valid ability kind.", nameof(abilityKind));
+		}
+		else if (abilityKind is not null)
+		{
+			throw new ArgumentException("Only weapon cores may specify an ability kind.", nameof(abilityKind));
+		}
 	}
 
 	internal static int RollTier(double progressionMultiplier, double unitRoll)

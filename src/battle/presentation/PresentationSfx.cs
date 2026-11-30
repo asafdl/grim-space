@@ -37,6 +37,8 @@ public static class PresentationSfx
 		"res://assets/sfx/abilities/ram_metal_impact.wav";
 	public const string HighVelocityRodFirePath =
 		"res://assets/sfx/abilities/high_velocity_rod_ricochet.wav";
+	public const string ItemDropPopPath =
+		"res://assets/sfx/ui/item_drop_pop.wav";
 
 	private static readonly Dictionary<string, AudioStream> Streams = new();
 

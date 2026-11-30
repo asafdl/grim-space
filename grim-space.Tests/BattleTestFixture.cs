@@ -39,13 +39,15 @@ internal static class BattleTestFixture
 		Unit enemy,
 		BoundedGrid? grid = null,
 		IReadOnlySet<Coord>? blocked = null,
-		IReadOnlyDictionary<string, PilotBattleSnapshot?>? pilotsByActorId = null) =>
+		IReadOnlyDictionary<string, PilotBattleSnapshot?>? pilotsByActorId = null,
+		BattleDropContext? dropContext = null) =>
 		BeginSimulation(
 			player,
 			[enemy],
 			grid,
 			blocked ?? new HashSet<Coord> { enemy.State.Position },
-			pilotsByActorId);
+			pilotsByActorId,
+			dropContext: dropContext);
 
 	public static BattleOrchestrator BeginSimulation(
 		Unit player,
@@ -53,7 +55,8 @@ internal static class BattleTestFixture
 		BoundedGrid? grid = null,
 		IReadOnlySet<Coord>? blocked = null,
 		IReadOnlyDictionary<string, PilotBattleSnapshot?>? pilotsByActorId = null,
-		IEnumerable<NonUnit>? hazards = null)
+		IEnumerable<NonUnit>? hazards = null,
+		BattleDropContext? dropContext = null)
 	{
 		grid ??= Grid();
 		blocked ??= enemies.Select(enemy => enemy.State.Position).ToHashSet();
@@ -71,7 +74,8 @@ internal static class BattleTestFixture
 			"test-battle",
 			EObjective.EliminateOpponents,
 			engagedShipIds,
-			timeline);
+			timeline,
+			dropContext);
 		var layout = BattleLayout.FromEncounter(grid, [], units);
 
 		var actorRuntimes = new ActorRuntimes<ActorRuntime>();

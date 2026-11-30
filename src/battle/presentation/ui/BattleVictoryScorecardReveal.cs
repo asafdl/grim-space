@@ -13,25 +13,30 @@ internal static class BattleVictoryScorecardReveal
 		Node host,
 		AudioStreamPlayer doorLatchPlayer,
 		IReadOnlyList<Control> rows,
-		Action onComplete)
+		Action onComplete,
+		Control? revealWithFirstRow = null)
 	{
 		foreach (var row in rows)
 			row.Visible = false;
+		if (revealWithFirstRow is not null)
+			revealWithFirstRow.Visible = false;
 
 		var tween = host.CreateTween();
-		if (rows.Count == 0)
+		if (rows.Count == 0 && revealWithFirstRow is null)
 		{
 			tween.TweenCallback(Callable.From(onComplete));
 			return tween;
 		}
 
 		tween.TweenInterval(InitialDelaySeconds);
-		for (var index = 0; index < rows.Count; index++)
+		if (rows.Count > 0)
+			tween.TweenCallback(Callable.From(() => RevealRow(rows[0], doorLatchPlayer)));
+		if (revealWithFirstRow is not null)
+			tween.TweenCallback(Callable.From(() => revealWithFirstRow.Visible = true));
+		for (var index = 1; index < rows.Count; index++)
 		{
 			var row = rows[index];
-			if (index > 0)
-				tween.TweenInterval(RowBeatSeconds);
-
+			tween.TweenInterval(RowBeatSeconds);
 			tween.TweenCallback(Callable.From(() => RevealRow(row, doorLatchPlayer)));
 		}
 

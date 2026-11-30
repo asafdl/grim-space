@@ -4,18 +4,20 @@ using System.Text.RegularExpressions;
 using GrimSpace.Components;
 using GrimSpace.Core.Log;
 using GrimSpace.Pilots;
+using GrimSpace.Presentation;
 using GrimSpace.Run;
 using GrimSpace.Run.Items;
 using GrimSpace.Ui.Components;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
-using DisplayItem = GrimSpace.World.StarSystem.Presentation.Ui.CoreItemDisplay.Item;
+using GrimSpace.World.StarSystem.Resources;
+using DisplayItem = GrimSpace.Presentation.CoreItemPresentation.Item;
 
 namespace GrimSpace.World.StarSystem.Presentation.Ui;
 
 public sealed partial class FleetInventoryHudOverlay : Control
 {
-    internal const string IconRoot = CoreItemDisplay.IconRoot;
+    internal const string IconRoot = CoreItemPresentation.IconRoot;
     internal const int MinimumStashSlots = 30;
     private const int ShipSlotCount = 4;
     private const float StashSlotSize = 80f;
@@ -114,7 +116,7 @@ public sealed partial class FleetInventoryHudOverlay : Control
             else
                 _stashOrder[empty] = core.Id;
         }
-        _items = _stashOrder.Select(id => id is null ? null : CoreItemDisplay.Create(stash[id])).ToArray();
+        _items = _stashOrder.Select(id => id is null ? null : CoreItemPresentation.Create(stash[id])).ToArray();
         while (_slots.Count < _items.Length)
             _grid.AddChild(CreateSlot(_slots.Count, StashSlotSize));
         RefreshScrapTarget();
@@ -350,7 +352,7 @@ public sealed partial class FleetInventoryHudOverlay : Control
         for (var equipment = 0; equipment < ShipSlotCount; equipment++)
             _equipment[equipment] = _ship is not null
                 && _ship.MountedCores.TryGetValue(_shipSlots[equipment].CoreSlot, out var mounted)
-                    ? CoreItemDisplay.Create(mounted) : null;
+                    ? CoreItemPresentation.Create(mounted) : null;
         foreach (var slot in SlotIndices())
             RefreshSlot(slot);
         OpenPilotSheet();
@@ -453,32 +455,12 @@ public sealed partial class FleetInventoryHudOverlay : Control
 
     private void AddScrapTarget(Control shipColumn)
     {
-        _scrapTarget = new HudTooltipHost
-        {
-            Name = "ScrapTarget",
-            AnchorLeft = 1f,
-            AnchorRight = 1f,
-            OffsetLeft = -ScrapTargetSize,
-            OffsetTop = 0f,
-            OffsetRight = 0f,
-            OffsetBottom = ScrapTargetSize,
-            MouseFilter = MouseFilterEnum.Stop,
-        };
-        _scrapTarget.SetTooltip("Scrap can");
-        _scrapTarget.AddChild(DropTargetBackground(Vector2.One * 8f, 64f));
-        _scrapTarget.AddChild(ShipBox.Frame(Vector2.One * 8f, 64f, HudPalettes.PurpleRed.Secondary));
-        _scrapIcon = new TextureRect
-        {
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            Texture = GD.Load<Texture2D>("res://assets/ui/items/scrap.png")
-                ?? throw new InvalidOperationException("Could not load scrap icon."),
-            Position = Vector2.One * 20f,
-            Size = Vector2.One * 40f,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            Modulate = HudPalettes.PurpleRed.Secondary,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        _scrapTarget.AddChild(_scrapIcon);
+        _scrapTarget = CoreScrapUi.CreateScrapTarget(
+            "ScrapTarget",
+            ScrapTargetSize,
+            Callable.From<Vector2, Variant, bool>((_, data) => CanQueueScrap(data)),
+            Callable.From<Vector2, Variant>((_, data) => QueueScrap(data)));
+        _scrapIcon = _scrapTarget.GetNode<TextureRect>("ScrapIcon");
         _scrapTarget.SetDragForwarding(
             default,
             Callable.From<Vector2, Variant, bool>((_, data) => CanQueueScrap(data)),
@@ -494,9 +476,8 @@ public sealed partial class FleetInventoryHudOverlay : Control
                 return;
             }
             var noun = _scrapItems.Count == 1 ? "item" : "items";
-            var alloy = _scrapItems.Sum(item => Inventory.ScrapAlloyFor(item.Core));
             _scrapMenu.Request(_scrapTarget, () => ScrapQueuedItems(),
-                $"Scrap {_scrapItems.Count} {noun} for {alloy} alloy", RestoreQueuedItems);
+                $"Scrap {_scrapItems.Count} {noun} for {ScrapDescription(_scrapItems)}", RestoreQueuedItems);
         };
         shipColumn.AddChild(_scrapTarget);
     }
@@ -534,8 +515,18 @@ public sealed partial class FleetInventoryHudOverlay : Control
         {
             if (ScrapQueuedItems())
                 close();
-        }, $"Scrap {_scrapItems.Count} {noun} for {_scrapItems.Sum(item => Inventory.ScrapAlloyFor(item.Core))} alloy?");
+        }, $"Scrap {_scrapItems.Count} {noun} for {ScrapDescription(_scrapItems)}?");
         return false;
+    }
+
+    private static string ScrapDescription(IEnumerable<DisplayItem> items)
+    {
+        var yield = Inventory.ScrapYieldFor(items.Select(item => item.Core));
+        yield.TryGet(ResourceId.ScrapAlloy, out var alloy);
+        yield.TryGet(ResourceId.IndustrialCore, out var industrialCores);
+        return industrialCores > 0
+            ? $"{alloy} alloy and {industrialCores} industrial core{(industrialCores == 1 ? "" : "s")}"
+            : $"{alloy} alloy";
     }
 
     private bool CanQueueScrap(Variant data) =>
@@ -602,17 +593,7 @@ public sealed partial class FleetInventoryHudOverlay : Control
     {
         if (index < 0 || _items[index] is not { } item)
             return default;
-        var preview = new Control { MouseFilter = MouseFilterEnum.Ignore };
-        var previewSlot = new UiInventorySlot
-        {
-            SizeOverride = new UiSizeOverride(Width: 80f, Height: 80f),
-            Size = new Vector2(80f, 80f),
-            Position = new Vector2(-40f, -40f),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        previewSlot.SetIcon(LoadIcon(item.Icon), TierColor(item.Tier));
-        preview.AddChild(previewSlot);
-        source.SetDragPreview(preview);
+        CoreScrapUi.SetDragPreview(source, item.Core);
         _dragSource = index;
         _slots[index].SetIcon(null);
         _mouseModeBeforeDrag = Input.MouseMode;
@@ -801,15 +782,11 @@ public sealed partial class FleetInventoryHudOverlay : Control
             ?? throw new InvalidOperationException($"Could not load core icon '{path}'.");
     }
 
-    internal static Color TierColor(int tier) =>
-        tier switch
-        {
-            1 => new Color(0.42f, 1f, 0.52f),
-            2 => new Color(0.38f, 0.62f, 1f),
-            3 => new Color(0.72f, 0.42f, 1f),
-            4 => new Color(1f, 0.82f, 0.28f),
-            _ => throw new ArgumentOutOfRangeException(nameof(tier), tier, "Unknown core tier."),
-        };
+    internal static Color TierColor(int tier)
+    {
+        var color = CoreItemPresentation.TierColor(tier);
+        return new Color(color.Red, color.Green, color.Blue);
+    }
 
     private sealed record ShipSlot(string Name, string EmptyIconPath, CoreSlot CoreSlot);
 }

@@ -5,11 +5,14 @@ using GrimSpace.Battle.Presentation;
 using GrimSpace.Battle.Presentation.Ui;
 using GrimSpace.Core.Actions;
 using GrimSpace.Pilots;
+using GrimSpace.Presentation.Dev.Hud;
 using GrimSpace.Run;
+using GrimSpace.Run.Items;
 using GrimSpace.Tests;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
 using GrimSpace.World.Factions;
+using GrimSpace.World.StarSystem.Resources;
 
 namespace GrimSpace.Tests.Presentation;
 
@@ -266,10 +269,135 @@ public sealed class BattleVictorySummaryTests
 		Assert.Equal(portraitId, Assert.Single(summary.Pilots).PortraitId);
 	}
 
+	[Fact]
+	public void Build_ProjectsCommittedVictoryCoresAndKeepsOverflowSeparate()
+	{
+		var awarded = Core("awarded-core", ECoreModifierKind.ShieldPercent, 12);
+		var converted = Core("overflow-core", ECoreModifierKind.HullFlatPoints, 20);
+		var settlement = Settlement(awarded, converted, 17);
+
+		var summary = BattleVictorySummaryBuilder.Build(
+			WinOutcome([], new Dictionary<string, int>()),
+			[],
+			PilotProgression.DefaultXpDifficulty,
+			[],
+			_ => null,
+			settlement);
+
+		Assert.Same(settlement, summary.DropSettlement);
+		Assert.True(summary.HasDropRewards);
+		var gained = Assert.Single(summary.DropSettlement!.AwardedCores);
+		Assert.Equal("awarded-core", gained.Core.Id);
+		Assert.Equal(12, Assert.Single(gained.Core.Modifiers).Value);
+		var overflow = Assert.Single(summary.DropSettlement.ScrapConversions);
+		Assert.Equal("overflow-core", overflow.Core.Id);
+		Assert.Equal(17, overflow.ScrapAlloy);
+		Assert.DoesNotContain(
+			overflow.Core.Id,
+			summary.DropSettlement.AwardedCores.Select(item => item.Core.Id));
+	}
+
+	[Fact]
+	public void Build_DoesNotProjectSettlementForDefeat()
+	{
+		var settlement = Settlement(
+			Core("awarded-core", ECoreModifierKind.ShieldPercent, 12),
+			Core("overflow-core", ECoreModifierKind.HullFlatPoints, 20),
+			17);
+		var outcome = new BattleOutcome("battle-1", EBattleResult.Lose, []);
+
+		var summary = BattleVictorySummaryBuilder.Build(
+			outcome,
+			[],
+			PilotProgression.DefaultXpDifficulty,
+			[],
+			_ => null,
+			settlement);
+
+		Assert.Null(summary.DropSettlement);
+		Assert.False(summary.HasDropRewards);
+	}
+
+	[Fact]
+	public void HasDropRewards_IsFalseForAnEmptyCommittedSettlement()
+	{
+		var summary = new BattleVictorySummary(
+			[],
+			new BattleDropSettlementResult("battle-1", [], []));
+
+		Assert.False(summary.HasDropRewards);
+		Assert.Equal(
+			new BattleVictorySummary([]).PresentationKey(true, EBattleResult.Win),
+			summary.PresentationKey(true, EBattleResult.Win));
+	}
+
+	[Fact]
+	public void PresentationKey_ChangesWhenCommittedLootIdentityOrConversionChanges()
+	{
+		var original = new BattleVictorySummary(
+			[],
+			Settlement(
+				Core("awarded-core", ECoreModifierKind.ShieldPercent, 12),
+				Core("overflow-core", ECoreModifierKind.HullFlatPoints, 20),
+				17));
+		var changedIdentity = new BattleVictorySummary(
+			[],
+			Settlement(
+				Core("different-awarded-core", ECoreModifierKind.ShieldPercent, 12),
+				Core("overflow-core", ECoreModifierKind.HullFlatPoints, 20),
+				17));
+		var changedModifier = new BattleVictorySummary(
+			[],
+			Settlement(
+				Core("awarded-core", ECoreModifierKind.ShieldPercent, 13),
+				Core("overflow-core", ECoreModifierKind.HullFlatPoints, 20),
+				17));
+		var changedScrap = new BattleVictorySummary(
+			[],
+			Settlement(
+				Core("awarded-core", ECoreModifierKind.ShieldPercent, 12),
+				Core("overflow-core", ECoreModifierKind.HullFlatPoints, 20),
+				18));
+
+		var key = original.PresentationKey(true, EBattleResult.Win);
+		Assert.NotEqual(key, changedIdentity.PresentationKey(true, EBattleResult.Win));
+		Assert.NotEqual(key, changedModifier.PresentationKey(true, EBattleResult.Win));
+		Assert.NotEqual(key, changedScrap.PresentationKey(true, EBattleResult.Win));
+		Assert.Equal(
+			new BattleVictorySummary([]).PresentationKey(true, EBattleResult.Lose),
+			original.PresentationKey(true, EBattleResult.Lose));
+	}
+
+	[Fact]
+	public void LootPresentationKey_ChangesWithoutRestartingScorecardWhenCoreIsScrapped()
+	{
+		var core = Core("loot-core", ECoreModifierKind.ShieldPercent, 12);
+		var initial = new BattleVictorySummary([], Loot: new BattleVictoryLoot(
+			[core], ResourceBundle.Of(ResourceId.ScrapAlloy, 20)));
+		var scrapped = initial with
+		{
+			Loot = new BattleVictoryLoot([null], ResourceBundle.Of(ResourceId.ScrapAlloy, 50)),
+		};
+
+		Assert.NotEqual(initial.LootPresentationKey(), scrapped.LootPresentationKey());
+		Assert.Equal(
+			initial.PresentationKey(true, EBattleResult.Win),
+			scrapped.PresentationKey(true, EBattleResult.Win));
+	}
+
 	private static BattleOutcome WinOutcome(
 		IReadOnlyList<UnitStateHandoff> handoffs,
 		IReadOnlyDictionary<string, int> performanceByUnitId) =>
 		new("battle-1", EBattleResult.Win, handoffs, performanceByUnitId);
+
+	private static BattleDropSettlementResult Settlement(CoreItem awarded, CoreItem converted, int scrap) =>
+		new(
+			"battle-1",
+			[new BattleDropAwardedCore("battle-1", "enemy-awarded", awarded)],
+			[new BattleDropConvertedToScrap("battle-1", "enemy-overflow", converted, scrap)]);
+
+	private static CoreItem Core(string id, ECoreModifierKind modifier, int value) =>
+		new(id, ECoreKind.Shield, 1, [new CoreModifier(modifier, value)]);
 
 	private static BattleSpawn PlayerSpawn(string shipId, string pilotId) =>
 		new()

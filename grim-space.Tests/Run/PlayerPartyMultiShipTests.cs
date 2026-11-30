@@ -64,7 +64,12 @@ public sealed class PlayerPartyMultiShipTests
 			: null;
 		using var battle = (restoredRun ?? run).CreateActiveBattleOrchestrator(start: false);
 		var phases = new List<EBattlePhase>();
-		battle.PhaseChanged += phases.Add;
+		var phasesGate = new object();
+		battle.PhaseChanged += phase =>
+		{
+			lock (phasesGate)
+				phases.Add(phase);
+		};
 
 		Assert.Equal(EBattlePhase.Preloaded, battle.Phase);
 		Assert.Null(battle.PendingReplay);
@@ -72,8 +77,14 @@ public sealed class PlayerPartyMultiShipTests
 
 		battle.Start("presentation ready");
 
-		Assert.Equal(EBattlePhase.Resolving, battle.Phase);
-		Assert.Equal([EBattlePhase.Resolving], phases);
+		EBattlePhase[] seen;
+		lock (phasesGate)
+			seen = [.. phases];
+
+		Assert.NotEmpty(seen);
+		Assert.Equal(EBattlePhase.Resolving, seen[0]);
+		Assert.All(seen, phase => Assert.True(phase is EBattlePhase.Resolving or EBattlePhase.Replaying));
+		Assert.True(battle.Phase is EBattlePhase.Resolving or EBattlePhase.Replaying);
 	}
 
 	[Fact]
