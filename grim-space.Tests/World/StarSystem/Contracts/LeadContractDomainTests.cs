@@ -76,6 +76,22 @@ public sealed class LeadContractDomainTests
 	}
 
 	[Fact]
+	public void Persistence_LoadsPilotLeadWithoutCoreStockFromEarlierSaves()
+	{
+		var registry = PersistenceRegistry.CreateDefault();
+		var dto = SaveDtoMapper.CaptureContract((CreateLead(), null, 120), registry);
+		var objective = System.Text.Json.Nodes.JsonNode.Parse(dto.Objective.GetRawText())!.AsObject();
+		Assert.True(objective.Remove("coreOfferings"));
+		dto = dto with { Objective = System.Text.Json.JsonSerializer.SerializeToElement(objective) };
+
+		var restored = SaveDtoMapper.RestoreContract(dto, registry);
+
+		var sale = Assert.IsType<BlackMarketSaleObjective>(restored.Contract.Objective);
+		Assert.Equal(EMerchantSubtype.Pilots, sale.MerchantSubtype);
+		Assert.Empty(sale.CoreOfferings);
+	}
+
+	[Fact]
 	public void Persistence_RoundTripsSpaceMeetingDestination()
 	{
 		var map = new StarMapFixture().Fresh(42);

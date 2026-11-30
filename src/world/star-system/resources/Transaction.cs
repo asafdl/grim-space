@@ -8,6 +8,7 @@ public static class TransactionSource
 	public const string ContractPayment = "contract-payment";
 	public const string DebugGrant = "debug-grant";
 	public const string MerchantPurchase = "merchant";
+	public const string CoreScrap = "core-scrap";
 	public const string WreckageSalvage = "wreckage-salvage";
 	public const string WorldEventSalvage = "world-event-salvage";
 	public const string WorldEvent = "world-event";

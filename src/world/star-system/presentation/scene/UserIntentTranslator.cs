@@ -1,5 +1,6 @@
 using Godot;
 using GrimSpace.Core.Actions;
+using GrimSpace.Run.Items;
 using GrimSpace.Math.Grid;
 using GrimSpace.Units;
 using GrimSpace.World.StarSystem;
@@ -101,6 +102,15 @@ public sealed class UserIntentTranslator
 
 	public bool TryHirePilot(LeadSaleMerchantEndpoint endpoint, int slot) =>
 		TrySubmitImmediately(new HirePilotAction(FacilityActorId(), endpoint, slot));
+
+	public bool TryPurchaseCore(LeadSaleMerchantEndpoint endpoint, int slot, string coreId) =>
+		TrySubmitImmediately(new PurchaseCoreAction(FacilityActorId(), endpoint, slot, coreId));
+
+	public bool TryInstallCore(string coreId, string shipId, CoreSlot slot, string? expectedCoreId) =>
+		TrySubmitImmediately(new InstallCoreAction(FacilityActorId(), coreId, shipId, slot, expectedCoreId));
+
+	public bool TryScrapCores(IReadOnlyList<string> coreIds) =>
+		TrySubmitImmediately(new ScrapCoresAction(FacilityActorId(), coreIds));
 
 	public bool TryCompleteDeliveryFacilityLeg(
 		string poiId,

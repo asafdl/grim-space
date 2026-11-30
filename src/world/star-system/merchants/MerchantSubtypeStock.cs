@@ -9,6 +9,7 @@ public static class MerchantSubtypeStock
 		{
 			EMerchantSubtype.Pilots => PilotRecruitment.RecruitableBackgroundIds.Count > 0,
 			EMerchantSubtype.BlackMarket => HasOffers(map, EMerchantSubtype.Pilots),
+			EMerchantSubtype.Cores => true,
 			_ => throw new ArgumentOutOfRangeException(nameof(subtype), subtype, null),
 		};
 	}

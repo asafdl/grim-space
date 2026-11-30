@@ -270,7 +270,7 @@ public partial class MapController : Node3D
 			CanUseMapDevMenu,
 			RevealAllUnits,
 			CanUseMapDevMenu,
-			SpawnDevPilotRecruitmentLead);
+			SpawnDevBlackMarketLead);
 
 		_poiContractOverlay = new PoiContractOverlay();
 		_poiContractOverlay.Configure(
@@ -726,13 +726,13 @@ public partial class MapController : Node3D
 			_hidePlayerBeacon);
 	}
 
-	private void SpawnDevPilotRecruitmentLead()
+	private void SpawnDevBlackMarketLead()
 	{
-		if (_orchestrator.TrySpawnDevPilotRecruitmentLead(out var failureReason))
+		if (_orchestrator.TrySpawnDevBlackMarketLead(out var failureReason))
 			return;
 
 		_strategicHud.PresentSystemError(
-			"Could not spawn pilot lead.",
+			"Could not generate black-market lead.",
 			failureReason ?? "Unknown error.");
 	}
 

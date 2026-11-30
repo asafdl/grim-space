@@ -129,9 +129,12 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 		Pilot pilot,
 		bool canCyclePilots,
 		ShipInstance? assignedShip = null,
-		bool canDismiss = true)
+		bool canDismiss = true,
+		bool? showInventory = null)
 	{
 		ArgumentNullException.ThrowIfNull(pilot);
+		if (showInventory is { } inventoryVisible)
+			_inventoryVisible = inventoryVisible;
 		_pilotId = pilot.Id;
 		_cancelIdentityEdit = null;
 		_identityEditArea = null;

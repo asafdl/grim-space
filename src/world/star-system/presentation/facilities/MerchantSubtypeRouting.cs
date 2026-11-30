@@ -6,6 +6,7 @@ internal enum EMerchantPresentation
 {
 	PilotHiring,
 	BlackMarket,
+	Cores,
 }
 
 internal static class MerchantSubtypeRouting
@@ -15,6 +16,7 @@ internal static class MerchantSubtypeRouting
 		{
 			EMerchantSubtype.Pilots => EMerchantPresentation.PilotHiring,
 			EMerchantSubtype.BlackMarket => EMerchantPresentation.BlackMarket,
+			EMerchantSubtype.Cores => EMerchantPresentation.Cores,
 			_ => throw new ArgumentOutOfRangeException(nameof(subtype), subtype, null),
 		};
 

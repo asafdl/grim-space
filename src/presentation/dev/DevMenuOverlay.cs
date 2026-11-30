@@ -16,8 +16,8 @@ public sealed partial class DevMenuOverlay : Control
 	private Action? _bumpDanger;
 	private Func<bool>? _canRevealAllUnits;
 	private Action? _revealAllUnits;
-	private Func<bool>? _canSpawnPilotRecruitmentLead;
-	private Action? _spawnPilotRecruitmentLead;
+	private Func<bool>? _canSpawnBlackMarketLead;
+	private Action? _spawnBlackMarketLead;
 	private Func<bool>? _canGrantMaxPilotExperience;
 	private Action? _grantMaxPilotExperience;
 
@@ -78,11 +78,11 @@ public sealed partial class DevMenuOverlay : Control
 				OnRevealAllUnits,
 				_canRevealAllUnits()));
 
-		if (_spawnPilotRecruitmentLead is not null)
+		if (_spawnBlackMarketLead is not null)
 			items.AddChild(HudWidgets.CreateModalMenuButton(
-				"Spawn Pilot Recruitment Lead",
-				OnSpawnPilotRecruitmentLead,
-				_canSpawnPilotRecruitmentLead?.Invoke() == true));
+				"Generate Random BM Lead",
+				OnSpawnBlackMarketLead,
+				_canSpawnBlackMarketLead?.Invoke() == true));
 
 		if (_canGrantMaxPilotExperience is not null)
 			items.AddChild(HudWidgets.CreateModalMenuButton(
@@ -142,21 +142,21 @@ public sealed partial class DevMenuOverlay : Control
 	public void SetMapActions(
 		Func<bool> canRevealAllUnits,
 		Action revealAllUnits,
-		Func<bool>? canSpawnPilotRecruitmentLead = null,
-		Action? spawnPilotRecruitmentLead = null)
+		Func<bool>? canSpawnBlackMarketLead = null,
+		Action? spawnBlackMarketLead = null)
 	{
 		_canRevealAllUnits = canRevealAllUnits;
 		_revealAllUnits = revealAllUnits;
-		_canSpawnPilotRecruitmentLead = canSpawnPilotRecruitmentLead;
-		_spawnPilotRecruitmentLead = spawnPilotRecruitmentLead;
+		_canSpawnBlackMarketLead = canSpawnBlackMarketLead;
+		_spawnBlackMarketLead = spawnBlackMarketLead;
 	}
 
 	public void ClearMapActions()
 	{
 		_canRevealAllUnits = null;
 		_revealAllUnits = null;
-		_canSpawnPilotRecruitmentLead = null;
-		_spawnPilotRecruitmentLead = null;
+		_canSpawnBlackMarketLead = null;
+		_spawnBlackMarketLead = null;
 	}
 
 	private void OnStartBattle() => StartBattleRequested?.Invoke();
@@ -191,10 +191,10 @@ public sealed partial class DevMenuOverlay : Control
 		_revealAllUnits?.Invoke();
 	}
 
-	private void OnSpawnPilotRecruitmentLead()
+	private void OnSpawnBlackMarketLead()
 	{
 		Close();
-		_spawnPilotRecruitmentLead?.Invoke();
+		_spawnBlackMarketLead?.Invoke();
 	}
 
 	private void OnGrantMaxPilotExperience()

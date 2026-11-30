@@ -541,23 +541,27 @@ public sealed class ShipInstance : IItem
 
 	private static void EnsureCoreFitsSlot(ShipSpec spec, CoreSlot slot, CoreItem core)
 	{
+		if (CoreFitsSlot(spec, slot, core))
+			return;
+		throw new ArgumentException($"Core '{core.Id}' does not fit slot '{slot}' on chassis '{spec.Chassis}'.", nameof(core));
+	}
+
+	internal static bool CoreFitsSlot(ShipSpec spec, CoreSlot slot, CoreItem core)
+	{
 		if (!Enum.IsDefined(slot.Kind) || slot.Kind != core.Kind)
-			throw new ArgumentException($"Core '{core.Id}' does not fit slot '{slot}'.", nameof(core));
+			return false;
 
 		if (slot.Kind == ECoreKind.Weapon)
 		{
 			if (slot.AbilityKind is not { } kind
 				|| !spec.Slots.Any(weaponSlot => weaponSlot.Mount.Kind == kind)
 				|| core.AbilityKind != kind)
-				throw new ArgumentException(
-					$"Weapon core '{core.Id}' is incompatible with slot '{slot}' on chassis '{spec.Chassis}'.",
-					nameof(core));
+				return false;
 		}
 		else if (slot.AbilityKind is not null)
 		{
-			throw new ArgumentException(
-				$"Non-weapon core slot '{slot.Kind}' cannot target an ability.",
-				nameof(slot));
+			return false;
 		}
+		return true;
 	}
 }

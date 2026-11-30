@@ -11,7 +11,7 @@ public static class DevBlackMarketLeadSpawner
 
 	public static bool TrySpawn(
 		StarMap map,
-		EMerchantSubtype subtype,
+		EMerchantSubtype? subtype,
 		out string contractId,
 		out string? failureReason)
 	{
@@ -19,17 +19,18 @@ public static class DevBlackMarketLeadSpawner
 		contractId = "";
 		failureReason = null;
 
-		if (!MerchantSubtypeStock.HasOffers(map, subtype))
+		if (subtype is { } requested && !MerchantSubtypeStock.HasOffers(map, requested))
 		{
 			failureReason = $"Black-market {subtype} stock is unavailable.";
 			return false;
 		}
 
-		var id = TypedIdGenerator.NextId($"dev-{subtype.ToString().ToLowerInvariant()}-lead");
+		var broker = subtype?.ToString() ?? "Black-market";
+		var id = TypedIdGenerator.NextId($"dev-{broker.ToLowerInvariant()}-lead");
 		var args = new LeadCreateArgs(
 			ELeadKind.BlackMarketSale,
 			new ContractNarrative(
-				$"{subtype} broker (dev)",
+				$"{broker} broker (dev)",
 				"Debug-generated black-market lead. Accept to meet the seller."),
 			DefaultDurationTicks,
 			SpaceMeetingChance: 1.0,
@@ -38,7 +39,7 @@ public static class DevBlackMarketLeadSpawner
 		if (!ContractFactory.TryBuildLead(map, id, args, out var contract))
 		{
 			failureReason =
-				"Could not place a black-market destination (no landmarks or eligible facility).";
+				"Could not generate a black-market lead (no destination or available stock).";
 			return false;
 		}
 

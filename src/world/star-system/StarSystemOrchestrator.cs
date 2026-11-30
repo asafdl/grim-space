@@ -436,7 +436,7 @@ public sealed class StarSystemOrchestrator : IDisposable
 		return true;
 	}
 
-	public bool TrySpawnDevPilotRecruitmentLead(out string? failureReason)
+	public bool TrySpawnDevBlackMarketLead(out string? failureReason)
 	{
 		if (PlayerId is null)
 		{
@@ -444,7 +444,7 @@ public sealed class StarSystemOrchestrator : IDisposable
 			return false;
 		}
 
-		if (!DevBlackMarketLeadSpawner.TrySpawn(Map, EMerchantSubtype.BlackMarket, out _, out failureReason))
+		if (!DevBlackMarketLeadSpawner.TrySpawn(Map, null, out _, out failureReason))
 			return false;
 
 		NotifyWorldUpdated();

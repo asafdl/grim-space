@@ -8,12 +8,13 @@ namespace GrimSpace.Tests.World.StarSystem.Merchants;
 public sealed class MerchantSubtypeStockTests(StarMapFixture maps)
 {
 	[Fact]
-	public void HasOffers_OnlyPilotsAreAvailable()
+	public void HasOffers_PilotAndCoreSalesAreAvailable()
 	{
 		var map = maps.Fresh(42);
 
 		Assert.Throws<ArgumentOutOfRangeException>(() => MerchantSubtypeStock.HasOffers(map, (EMerchantSubtype)0));
 		Assert.True(MerchantSubtypeStock.HasOffers(map, EMerchantSubtype.Pilots));
 		Assert.True(MerchantSubtypeStock.HasOffers(map, EMerchantSubtype.BlackMarket));
+		Assert.True(MerchantSubtypeStock.HasOffers(map, EMerchantSubtype.Cores));
 	}
 }

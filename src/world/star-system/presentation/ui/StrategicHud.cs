@@ -32,7 +32,7 @@ public partial class StrategicHud : CanvasLayer
 	private ResourceTransactionFeed _resourceFeed = null!;
 	private IDisposable _contractStateSubscription = null!;
 	private PlayerFleetHud _playerFleetHud = null!;
-	private PilotCharacterSheetOverlay _pilotSheet = null!;
+	private FleetInventoryHudOverlay _pilotSheet = null!;
 	private SystemErrorBanner _errorBanner = null!;
 	private ReportIssueDialog _reportIssueDialog = null!;
 	private StarSystemOrchestrator _orchestrator = null!;
@@ -54,7 +54,7 @@ public partial class StrategicHud : CanvasLayer
 		_playerFleetHud = GetNode<PlayerFleetHud>("PlayerFleetHud");
 		_modalLayer = new CanvasLayer { Layer = ModalCanvasLayer };
 		AddChild(_modalLayer);
-		_pilotSheet = new PilotCharacterSheetOverlay();
+		_pilotSheet = new FleetInventoryHudOverlay();
 		_modalLayer.AddChild(_pilotSheet);
 		_errorBanner = new SystemErrorBanner();
 		_errorBanner.ReportRequested += OnErrorReportRequested;
@@ -62,6 +62,14 @@ public partial class StrategicHud : CanvasLayer
 		_reportIssueDialog = new ReportIssueDialog();
 		_modalLayer.AddChild(_reportIssueDialog);
 		_orchestrator = Session.Instance.Run.StarSystem;
+		var inventoryCommands = new CoreInventoryCommands(Session.Instance.Run,
+			new UserIntentTranslator(State.PlayerFleetUnitId,
+				_orchestrator.ImmediatePlayerActions
+				?? throw new InvalidOperationException("Inventory requires immediate player actions.")),
+			OnWorldUpdated, PresentSystemError);
+		_pilotSheet.InstallRequested += inventoryCommands.TryInstall;
+		_pilotSheet.ScrapRequested += inventoryCommands.TryScrap;
+		_orchestrator.WorldUpdated += OnWorldUpdated;
 		_resourceFeed = new ResourceTransactionFeed();
 		_resourceFeed.Bind(Session.Instance.Run.Transitions, _orchestrator, _resourceHud);
 		_contractStateSubscription =
@@ -69,7 +77,6 @@ public partial class StrategicHud : CanvasLayer
 		_objectivesHud.DismissRequested += OnObjectiveDismissRequested;
 		_playerFleetHud.PilotSheetRequested += OnPilotSheetRequested;
 		_pilotSheet.SkillLearnRequested += OnPilotSkillLearnRequested;
-		_pilotSheet.PilotCycleRequested += OnPilotCycleRequested;
 		_pilotSheet.DismissRequested += OnPilotDismissRequested;
 		_pilotSheet.IdentityEdited += OnPilotIdentityEdited;
 		_pilotSheet.PaletteRandomizeRequested += OnPilotPaletteRandomizeRequested;
@@ -94,13 +101,19 @@ public partial class StrategicHud : CanvasLayer
 		_objectivesHud.DismissRequested -= OnObjectiveDismissRequested;
 		_playerFleetHud.PilotSheetRequested -= OnPilotSheetRequested;
 		_pilotSheet.SkillLearnRequested -= OnPilotSkillLearnRequested;
-		_pilotSheet.PilotCycleRequested -= OnPilotCycleRequested;
 		_pilotSheet.DismissRequested -= OnPilotDismissRequested;
 		_pilotSheet.IdentityEdited -= OnPilotIdentityEdited;
 		_pilotSheet.PaletteRandomizeRequested -= OnPilotPaletteRandomizeRequested;
 		_errorBanner.ReportRequested -= OnErrorReportRequested;
 		_contractStateSubscription.Dispose();
 		_resourceFeed.Dispose();
+		_orchestrator.WorldUpdated -= OnWorldUpdated;
+	}
+
+	private void OnWorldUpdated()
+	{
+		if (_pilotSheet.IsOpen)
+			_pilotSheet.Sync(Session.Instance.Run);
 	}
 
 	private void OnContractStateChanged(Record<ContractStateChanged> record)
@@ -143,19 +156,7 @@ public partial class StrategicHud : CanvasLayer
 			return false;
 		}
 
-		ShipInstance? assignedShip = null;
-		if (pilot.AssignedShipId is not null
-			&& run.ItemInventory.TryGet(pilot.AssignedShipId, out var ship))
-			assignedShip = ship;
-		else if (pilot.AssignedShipId is not null)
-			GD.PushWarning(
-				$"Character sheet for pilot '{pilotId}': assigned ship '{pilot.AssignedShipId}' was not found.");
-
-		_pilotSheet.Open(
-			pilot,
-			run.GetFieldedShipIds().Count > 1,
-			assignedShip,
-			canDismiss: run.PilotRegistry.All.Count > 1);
+		_pilotSheet.Open(run, pilot.Id, showInventory: _pilotSheet.IsOpen ? null : false);
 		return true;
 	}
 
@@ -169,36 +170,6 @@ public partial class StrategicHud : CanvasLayer
 		}
 
 		_pilotSheet.Close();
-	}
-
-	private void OnPilotCycleRequested(string pilotId, int direction)
-	{
-		var run = Session.Instance.Run;
-		if (!run.PilotRegistry.TryGet(pilotId, out var pilot))
-			return;
-
-		var shipIds = run.GetFieldedShipIds();
-		var currentIndex = -1;
-		for (var index = 0; index < shipIds.Count; index++)
-		{
-			if (!string.Equals(shipIds[index], pilot.AssignedShipId, StringComparison.Ordinal))
-				continue;
-
-			currentIndex = index;
-			break;
-		}
-		if (currentIndex < 0 || shipIds.Count < 2)
-			return;
-
-		for (var offset = 1; offset < shipIds.Count; offset++)
-		{
-			var nextIndex = (currentIndex + direction * offset + shipIds.Count) % shipIds.Count;
-			if (!run.PilotRegistry.TryGetForShip(shipIds[nextIndex], out var nextPilot))
-				continue;
-
-			TryOpenPilotSheet(nextPilot.Id);
-			return;
-		}
 	}
 
 	private void OnPilotSkillLearnRequested(string pilotId, EPilotSkillId skillId)

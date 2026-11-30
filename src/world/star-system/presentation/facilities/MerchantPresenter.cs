@@ -9,6 +9,8 @@ using GrimSpace.World.StarSystem.Contracts.Objectives;
 using GrimSpace.World.StarSystem.Merchants;
 using GrimSpace.World.StarSystem.Poi;
 using GrimSpace.World.StarSystem.Presentation.Scene;
+using GrimSpace.World.StarSystem.Presentation.Ui;
+using GrimSpace.Run.Items;
 
 namespace GrimSpace.World.StarSystem.Presentation.Facilities;
 
@@ -19,6 +21,8 @@ public sealed class MerchantPresenter
 	private readonly CatalogMerchantHudOverlay _catalogHud;
 	private readonly PilotHiringHudOverlay _pilotHiringHud;
 	private readonly BlackMarketSaleHudOverlay _blackMarketHud;
+	private readonly CoreMerchantHudOverlay _coreHud;
+	private CoreInventoryCommands? _coreCommands;
 	private readonly Action _onStateChanged;
 	private EMerchantCatalog? _activeCatalog;
 	private MerchantEndpoint _endpoint = null!;
@@ -28,6 +32,8 @@ public sealed class MerchantPresenter
 	private State Run => _facility?.Run ?? _map!.Run;
 	private StarMap Map => _facility?.Map ?? _map!.Map;
 	private UserIntentTranslator Intents => _facility?.Intents ?? _map!.Intents;
+	private CoreInventoryCommands CoreCommands => _coreCommands ??= new CoreInventoryCommands(
+		Run, Intents, () => _coreHud.Sync(Run), PresentSystemError);
 
 	public MerchantPresenter(Node host, FacilitySceneBinding binding, Action onStateChanged)
 		: this(host, onStateChanged)
@@ -64,17 +70,29 @@ public sealed class MerchantPresenter
 		_blackMarketHud.HireRequested += OnPilotHireRequested;
 		_blackMarketHud.Closed += OnShopClosed;
 		layer.AddChild(_blackMarketHud);
+		_coreHud = new CoreMerchantHudOverlay();
+		_coreHud.PurchaseRequested += OnCorePurchaseRequested;
+		_coreHud.InstallRequested += (core, ship, slot, expected) => CoreCommands.TryInstall(core, ship, slot, expected);
+		_coreHud.ScrapRequested += cores => CoreCommands.TryScrap(cores);
+		_coreHud.SkillLearnRequested += (pilot, skill) => CoreCommands.LearnSkill(pilot, skill);
+		_coreHud.IdentityEdited += (pilot, name, nickname) => CoreCommands.EditIdentity(pilot, name, nickname);
+		_coreHud.PaletteRandomizeRequested += pilot => CoreCommands.RandomizePalette(pilot);
+		_coreHud.DismissRequested += pilot => CoreCommands.DismissPilot(pilot);
+		_coreHud.Closed += OnShopClosed;
+		layer.AddChild(_coreHud);
 	}
 
 	public bool IsOpen =>
 		_catalogHud.IsOpen
 		|| _pilotHiringHud.IsOpen
-		|| _blackMarketHud.IsOpen;
+		|| _blackMarketHud.IsOpen
+		|| _coreHud.IsOpen;
 
 	public bool TryHandleInput(InputEvent @event) =>
 		_catalogHud.TryHandleInput(@event)
 		|| _pilotHiringHud.TryHandleInput(@event)
-		|| _blackMarketHud.TryHandleInput(@event);
+		|| _blackMarketHud.TryHandleInput(@event)
+		|| _coreHud.TryHandleInput(@event);
 
 	public void Open(FacilityOperator facilityOperator, OperatorInteraction interaction)
 	{
@@ -160,6 +178,9 @@ public sealed class MerchantPresenter
 			case EMerchantPresentation.BlackMarket:
 				_blackMarketHud.Open(Run, title, RequireLeadContractId());
 				break;
+			case EMerchantPresentation.Cores:
+				_coreHud.Open(Run, title, RequireLeadContractId());
+				break;
 			default:
 				throw new ArgumentOutOfRangeException(nameof(subtype), subtype, null);
 		}
@@ -184,6 +205,7 @@ public sealed class MerchantPresenter
 	private void Sync()
 	{
 		_catalogHud.Sync(Run);
+		_coreHud.Sync(Run);
 		if (_activeLeadContractId is not null)
 		{
 			_pilotHiringHud.Sync(Run, _activeLeadContractId);
@@ -235,6 +257,23 @@ public sealed class MerchantPresenter
 		}
 
 		Sync();
+		_onStateChanged();
+	}
+
+	private void OnCorePurchaseRequested(CoreMerchantStock.Offering offer)
+	{
+		if (_endpoint is not LeadSaleMerchantEndpoint endpoint)
+			throw new InvalidOperationException("Core purchases require a lead sale.");
+		if (!Intents.TryPurchaseCore(endpoint, offer.Slot, offer.Item.Id))
+		{
+			if (!Map.PlayerResources.CanApply(offer.Cost.Negate()))
+				PresentInsufficientFunds();
+			else if (Run.ItemInventory.StashCoresOwnedBy(State.PlayerFleetUnitId).Count >= Inventory.MaxStashCores)
+				PresentSystemError("Fleet stash is full.", $"The fleet stash limit is {Inventory.MaxStashCores} cores.");
+			else
+				PresentSystemError("Could not buy core.", $"Core purchase rejected for '{offer.Item.Id}'.");
+		}
+		_coreHud.Sync(Run);
 		_onStateChanged();
 	}
 

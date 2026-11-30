@@ -8,6 +8,7 @@ namespace GrimSpace.Run.Items;
 
 public sealed class Inventory
 {
+	public const int MaxStashCores = 100;
 	private readonly Dictionary<string, ItemEntry> _entries = new(StringComparer.Ordinal);
 
 	public IReadOnlyCollection<ShipInstance> All =>
@@ -63,8 +64,27 @@ public sealed class Inventory
 		}
 
 		EnsureUniqueItemIds(item);
+		if (item is CoreItem && StashCoresOwnedBy(ownerId).Count >= MaxStashCores)
+			throw new InvalidOperationException($"Fleet '{ownerId}' has reached the {MaxStashCores}-core stash limit.");
 		_entries[item.Id] = new ItemEntry(item, ownerId);
 	}
+
+	public IReadOnlyList<CoreItem> StashCoresOwnedBy(string ownerId) =>
+		_entries.Values.Where(entry => entry.OwnerId == ownerId)
+			.Select(entry => entry.Item).OfType<CoreItem>().ToArray();
+
+	public bool CanInstallCore(string coreId, string shipId, CoreSlot slot, string? expectedCoreId = null)
+	{
+		if (!_entries.TryGetValue(coreId, out var source) || source.Item is not CoreItem core
+			|| !_entries.TryGetValue(shipId, out var target) || target.Item is not ShipInstance ship
+			|| source.OwnerId != target.OwnerId
+			|| !ShipInstance.CoreFitsSlot(ship.Spec, slot, core))
+			return false;
+		var occupyingId = ship.MountedCores.TryGetValue(slot, out var occupying) ? occupying.Id : null;
+		return occupyingId == expectedCoreId;
+	}
+
+	public static int ScrapAlloyFor(CoreItem core) => checked(30 * core.Tier);
 
 	public void Register(ShipInstance ship, string ownerId) => Register((IItem)ship, ownerId);
 

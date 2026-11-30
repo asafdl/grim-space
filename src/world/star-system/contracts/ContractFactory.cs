@@ -409,12 +409,13 @@ public static class ContractFactory
 		if (!TryResolveBlackMarketDestination(map, contractId, args, out var destination))
 			return false;
 
-		if (!TryPickMerchantSubtype(map, args.MerchantSubtype, out var subtype))
+		if (!TryPickMerchantSubtype(map, contractId, args.MerchantSubtype, out var subtype))
 			return false;
 		var objective = new BlackMarketSaleObjective(
 			destination,
 			subtype,
-			args.DurationTicks);
+			args.DurationTicks,
+			subtype == EMerchantSubtype.Cores ? CoreMerchantStock.Roll(map, contractId) : null);
 		contract = new Contract(
 			contractId,
 			objective,
@@ -552,10 +553,12 @@ public static class ContractFactory
 
 	private static bool TryPickMerchantSubtype(
 		StarMap map,
+		string contractId,
 		EMerchantSubtype? requested,
 		out EMerchantSubtype subtype)
 	{
-		subtype = requested ?? EMerchantSubtype.BlackMarket;
+		var random = new StableRandom(StableSeedMixer.From(map.Seed).Add(contractId).Add("lead-merchandise").Value);
+		subtype = requested ?? (random.NextDouble() < 0.5 ? EMerchantSubtype.Cores : EMerchantSubtype.BlackMarket);
 		return MerchantSubtypeStock.HasOffers(map, subtype);
 	}
 

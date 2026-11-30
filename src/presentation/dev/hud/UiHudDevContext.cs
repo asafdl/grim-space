@@ -1,4 +1,5 @@
 using GrimSpace.Run;
+using GrimSpace.Run.Items;
 using GrimSpace.Units;
 using GrimSpace.World.StarSystem;
 using GrimSpace.World.StarSystem.Actions;
@@ -51,6 +52,27 @@ public sealed class UiHudDevContext
 		PopulateContractBoard(run.StarSystem);
 		return new UiHudDevContext(run);
 	}
+
+	public static UiHudDevContext CreateInventoryPreview()
+	{
+		var context = Create();
+		var originalPilots = context.Run.PilotRegistry.All.Select(pilot => pilot.Id).ToArray();
+		var setup = context.PreparePilotHirePreview();
+		for (var slot = 0; slot < 4; slot++)
+			if (!context.Intents.TryHirePilot(setup.Endpoint, slot))
+				throw new InvalidOperationException($"Could not hire inventory preview pilot in slot {slot}.");
+		foreach (var pilotId in originalPilots)
+			if (!context.Run.TryDismissPilot(pilotId))
+				throw new InvalidOperationException($"Could not remove starter preview pilot '{pilotId}'.");
+		for (var bump = 0; bump < 4; bump++)
+			context.Map.BumpDebugDangerProgression();
+		foreach (var offer in CoreMerchantStock.Roll(context.Map, "inventory-preview-stash"))
+			context.Run.ItemInventory.Register(offer.Item, State.PlayerFleetUnitId);
+		context.StarSystem.RefreshPlayerAgent();
+		return context;
+	}
+
+	public string PrepareCoreSalePreview() => AcceptDevBlackMarketLead(EMerchantSubtype.Cores);
 
 	public readonly record struct ContractBoardVisit(
 		string PoiId,

@@ -47,6 +47,7 @@ public static class LeadContactMessageCatalog
 		{
 			EMerchantSubtype.Pilots => "pilots",
 			EMerchantSubtype.BlackMarket => "pilots",
+			EMerchantSubtype.Cores => "cores",
 			_ => throw new ArgumentOutOfRangeException(nameof(subtype), subtype, null),
 		};
 }

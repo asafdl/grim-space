@@ -40,6 +40,7 @@ public static class OperatorDisplayLabels
 	{
 		EMerchantSubtype.Pilots => "Pilot Broker",
 		EMerchantSubtype.BlackMarket => "Black Market",
+		EMerchantSubtype.Cores => "Core Dealer",
 		_ => throw new ArgumentOutOfRangeException(nameof(subtype), subtype, null),
 	};
 

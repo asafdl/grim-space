@@ -407,8 +407,19 @@ public sealed record LeadContractState(
 	int? IContractDeadlineState.DeadlineTick => DeadlineTick;
 
 	public IReadOnlyList<int> PurchasedPilotHireSlots { get; init; } = [];
+	public IReadOnlyList<int> PurchasedCoreSlots { get; init; } = [];
 
 	public override bool IsObjectiveMet() => false;
+
+	public LeadContractState MarkCoreSlotPurchased(int slot)
+	{
+		ArgumentOutOfRangeException.ThrowIfNegative(slot);
+		ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(slot, CoreMerchantStock.ItemsPerLead);
+		if (PurchasedCoreSlots.Contains(slot))
+			throw new InvalidOperationException($"Core slot '{slot}' has already been purchased.");
+
+		return this with { PurchasedCoreSlots = PurchasedCoreSlots.Append(slot).Order().ToArray() };
+	}
 
 	public LeadContractState MarkPilotHireSlotPurchased(int slot)
 	{

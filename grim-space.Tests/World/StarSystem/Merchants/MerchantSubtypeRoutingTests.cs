@@ -15,5 +15,7 @@ public sealed class MerchantSubtypeRoutingTests
 		Assert.Equal(
 			EMerchantPresentation.BlackMarket,
 			MerchantSubtypeRouting.PresentationFor(EMerchantSubtype.BlackMarket));
+		Assert.Equal(EMerchantPresentation.Cores,
+			MerchantSubtypeRouting.PresentationFor(EMerchantSubtype.Cores));
 	}
 }
