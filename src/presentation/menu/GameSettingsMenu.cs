@@ -28,6 +28,7 @@ public partial class GameSettingsMenu : Control
 	private UiToggle _invertVerticalCameraMovement = null!;
 	private UiToggle _showActionLog = null!;
 	private UiToggle _battleCameraRecenterAfterMovement = null!;
+	private UiToggle _autoUnpauseOnMove = null!;
 	private KeyBindingsTab _keyBindingsTab = null!;
 	private ModalShell _shell = null!;
 	private Control _unsavedChangesPopup = null!;
@@ -250,7 +251,16 @@ public partial class GameSettingsMenu : Control
 		_settingsTabs.AddChild(_keyBindingsTab);
 		_shell.SetBodyScrollingEnabled(false);
 		content.AddChild(_settingsTabs);
-		_shell.SetBody(content);
+
+		var settingsContentMargin = new MarginContainer
+		{
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ExpandFill,
+		};
+		settingsContentMargin.AddThemeConstantOverride("margin_right", 16);
+		settingsContentMargin.AddChild(content);
+		_shell.SetBody(settingsContentMargin);
+		settingsContentMargin.SizeFlagsVertical = SizeFlags.ExpandFill;
 		content.SizeFlagsVertical = SizeFlags.ExpandFill;
 	}
 
@@ -259,7 +269,7 @@ public partial class GameSettingsMenu : Control
 
 	private Control BuildVideoTab()
 	{
-		var page = CreateSettingsPage();
+		var page = CreateSettingsPage(out var rows);
 		_displayMode = CreateSelect();
 		_displayMode.AddItem("Borderless Fullscreen");
 		_displayMode.AddItem("Windowed");
@@ -268,43 +278,46 @@ public partial class GameSettingsMenu : Control
 			UpdateResolutionAvailability();
 			RefreshFooterActions();
 		};
-		page.AddChild(CreateSettingRow("Display mode", _displayMode));
+		rows.AddChild(CreateSettingRow("Display mode", _displayMode));
 
 		_resolution = CreateSelect();
-		page.AddChild(CreateSettingRow("Resolution", _resolution));
+		rows.AddChild(CreateSettingRow("Resolution", _resolution));
 
 		_uiScale = CreateSelect();
-		page.AddChild(CreateSettingRow("UI scale", _uiScale));
+		rows.AddChild(CreateSettingRow("UI scale", _uiScale));
 		return page;
 	}
 
 	private Control BuildAudioTab()
 	{
-		var page = CreateSettingsPage();
+		var page = CreateSettingsPage(out var rows);
 		_masterVolume = CreateVolumeSlider();
-		page.AddChild(CreateSettingRow("Master volume", _masterVolume));
+		rows.AddChild(CreateSettingRow("Master volume", _masterVolume));
 		_musicVolume = CreateVolumeSlider();
-		page.AddChild(CreateSettingRow("Music volume", _musicVolume));
+		rows.AddChild(CreateSettingRow("Music volume", _musicVolume));
 		_sfxVolume = CreateVolumeSlider();
-		page.AddChild(CreateSettingRow("SFX volume", _sfxVolume));
+		rows.AddChild(CreateSettingRow("SFX volume", _sfxVolume));
 		return page;
 	}
 
 	private Control BuildGameplayTab()
 	{
-		var page = CreateSettingsPage();
+		var page = CreateSettingsPage(out var rows);
+		AddSettingsSection(rows, "General");
 		_showTutorials = new UiToggle(palette: HudPalettes.PurpleRed);
-		page.AddChild(CreateSettingRow("Show tutorials", _showTutorials));
-		_battleMouseCameraPan = new UiToggle(palette: HudPalettes.PurpleRed);
-		page.AddChild(CreateSettingRow("Pan camera with mouse in battle", _battleMouseCameraPan));
-		_battleCameraRecenterAfterMovement = new UiToggle(palette: HudPalettes.PurpleRed);
-		page.AddChild(CreateSettingRow("Recenter battle camera after movement", _battleCameraRecenterAfterMovement));
+		rows.AddChild(CreateSettingRow("Show tutorials", _showTutorials));
+
+		AddSettingsSection(rows, "World Map");
 		_starMapMouseCameraPan = new UiToggle(palette: HudPalettes.PurpleRed);
-		page.AddChild(CreateSettingRow("Pan camera with mouse on star map", _starMapMouseCameraPan));
-		_invertHorizontalCameraMovement = new UiToggle(palette: HudPalettes.PurpleRed);
-		page.AddChild(CreateSettingRow("Invert horizontal camera movement", _invertHorizontalCameraMovement));
-		_invertVerticalCameraMovement = new UiToggle(palette: HudPalettes.PurpleRed);
-		page.AddChild(CreateSettingRow("Invert vertical camera movement", _invertVerticalCameraMovement));
+		rows.AddChild(CreateSettingRow("Pan camera with mouse", _starMapMouseCameraPan));
+		_autoUnpauseOnMove = new UiToggle(palette: HudPalettes.PurpleRed);
+		rows.AddChild(CreateSettingRow("Auto unpause when moving", _autoUnpauseOnMove));
+
+		AddSettingsSection(rows, "Battle");
+		_battleMouseCameraPan = new UiToggle(palette: HudPalettes.PurpleRed);
+		rows.AddChild(CreateSettingRow("Pan camera with mouse", _battleMouseCameraPan));
+		_battleCameraRecenterAfterMovement = new UiToggle(palette: HudPalettes.PurpleRed);
+		rows.AddChild(CreateSettingRow("Recenter camera after movement", _battleCameraRecenterAfterMovement));
 		_battleCameraSensitivity = new UiSlider(HudPalettes.PurpleRed)
 		{
 			MinValue = GameSettings.MinBattleCameraSensitivity * CameraSensitivityDisplayScale,
@@ -312,32 +325,62 @@ public partial class GameSettingsMenu : Control
 			Step = 1d,
 			Value = GameSettings.DefaultBattleCameraSensitivity * CameraSensitivityDisplayScale,
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 		};
 		_battleCameraSensitivityValue = new Label
 		{
 			Text = $"{_battleCameraSensitivity.Value:0}",
 			CustomMinimumSize = new Vector2(32f, 0f),
-			HorizontalAlignment = HorizontalAlignment.Right,
+			HorizontalAlignment = HorizontalAlignment.Left,
 			VerticalAlignment = VerticalAlignment.Center,
 		};
 		var sensitivityControl = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		sensitivityControl.AddThemeConstantOverride("separation", 12);
 		sensitivityControl.AddChild(_battleCameraSensitivity);
 		sensitivityControl.AddChild(_battleCameraSensitivityValue);
-		page.AddChild(CreateSettingRow("Battle camera sensitivity", sensitivityControl));
+		rows.AddChild(CreateSettingRow("Camera sensitivity", sensitivityControl));
 		_showActionLog = new UiToggle(palette: HudPalettes.PurpleRed);
-		page.AddChild(CreateSettingRow("Show action log", _showActionLog));
+		rows.AddChild(CreateSettingRow("Show action log", _showActionLog));
+
+		AddSettingsSection(rows, "Camera");
+		_invertHorizontalCameraMovement = new UiToggle(palette: HudPalettes.PurpleRed);
+		rows.AddChild(CreateSettingRow("Invert horizontal movement", _invertHorizontalCameraMovement));
+		_invertVerticalCameraMovement = new UiToggle(palette: HudPalettes.PurpleRed);
+		rows.AddChild(CreateSettingRow("Invert vertical movement", _invertVerticalCameraMovement));
 		return page;
 	}
 
-	private static VBoxContainer CreateSettingsPage()
+	private static void AddSettingsSection(VBoxContainer page, string title)
 	{
-		var page = new VBoxContainer
+		if (page.GetChildCount() > 0)
+			page.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 8f) });
+
+		var label = new Label
+		{
+			Text = title,
+			ThemeTypeVariation = "SectionHeadingLabel",
+		};
+		label.AddThemeFontSizeOverride("font_size", 22);
+		page.AddChild(label);
+	}
+
+	private static ScrollContainer CreateSettingsPage(out VBoxContainer rows)
+	{
+		var page = new ScrollContainer
 		{
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			SizeFlagsVertical = SizeFlags.ExpandFill,
+			HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
 		};
-		page.AddThemeConstantOverride("separation", 18);
+		ModalShell.ApplyScrollBarPalette(page, HudPalettes.PurpleRed);
+
+		var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+		margin.AddThemeConstantOverride("margin_right", 12);
+		page.AddChild(margin);
+
+		rows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+		rows.AddThemeConstantOverride("separation", 18);
+		margin.AddChild(rows);
 		return page;
 	}
 
@@ -401,6 +444,7 @@ public partial class GameSettingsMenu : Control
 		_invertHorizontalCameraMovement.Toggled += _ => RefreshFooterActions();
 		_invertVerticalCameraMovement.Toggled += _ => RefreshFooterActions();
 		_showActionLog.Toggled += _ => RefreshFooterActions();
+		_autoUnpauseOnMove.Toggled += _ => RefreshFooterActions();
 		_keyBindingsTab.DraftBindingsChanged += _ => RefreshFooterActions();
 	}
 
@@ -416,7 +460,6 @@ public partial class GameSettingsMenu : Control
 
 	private void OnSettingsTabChanged(long tab)
 	{
-		_shell.SetBodyScrollingEnabled(tab != (int)SettingsTab.KeyBindings);
 		if (tab != (int)SettingsTab.KeyBindings)
 			_keyBindingsTab.ShowStatus(string.Empty);
 	}
@@ -491,6 +534,7 @@ public partial class GameSettingsMenu : Control
 			|| current.BattleCameraSensitivity != _baselineSnapshot.BattleCameraSensitivity
 			|| current.ShowActionLog != _baselineSnapshot.ShowActionLog
 			|| current.BattleCameraRecenterAfterMovement != _baselineSnapshot.BattleCameraRecenterAfterMovement
+			|| current.AutoUnpauseOnMove != _baselineSnapshot.AutoUnpauseOnMove
 			|| current.KeyBindings.Count != _baselineSnapshot.KeyBindings.Count)
 			return true;
 
@@ -523,6 +567,7 @@ public partial class GameSettingsMenu : Control
 		_battleCameraSensitivity.Value = GameSettings.ReadBattleCameraSensitivity() * CameraSensitivityDisplayScale;
 		_showActionLog.Value = GameSettings.ReadShowActionLog();
 		_battleCameraRecenterAfterMovement.Value = GameSettings.ReadBattleCameraRecenterAfterMovement();
+		_autoUnpauseOnMove.Value = GameSettings.ReadAutoUnpauseOnMove();
 	}
 
 	private GameSettingsSessionSnapshot CaptureUiSnapshot() =>
@@ -537,6 +582,7 @@ public partial class GameSettingsMenu : Control
 			(float)(_battleCameraSensitivity.Value / CameraSensitivityDisplayScale),
 			_showActionLog.Value,
 			_battleCameraRecenterAfterMovement.Value,
+			_autoUnpauseOnMove.Value,
 			_keyBindingsTab.CurrentDraft);
 
 	private void PopulateResolutions()
@@ -620,6 +666,7 @@ public partial class GameSettingsMenu : Control
 				_battleCameraSensitivity.Value = GameSettings.DefaultBattleCameraSensitivity * CameraSensitivityDisplayScale;
 				_showActionLog.Value = false;
 				_battleCameraRecenterAfterMovement.Value = true;
+				_autoUnpauseOnMove.Value = true;
 				break;
 			case SettingsTab.KeyBindings:
 				_keyBindingsTab.ResetToDefaults();

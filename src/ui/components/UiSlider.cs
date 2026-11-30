@@ -28,6 +28,8 @@ public sealed partial class UiSlider : HSlider, IUiSized
 		_sizing = new UiSizing(this, new UiSize(220f, 28f));
 		FocusMode = FocusModeEnum.All;
 		MouseDefaultCursorShape = CursorShape.PointingHand;
+		// Wheel input scrolls the surrounding settings list. Dragging still changes the value.
+		Scrollable = false;
 		_grabberTexture = GD.Load<Texture2D>(GrabberTexturePath)
 			?? throw new InvalidOperationException(
 				$"Could not load slider grabber texture '{GrabberTexturePath}'.");

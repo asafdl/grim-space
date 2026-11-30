@@ -25,6 +25,7 @@ public static class GameSettingsApplicator
 			GameSettings.ReadBattleCameraSensitivity(),
 			GameSettings.ReadShowActionLog(),
 			GameSettings.ReadBattleCameraRecenterAfterMovement(),
+			GameSettings.ReadAutoUnpauseOnMove(),
 			GameSettings.ReadKeyBindings());
 
 	public static void Preview(GameSettingsSessionSnapshot snapshot)
@@ -39,6 +40,7 @@ public static class GameSettingsApplicator
 		GameSettings.ApplyBattleCameraSensitivity(snapshot.BattleCameraSensitivity);
 		GameSettings.ApplyShowActionLog(snapshot.ShowActionLog);
 		GameSettings.ApplyBattleCameraRecenterAfterMovement(snapshot.BattleCameraRecenterAfterMovement);
+		GameSettings.ApplyAutoUnpauseOnMove(snapshot.AutoUnpauseOnMove);
 		GameInputBindings.Apply(snapshot.KeyBindings);
 	}
 
@@ -62,6 +64,7 @@ public static class GameSettingsApplicator
 				snapshot.BattleCameraSensitivity,
 				snapshot.ShowActionLog,
 				snapshot.BattleCameraRecenterAfterMovement,
+				snapshot.AutoUnpauseOnMove,
 				snapshot.KeyBindings) != Error.Ok)
 		{
 			error = "Could not save settings to disk.";
@@ -99,6 +102,7 @@ public static class GameSettingsApplicator
 		bool invertVerticalCameraMovement,
 		float battleCameraSensitivity,
 		bool showActionLog,
+		bool autoUnpauseOnMove,
 		Host host)
 	{
 		var tutorialsChanged = showTutorials != GameSettings.ReadShowTutorials();
@@ -109,7 +113,8 @@ public static class GameSettingsApplicator
 				invertHorizontalCameraMovement,
 				invertVerticalCameraMovement,
 				battleCameraSensitivity,
-				showActionLog) != Error.Ok)
+				showActionLog,
+				autoUnpauseOnMove) != Error.Ok)
 			return;
 
 		GameSettings.ApplyBattleMouseCameraPan(battleMouseCameraPan);
@@ -119,6 +124,7 @@ public static class GameSettingsApplicator
 			invertVerticalCameraMovement);
 		GameSettings.ApplyBattleCameraSensitivity(battleCameraSensitivity);
 		GameSettings.ApplyShowActionLog(showActionLog);
+		GameSettings.ApplyAutoUnpauseOnMove(autoUnpauseOnMove);
 		if (tutorialsChanged && host == Host.MainMenu)
 		{
 			Session.Instance.DiscardPreparedRun();

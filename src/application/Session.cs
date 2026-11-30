@@ -165,6 +165,7 @@ public partial class Session : Node
 		GameSettings.ApplyBattleCameraSensitivity(GameSettings.ReadBattleCameraSensitivity());
 		GameSettings.ApplyShowActionLog(GameSettings.ReadShowActionLog());
 		GameSettings.ApplyBattleCameraRecenterAfterMovement(GameSettings.ReadBattleCameraRecenterAfterMovement());
+		GameSettings.ApplyAutoUnpauseOnMove(GameSettings.ReadAutoUnpauseOnMove());
 		GameInputBindings.Apply(GameSettings.ReadKeyBindings());
 	}
 

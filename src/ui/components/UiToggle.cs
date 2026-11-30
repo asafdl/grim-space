@@ -19,6 +19,7 @@ public sealed partial class UiToggle : HBoxContainer, IUiSized
 		"res://assets/ui/components/runtime/toggle_off_base.png";
 
 	private readonly TextureButton _button;
+	private readonly TextureRect _activeGlow;
 	private HudPalette _palette;
 	private bool _enabled = true;
 
@@ -54,6 +55,22 @@ public sealed partial class UiToggle : HBoxContainer, IUiSized
 			FocusMode = FocusModeEnum.All,
 			MouseDefaultCursorShape = CursorShape.PointingHand,
 		};
+		_activeGlow = new TextureRect
+		{
+			Texture = onTexture,
+			AnchorsPreset = (int)LayoutPreset.FullRect,
+			AnchorRight = 1f,
+			AnchorBottom = 1f,
+			OffsetLeft = -3f,
+			OffsetTop = -3f,
+			OffsetRight = 3f,
+			OffsetBottom = 3f,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.Scale,
+			MouseFilter = MouseFilterEnum.Ignore,
+			ShowBehindParent = true,
+		};
+		_button.AddChild(_activeGlow);
 		_button.Toggled += OnToggled;
 		AddChild(_button);
 
@@ -85,6 +102,10 @@ public sealed partial class UiToggle : HBoxContainer, IUiSized
 		_button.Modulate = _enabled
 			? PaletteTint()
 			: HudPalettes.WithAlpha(PaletteTint(), 0.45f);
+		_activeGlow.Modulate = HudPalettes.WithAlpha(
+			_palette.Highlight,
+			_enabled && _button.ButtonPressed ? 0.18f : 0f);
+		_activeGlow.Visible = _enabled && _button.ButtonPressed;
 	}
 
 	private Color PaletteTint() =>

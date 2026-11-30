@@ -13,4 +13,5 @@ public readonly record struct GameSettingsSessionSnapshot(
 	float BattleCameraSensitivity,
 	bool ShowActionLog,
 	bool BattleCameraRecenterAfterMovement,
+	bool AutoUnpauseOnMove,
 	IReadOnlyDictionary<StringName, BindingPair> KeyBindings);

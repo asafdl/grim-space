@@ -71,6 +71,7 @@ public partial class MapController : Node3D
 	private bool _revealAllUnits;
 	private ESimMode _pauseMenuPreviousSimMode;
 	private bool _pausedForRosterModal;
+	private bool _advanceDuringMoveExit;
 	private string? _settledPresentationModeId;
 	private IReadOnlySet<string> _playerVisibleFleetIds = new HashSet<string>(StringComparer.Ordinal);
 
@@ -355,8 +356,10 @@ public partial class MapController : Node3D
 		_view.SetCameraDistance(_camera.Distance);
 		SyncRosterModalPause();
 
-		if (_orchestrator.CanAdvance && !_director.IsTransitioning)
+		if (_orchestrator.CanAdvance && (!_director.IsTransitioning || _advanceDuringMoveExit))
 			AdvanceSimulation(delta);
+		if (!_director.IsTransitioning)
+			_advanceDuringMoveExit = false;
 
 		if (Session.Instance.Run.IsRunOver)
 			return;
@@ -758,7 +761,27 @@ public partial class MapController : Node3D
 			return;
 
 		if (_director.CurrentModeId == OverviewPresentationMode.ModeId)
+		{
+			if (GameSettings.AutoUnpauseOnMove && !IsBlockingModalOpen())
+			{
+				var wasTransitioning = _director.IsTransitioning;
+				_director.OnPlayerMovement();
+				if (!wasTransitioning && _director.IsTransitioning)
+				{
+					_advanceDuringMoveExit = true;
+					_orchestrator.SetRunning();
+				}
+			}
+
 			return;
+		}
+
+		if (GameSettings.AutoUnpauseOnMove
+			&& _orchestrator.IsStepped
+			&& !_director.IsTransitioning
+			&& !ForcesStrategicPause(_director.CurrentModeId)
+			&& !IsBlockingModalOpen())
+			_orchestrator.SetRunning();
 
 		_director.OnPlayerMovement();
 	}

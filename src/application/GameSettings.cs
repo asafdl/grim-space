@@ -17,6 +17,7 @@ public static class GameSettings
 	public static readonly Vector2I DesignCanvasSize = new(1920, 1080);
 	public static bool BattleMouseCameraPanEnabled { get; private set; }
 	public static bool StarMapMouseCameraPanEnabled { get; private set; } = true;
+	public static bool AutoUnpauseOnMove { get; private set; } = true;
 	public static bool InvertHorizontalCameraMovement { get; private set; }
 	public static bool InvertVerticalCameraMovement { get; private set; }
 	public static float BattleCameraSensitivity { get; private set; } = DefaultBattleCameraSensitivity;
@@ -141,6 +142,7 @@ public static class GameSettings
 		float battleCameraSensitivity,
 		bool showActionLog,
 		bool battleCameraRecenterAfterMovement,
+		bool autoUnpauseOnMove,
 		IReadOnlyDictionary<StringName, BindingPair> bindings)
 	{
 		var config = LoadOrCreate();
@@ -154,6 +156,7 @@ public static class GameSettings
 		config.SetValue("gameplay", "battle_camera_sensitivity", NormalizeBattleCameraSensitivity(battleCameraSensitivity));
 		config.SetValue("gameplay", "show_action_log", showActionLog);
 		config.SetValue("gameplay", "battle_camera_recenter_after_movement", battleCameraRecenterAfterMovement);
+		config.SetValue("gameplay", "auto_unpause_on_move", autoUnpauseOnMove);
 		GameInputBindings.WriteBindingsSection(config, bindings);
 		return config.Save(SettingsPath);
 	}
@@ -224,6 +227,14 @@ public static class GameSettings
 		return config!.GetValue("gameplay", "battle_camera_recenter_after_movement", true).AsBool();
 	}
 
+	public static bool ReadAutoUnpauseOnMove()
+	{
+		if (!TryLoad(out var config))
+			return true;
+
+		return config!.GetValue("gameplay", "auto_unpause_on_move", true).AsBool();
+	}
+
 	public static float ReadBattleCameraSensitivity()
 	{
 		if (!TryLoad(out var config))
@@ -262,6 +273,9 @@ public static class GameSettings
 	public static void ApplyBattleCameraRecenterAfterMovement(bool enabled) =>
 		BattleCameraRecenterAfterMovement = enabled;
 
+	public static void ApplyAutoUnpauseOnMove(bool enabled) =>
+		AutoUnpauseOnMove = enabled;
+
 	public static void SaveShowTutorials(bool enabled)
 	{
 		var config = LoadOrCreate();
@@ -276,7 +290,8 @@ public static class GameSettings
 		bool invertHorizontalCameraMovement,
 		bool invertVerticalCameraMovement,
 		float battleCameraSensitivity,
-		bool showActionLog)
+		bool showActionLog,
+		bool autoUnpauseOnMove)
 	{
 		var config = LoadOrCreate();
 		config.SetValue("gameplay", "show_tutorials", showTutorials);
@@ -286,6 +301,7 @@ public static class GameSettings
 		config.SetValue("gameplay", "invert_vertical_camera_movement", invertVerticalCameraMovement);
 		config.SetValue("gameplay", "battle_camera_sensitivity", NormalizeBattleCameraSensitivity(battleCameraSensitivity));
 		config.SetValue("gameplay", "show_action_log", showActionLog);
+		config.SetValue("gameplay", "auto_unpause_on_move", autoUnpauseOnMove);
 		return config.Save(SettingsPath);
 	}
 
