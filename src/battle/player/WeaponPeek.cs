@@ -11,7 +11,8 @@ public readonly record struct WeaponPeek(
 	bool GoopGun,
 	IReadOnlySet<ESpatialOrientation> VoidBombMounts,
 	bool Ram = false,
-	bool HighVelocityRod = false)
+	bool HighVelocityRod = false,
+	bool Sting = false)
 {
 	public static WeaponPeek Empty { get; } =
 		new(false, false, false, false, new HashSet<ESpatialOrientation>());
@@ -25,6 +26,7 @@ public readonly record struct WeaponPeek(
 			EWeaponKind.VoidBomb => VoidBombMounts.Count > 0,
 			EWeaponKind.Ram => Ram,
 			EWeaponKind.HighVelocityRod => HighVelocityRod,
+			EWeaponKind.Sting => Sting,
 			_ => false,
 		};
 }

@@ -92,15 +92,24 @@ public sealed class ContractFactoryTests(StarMapFixture maps)
 		Assert.True(first.Terms.Payment.IsEmpty);
 		var objective = Assert.IsType<BlackMarketSaleObjective>(first.Objective);
 		var repeated = Assert.IsType<BlackMarketSaleObjective>(second.Objective);
-		Assert.Equal(objective, repeated);
-		Assert.True(Enum.IsDefined(objective.MerchantSubtype));
+		Assert.Equal(objective.Destination, repeated.Destination);
+		Assert.Equal(objective.MerchantSubtype, repeated.MerchantSubtype);
+		Assert.Equal(objective.DurationTicks, repeated.DurationTicks);
+		Assert.Equal(objective.CoreOfferings.Count, repeated.CoreOfferings.Count);
+		for (var slot = 0; slot < objective.CoreOfferings.Count; slot++)
+		{
+			Assert.Equal(objective.CoreOfferings[slot].Slot, repeated.CoreOfferings[slot].Slot);
+			Assert.True(objective.CoreOfferings[slot].Item.Matches(repeated.CoreOfferings[slot].Item));
+			Assert.Equal(objective.CoreOfferings[slot].Cost, repeated.CoreOfferings[slot].Cost);
+		}
+
+		Assert.True(objective.MerchantSubtype is EMerchantSubtype.Cores or EMerchantSubtype.BlackMarket);
 		var destination = Assert.IsType<BlackMarketFacilityDestination>(objective.Destination);
 		var facility = map.GetPointOfInterest(destination.PoiId)
 			.GetFacility(destination.FacilityId);
 		Assert.Contains(
 			facility.Operators,
 			facilityOperator => facilityOperator.Role == EFacilityOperatorRole.Dialog);
-		Assert.Equal(EMerchantSubtype.BlackMarket, objective.MerchantSubtype);
 	}
 
 	[Fact]

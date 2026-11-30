@@ -95,22 +95,7 @@ public sealed class HighVelocityRodDef
 		if (state.FindInstalled(EAbilityKind.HighVelocityRod, action.MountedOn)?.Spec is not HighVelocityRodSpec spec)
 			return FrozenSet<Coord>.Empty;
 		var step = BodyFrame.From(state).Step(action.MountedOn);
-		var cells = new HashSet<Coord>();
-		for (var distance = 1; distance <= spec.Range; distance++)
-		{
-			var cell = state.Position + step * distance;
-			if (!world.Grid.IsInBounds(cell))
-				break;
-			if (world.UnitRegistry.All.Any(unit => unit.State.IsAlive && unit.State.Position == cell))
-			{
-				cells.Add(cell);
-				break;
-			}
-			if (world.BlockedCells.Contains(cell) || world.AbilityBlockingCells.Contains(cell))
-				break;
-			cells.Add(cell);
-		}
-		return cells.ToFrozenSet();
+		return AbilityArea.StraightUntilBlocked(world, state.Position, step, spec.Range);
 	}
 
 	IReadOnlySet<Coord> IAreaActionDef.AffectedCells(IAction action, BattleWorld world) =>

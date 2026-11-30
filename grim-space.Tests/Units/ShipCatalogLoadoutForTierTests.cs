@@ -9,6 +9,32 @@ namespace GrimSpace.Tests.Units;
 public sealed class ShipCatalogLoadoutForTierTests
 {
 	[Fact]
+	public void Buzz_T0_SeedsChooseTwoFacesAlongsideRetroAndRemainReproducible()
+	{
+		var patterns = new HashSet<string>();
+		foreach (var seed in Enumerable.Range(0, 100))
+		{
+			var loadout = ShipCatalog.LoadoutForTier(EType.Buzz, EShipGearTier.T0, seed);
+			var repeated = ShipCatalog.LoadoutForTier(EType.Buzz, EShipGearTier.T0, seed);
+			var shields = Enum.GetValues<ESpatialOrientation>()
+				.Select(face => loadout.BaseShieldPoints[face])
+				.ToArray();
+
+			Assert.Equal(50, loadout.BaseHullPoints);
+			Assert.Equal(
+				new AbilityMount(EAbilityKind.Sting, ESpatialOrientation.Retro),
+				Assert.Single(loadout.InstalledAbilities).Mount);
+			Assert.Equal(150, loadout.BaseShieldPoints[ESpatialOrientation.Retro]);
+			Assert.Equal(3, shields.Count(points => points == 150));
+			Assert.Equal(3, shields.Count(points => points == 0));
+			AssertLoadoutEquivalent(loadout, repeated);
+			patterns.Add(string.Join(",", shields));
+		}
+
+		Assert.True(patterns.Count > 1);
+	}
+
+	[Fact]
 	public void T0_NoSpends_MatchesBaseline_AndIgnoresRollSeed()
 	{
 		var baseline = RepurposedMinerSpec.Instance.NewDefaultLoadout();

@@ -15,7 +15,7 @@ public sealed partial class TutorialDialog : MarginContainer, ITutorialDialog
 	private readonly Label _title;
 	private readonly RichTextLabel _message;
 	private readonly VBoxContainer _assistance;
-	private readonly Label _assistanceMessage;
+	private readonly RichTextLabel _assistanceMessage;
 	private readonly UiButton _assistanceAction;
 	private readonly UiButton _accept;
 
@@ -81,13 +81,19 @@ public sealed partial class TutorialDialog : MarginContainer, ITutorialDialog
 		_assistance.AddThemeConstantOverride("separation", 8);
 		content.AddChild(_assistance);
 
-		_assistanceMessage = new Label
+		_assistanceMessage = new RichTextLabel
 		{
+			BbcodeEnabled = true,
+			FitContent = true,
+			ScrollActive = false,
+			SelectionEnabled = false,
+			ContextMenuEnabled = false,
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			MouseFilter = MouseFilterEnum.Ignore,
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			ThemeTypeVariation = "TutorialRichTextLabel",
 		};
-		_assistanceMessage.AddThemeColorOverride("font_color", Palette.Secondary);
+		_assistanceMessage.AddThemeColorOverride("default_color", Palette.Secondary);
 		_assistance.AddChild(_assistanceMessage);
 
 		_assistanceAction = CreateTutorialButton();

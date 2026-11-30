@@ -1,6 +1,8 @@
 using GrimSpace.Core.Engine;
+using GrimSpace.Battle.Encounter.Generation;
 using GrimSpace.Math;
 using GrimSpace.Math.Grid;
+using GrimSpace.Tests.Run;
 using GrimSpace.Tutorials;
 using GrimSpace.World.Factions;
 using GrimSpace.World.StarSystem;
@@ -47,14 +49,28 @@ public sealed class HuntProvisioningTests(StarMapFixture maps)
 		Assert.Null(engine.World.DockAt(spawned.State));
 		Assert.Equal(24, spawned.State.PatrolRadius);
 		Assert.Equal(3, spawned.State.SpeedPerTick);
-		Assert.Equal(3, spawned.Members.Count);
-		Assert.All(spawned.Members, member => Assert.StartsWith("repurposed-miner-", member.Id));
-		Assert.All(
-			spawned.Registrations,
-			declaration => Assert.Equal(GrimSpace.Units.Enums.EType.RepurposedMiner, declaration.Chassis));
+		Assert.Equal(
+			[BattleUnitType.RepurposedMiner, BattleUnitType.Buzz],
+			spawned.Registrations.Select(declaration => declaration.Chassis));
 		Assert.Equal(
 			spawned.Members.Count,
 			spawned.Members.Select(member => member.Id).Distinct(StringComparer.Ordinal).Count());
+
+		using var run = RunTestKit.CreateFighterSupportRun();
+		var playerFleet = run.StarSystem.Map.FleetRegistry.FleetOf(GrimSpace.Run.State.PlayerFleetUnitId);
+		foreach (var declaration in spawned.Registrations)
+			run.ItemInventory.Register(declaration, spawned.State.Id);
+		var spawns = DeploymentPlacement.ForEngagement(
+			[playerFleet, spawned],
+			run.ItemInventory,
+			seed: 7,
+			gridSize: 20,
+			playerFleet.State.Id,
+			tutorialScriptedSpawn: true);
+		var target = Assert.Single(spawns, spawn => spawn.Position == new Coord(8, 10, 10));
+		Assert.Equal(BattleUnitType.RepurposedMiner, target.Ship.Spec.Chassis);
+		var buzz = Assert.Single(spawns, spawn => spawn.Ship.Spec.Chassis == BattleUnitType.Buzz);
+		Assert.Equal(new Coord(19, 11, 4), buzz.Position);
 	}
 
 	[Fact]

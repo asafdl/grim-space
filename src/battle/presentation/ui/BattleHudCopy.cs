@@ -243,6 +243,16 @@ internal static class BattleHudCopy
 			$"[icon: {Icon.Damage}, text: {rod.Damage}] [icon: {Icon.Crit}, text: x{rod.HullBreachDamagePercent / 100m:0.##}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(rod.HeatCost)}]");
 	}
 
+	public static BattleHudTooltipContent StingTooltipFor(UnitDisplayState unit)
+	{
+		var sting = FirstInstalled<StingSpec>(unit, EAbilityKind.Sting)
+			?? throw new InvalidOperationException("Sting tooltip requires an installed Sting.");
+		return new BattleHudTooltipContent(
+			"Sting",
+			$"Fire at the first ship up to [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(sting.Range)}]. Deals {sting.ShieldDamageBonusPercent}% bonus shield damage.",
+			$"[icon: {Icon.Damage}, text: {sting.Damage}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(sting.HeatCost)}]");
+	}
+
 	public static BattleHudTooltipContent RoadsWeDontNeedRoadsTooltipFor(UnitDisplayState unit)
 	{
 		var jump = FirstInstalled<RoadsWeDontNeedRoadsSpec>(unit, EAbilityKind.RoadsWeDontNeedRoads)

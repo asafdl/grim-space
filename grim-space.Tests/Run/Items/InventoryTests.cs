@@ -1,4 +1,8 @@
 using GrimSpace.Run.Items;
+using GrimSpace.Run.Persistence;
+using GrimSpace.Battle.Units;
+using GrimSpace.Battle.Actions;
+using GrimSpace.Math.Grid;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
 using GrimSpace.Units.Loadouts.Abilities;
@@ -11,6 +15,24 @@ public sealed class InventoryTests
 {
 	private const string OwnerA = "fleet-a";
 	private const string OwnerB = "fleet-b";
+
+	[Fact]
+	public void BuzzRegistration_PreservesSeededShieldsInBattleAndSave()
+	{
+		var inventory = new Inventory();
+		inventory.Register(new ShipSpawnDeclaration("buzz-1", EType.Buzz, RollSeed: 42), OwnerA);
+		var ship = inventory.Get("buzz-1");
+		var restored = SaveDtoMapper.RestoreShip(SaveDtoMapper.CaptureShip(ship));
+		var battleState = State.FromShipInstance(
+			restored, new Coord(2, 3, 4), Coord.Forward, Coord.Up, "parent");
+
+		Assert.Equal("buzz", UnitTypeSlug.For(ship.Spec.Chassis));
+		Assert.True(ship.Loadout.BaseShieldPoints.Matches(restored.Loadout.BaseShieldPoints));
+		Assert.True(ship.Loadout.BaseShieldPoints.Matches(battleState.Loadout.BaseShieldPoints));
+		Assert.True(ship.CurrentShieldPoints.Matches(battleState.CurrentShieldPoints));
+		Assert.Equal(EShipGearTier.T0, ShipLoadoutGearTier.FromLoadout(restored.Loadout, EType.Buzz));
+		Assert.IsType<StingDef>(Assert.Single(Capabilities.AbilitiesFor(EType.Buzz)));
+	}
 
 	[Fact]
 	public void Register_IsNoOpWhenShipAlreadyRegistered()

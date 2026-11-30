@@ -13,7 +13,7 @@ public sealed class UserExecutionAgent
 {
 	private bool _committed;
 
-	public new BattleSimulation Sim { get; private set; } = null!;
+	public new BattleSimulation Sim => (BattleSimulation)base.Sim;
 
 	public bool IsPlanning => _canWork && !_committed;
 
@@ -64,7 +64,6 @@ public sealed class UserExecutionAgent
 	protected override void ProduceActionsJob(Simulation<BattleWorld, ActorRuntime> simulation)
 	{
 		_committed = false;
-		Sim = (BattleSimulation)simulation;
 		NotifyPlanningChanged();
 	}
 

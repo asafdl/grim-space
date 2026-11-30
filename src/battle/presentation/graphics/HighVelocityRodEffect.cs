@@ -12,6 +12,7 @@ public partial class HighVelocityRodEffect : Node3D
 	private Tween? _animation;
 	private AudioStreamPlayer3D? _fireSound;
 	private Sprite3D? _ping;
+	private ImageTexture? _brightPingTexture;
 
 	public void ShowPing()
 	{
@@ -23,8 +24,7 @@ public partial class HighVelocityRodEffect : Node3D
 		var sprite = new Sprite3D
 		{
 			Name = "RodPing",
-			Texture = GD.Load<Texture2D>(path)
-				?? throw new InvalidOperationException($"Could not load rod artwork '{path}'."),
+			Texture = _brightPingTexture ??= CreateBrightPingTexture(path),
 			TopLevel = true,
 			PixelSize = 1.8f / 584f,
 			Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
@@ -41,7 +41,20 @@ public partial class HighVelocityRodEffect : Node3D
 		var pop = sprite.CreateTween();
 		pop.TweenProperty(sprite, "scale", Vector3.One, 0.08)
 			.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+		pop.TweenInterval(0.25);
+		pop.TweenProperty(sprite, "modulate", Colors.Transparent, 0.3);
 	}
+
+	private static ImageTexture CreateBrightPingTexture(string path)
+	{
+		var source = GD.Load<Texture2D>(path)
+			?? throw new InvalidOperationException($"Could not load rod artwork '{path}'.");
+		using var image = source.GetImage()
+			?? throw new InvalidOperationException($"Could not read rod artwork '{path}'.");
+		image.AdjustBcs(3f, 1f, 1f);
+		return ImageTexture.CreateFromImage(image);
+	}
+
 	private readonly List<ShaderMaterial> _rodMaterials = [];
 	private StandardMaterial3D _flareMaterial = null!;
 
@@ -50,8 +63,6 @@ public partial class HighVelocityRodEffect : Node3D
 		var color = new Color("#ff7828");
 		var brightness = Mathf.Lerp(0.35f, 4f, Mathf.Clamp(strength, 0, 1));
 		_flareMaterial.AlbedoColor = new Color(color.R * brightness, color.G * brightness, color.B * brightness);
-		if (IsInstanceValid(_ping))
-			_ping!.Modulate = new Color(1, 1, 1, Mathf.Clamp(strength, 0, 1));
 	}
 
 	private static readonly Shader RevealShader = new()
@@ -99,7 +110,7 @@ public partial class HighVelocityRodEffect : Node3D
 			foreach (var mesh in GetChildren().OfType<MeshInstance3D>())
 				mesh.Visible = false;
 		}));
-		_animation.TweenInterval(0.15);
+		_animation.TweenInterval(0.45);
 		_animation.TweenCallback(Callable.From(() =>
 		{
 			if (IsInstanceValid(_fireSound) && _fireSound!.Playing)
@@ -116,7 +127,14 @@ public partial class HighVelocityRodEffect : Node3D
 		QueueFree();
 	}
 
-	public override void _ExitTree() => _animation?.Kill();
+	public override void _ExitTree()
+	{
+		_animation?.Kill();
+		if (IsInstanceValid(_ping))
+			_ping!.Texture = null;
+		_brightPingTexture?.Dispose();
+		_brightPingTexture = null;
+	}
 
 	public override void _Ready()
 	{
@@ -171,39 +189,10 @@ public partial class HighVelocityRodEffect : Node3D
 			var points = strokes[i].Select(point =>
 				new Vector3((point.X - 334) * 0.01f * (glow ? 1 : ShaftLength / 3.24f),
 					(43 - point.Y) * 0.01f, depth)).ToArray();
-			var vertices = new List<Vector3>();
-			var indices = new List<int>();
-			for (var j = 0; j < points.Length; j++)
-			{
-				var tangent = (points[System.Math.Min(j + 1, points.Length - 1)]
-					- points[System.Math.Max(j - 1, 0)]).Normalized();
-				var across = tangent.Cross(Vector3.Back).Normalized();
-				for (var side = 0; side < 6; side++)
-				{
-					var angle = Mathf.Tau * side / 6;
-					vertices.Add(points[j] + radius * (across * Mathf.Cos(angle) + Vector3.Back * Mathf.Sin(angle)));
-				}
-				if (j == 0)
-					continue;
-				for (var side = 0; side < 6; side++)
-				{
-					var a = (j - 1) * 6 + side;
-					var b = (j - 1) * 6 + (side + 1) % 6;
-					var c = j * 6 + side;
-					var d = j * 6 + (side + 1) % 6;
-					indices.AddRange([a, c, b, b, c, d]);
-				}
-			}
-			var arrays = new Godot.Collections.Array();
-			arrays.Resize((int)Mesh.ArrayType.Max);
-			arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
-			arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-			var mesh = new ArrayMesh();
-			mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
 			var stroke = new MeshInstance3D
 			{
 				Name = $"Stroke{GetChildCount()}",
-				Mesh = mesh,
+				Mesh = StrokeMesh.Create(points, radius),
 				MaterialOverride = material,
 				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 			};

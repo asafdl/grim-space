@@ -1,4 +1,3 @@
-using System.Text;
 using GrimSpace.Components;
 using Godot;
 
@@ -190,6 +189,37 @@ public static class GameInputBindings
 	}
 
 	public static string LabelForBinding(KeyBinding binding) => FormatBinding(binding);
+
+	public static string RichLabel(StringName action)
+	{
+		if (!_current.TryGetValue(action, out var pair))
+			return "?";
+
+		var primary = RichLabel(pair.Primary);
+		return pair.Secondary is { IsEmpty: false } secondary
+			? $"{primary} or {RichLabel(secondary)}"
+			: primary;
+	}
+
+	public static string RichLabel(KeyBinding binding)
+	{
+		if (binding.Device == BindingDevice.Mouse && MouseIconPath(binding.MouseButton) is { } path)
+		{
+			// 40×48 glyph, cropped through the buttons so the lower body does not tower over the line.
+			return $"[img height=0.8em region=0,0,40,26 align=center]{path}[/img]";
+		}
+
+		return string.Join(' ', KeycapLabels(binding).Select(Keycap));
+	}
+
+	public static string? MouseIconPath(MouseButton button) => button switch
+	{
+		MouseButton.Left => "res://assets/ui/input/mouse_left.svg",
+		MouseButton.Right => "res://assets/ui/input/mouse_right.svg",
+		MouseButton.Middle => "res://assets/ui/input/mouse_middle.svg",
+		MouseButton.WheelUp or MouseButton.WheelDown => "res://assets/ui/input/mouse_scroll.svg",
+		_ => null,
+	};
 
 	public static bool TryFindSpec(StringName action, out BindingSpec spec)
 	{
@@ -815,6 +845,44 @@ public static class GameInputBindings
 			_ => "none",
 		};
 
+	private static string Keycap(string token)
+	{
+		var color = HudPalettes.Gold.Title.ToHtml(false);
+		return $"[color=#{color}][lb]{token.Replace("[", "[lb]").Replace("]", "[rb]")}[rb][/color]";
+	}
+
+	private static IReadOnlyList<string> KeycapLabels(KeyBinding binding)
+	{
+		if (binding.IsEmpty)
+			return ["—"];
+
+		if (binding.Device == BindingDevice.Mouse)
+			return [FormatMouseButton(binding.MouseButton)];
+
+		var labels = new List<string>(2);
+		switch (binding.Modifier)
+		{
+			case ModifierKind.Primary:
+				labels.Add(InputShortcutText.PrimaryModifierFor(OperatingSystem.IsMacOS()));
+				break;
+			case ModifierKind.Ctrl:
+				labels.Add("Ctrl");
+				break;
+			case ModifierKind.Meta:
+				labels.Add("Cmd");
+				break;
+			case ModifierKind.Shift:
+				labels.Add("Shift");
+				break;
+			case ModifierKind.Alt:
+				labels.Add("Alt");
+				break;
+		}
+
+		labels.Add(FormatKeyboardKey(binding));
+		return labels;
+	}
+
 	private static string FormatBinding(KeyBinding binding)
 	{
 		if (binding.IsEmpty)
@@ -823,29 +891,7 @@ public static class GameInputBindings
 		if (binding.Device == BindingDevice.Mouse)
 			return FormatMouseButton(binding.MouseButton);
 
-		var builder = new StringBuilder();
-		switch (binding.Modifier)
-		{
-			case ModifierKind.Primary:
-				builder.Append(InputShortcutText.PrimaryModifierFor(OperatingSystem.IsMacOS()));
-				builder.Append('+');
-				break;
-			case ModifierKind.Ctrl:
-				builder.Append("Ctrl+");
-				break;
-			case ModifierKind.Meta:
-				builder.Append("Cmd+");
-				break;
-			case ModifierKind.Shift:
-				builder.Append("Shift+");
-				break;
-			case ModifierKind.Alt:
-				builder.Append("Alt+");
-				break;
-		}
-
-		builder.Append(FormatKeyboardKey(binding));
-		return builder.ToString();
+		return string.Join('+', KeycapLabels(binding));
 	}
 
 	private static string FormatMouseButton(MouseButton button) =>

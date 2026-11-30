@@ -11,12 +11,14 @@ namespace GrimSpace.Tests.World.StarSystem.Contracts;
 [StarSystemTestSuite]
 public sealed class WreckageSalvageRollerTests
 {
-	[Fact]
-	public void RollSalvageLoot_TriplesShipScrapWithoutChangingOtherLoot()
+	[Theory]
+	[InlineData(EDangerLevel.VeryLow)]
+	[InlineData(EDangerLevel.Low)]
+	[InlineData(EDangerLevel.Moderate)]
+	public void RollSalvageLoot_TriplesShipScrapWithoutChangingOtherLoot(EDangerLevel danger)
 	{
 		const int mapSeed = 42;
 		const string contractId = "wreck-loot";
-		const EDangerLevel danger = EDangerLevel.Moderate;
 		var tierSeed = StableSeedMixer.From(mapSeed).Add(contractId).Add("wreckage-salvage-tier").Value;
 		var lootSeed = StableSeedMixer.From(mapSeed).Add(contractId).Add("wreckage-salvage-loot").Value;
 		var wreck = ShipPowerCatalog.PickRandomWithinBudget(

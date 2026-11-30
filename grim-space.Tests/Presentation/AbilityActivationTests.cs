@@ -36,6 +36,7 @@ public sealed class AbilityActivationTests
 			RamDef.Instance,
 			ScrapDroneSwarmDef.Instance,
 			SpawnRepurposedMinerDef.Instance,
+			StingDef.Instance,
 			VoidBombDef.Instance,
 		];
 
@@ -87,6 +88,7 @@ public sealed class AbilityActivationTests
 	[InlineData(EType.Carrier)]
 	[InlineData(EType.RepurposedMiner)]
 	[InlineData(EType.VoidBomb)]
+	[InlineData(EType.Buzz)]
 	public void EveryRegisteredAbilityResolvesActivation(EType type)
 	{
 		foreach (var spec in AbilityHudCatalog.ForUnit(type))

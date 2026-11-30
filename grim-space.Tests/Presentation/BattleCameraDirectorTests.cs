@@ -7,6 +7,62 @@ namespace GrimSpace.Tests.Presentation;
 [BattleTestSuite]
 public sealed class BattleCameraDirectorTests
 {
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void FirstPlayerTurnTweensToPlanningPoseWithoutRestoringPreviousFraming(bool enemyFirst)
+	{
+		var rig = new Rig { HasOverview = true, CurrentPose = new OrbitPose { Distance = 32 } };
+		var director = new BattleCameraDirector(rig);
+		if (enemyFirst)
+		{
+			director.BeginPlayback();
+			director.PrepareEnemyOverview([Vector3.Zero], tween: true)!.Invoke();
+			director.PrepareReturnControl();
+		}
+		rig.SnappedPose = null;
+		var playerPose = new OrbitPose
+		{
+			Pivot = new Vector3(4, 2, 1), Distance = 20, Yaw = 0.7f, Pitch = 0.2f,
+		};
+
+		director.BeginFirstPlayerTurn(playerPose);
+		director.CompleteReturnControl(playerPose.Pivot);
+
+		Assert.Equal(playerPose, rig.TweenedFocus);
+		Assert.Null(rig.SnappedPose);
+		Assert.True(director.IsOpeningPlayerFocusMoving);
+		rig.IsAutomationActive = false;
+		Assert.False(director.IsOpeningPlayerFocusMoving);
+	}
+
+	[Fact]
+	public void ManualInputCanCancelFirstPlayerCameraEntry()
+	{
+		var rig = new Rig();
+		var director = new BattleCameraDirector(rig);
+		director.BeginFirstPlayerTurn(new OrbitPose { Distance = 12 });
+
+		director.OnManualInputStarted();
+
+		Assert.False(rig.IsAutomationActive);
+		Assert.False(director.IsOpeningPlayerFocusMoving);
+	}
+
+	[Fact]
+	public void LaterPlaybackDoesNotReportFirstPlayerCameraEntry()
+	{
+		var rig = new Rig { HasOverview = true };
+		var director = new BattleCameraDirector(rig);
+		director.BeginFirstPlayerTurn(new OrbitPose { Distance = 12 });
+
+		director.BeginPlayback();
+		director.PrepareEnemyOverview([Vector3.Zero], tween: true)!.Invoke();
+
+		Assert.True(director.IsEnemyOverviewMoving);
+		Assert.False(director.IsOpeningPlayerFocusMoving);
+	}
+
 	[Fact]
 	public void PlanningMovement_TweensToTheConfirmedPosition()
 	{

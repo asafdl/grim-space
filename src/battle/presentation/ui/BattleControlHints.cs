@@ -100,7 +100,8 @@ public sealed partial class BattleControlHints : PanelContainer
 				binding = binding with { MouseButton = MouseButton.WheelUp };
 			if (!shown.Add(binding))
 				continue;
-			if (binding.Device == BindingDevice.Mouse && UiKeycap.MouseIconPath(binding.MouseButton) is not null)
+			if (binding.Device == BindingDevice.Mouse
+				&& GameInputBindings.MouseIconPath(binding.MouseButton) is not null)
 			{
 				hasMouseIcon = true;
 				inputs.AddChild(UiKeycap.ForBinding(binding));

@@ -9,9 +9,12 @@ public static class ShipMesh
 	private const string FighterPath = "res://assets/models/ships/spaceship.glb";
 	private const float FighterLength = 0.9f;
 	private const float RogueLength = FighterLength * 0.6f;
+	private const float BuzzLength = FighterLength * 0.6f;
 	private const string RoguePath = "res://assets/models/ships/spaceship-rouge.glb";
+	private const string BuzzPath = "res://assets/models/ships/spaceship_cl505_by_jungle_jim.glb";
 	private static PackedScene? _fighterModel;
 	private static PackedScene? _rogueModel;
+	private static PackedScene? _buzzModel;
 
 	public static int SurfaceIndex(ESpatialOrientation face) =>
 		face switch
@@ -31,6 +34,7 @@ public static class ShipMesh
 		{
 			EType.Fighter => (FighterPath, _fighterModel ??= GD.Load<PackedScene>(FighterPath)),
 			EType.Rogue => (RoguePath, _rogueModel ??= GD.Load<PackedScene>(RoguePath)),
+			EType.Buzz => (BuzzPath, _buzzModel ??= GD.Load<PackedScene>(BuzzPath)),
 			_ => throw new ArgumentOutOfRangeException(nameof(chassis), chassis, null),
 		};
 		if (model is null)
@@ -68,7 +72,12 @@ public static class ShipMesh
 			if (bounds.Size.Z <= 0f)
 				throw new InvalidOperationException($"{chassis} model '{path}' has no forward extent.");
 
-			var length = chassis == EType.Rogue ? RogueLength : FighterLength;
+			var length = chassis switch
+			{
+				EType.Rogue => RogueLength,
+				EType.Buzz => BuzzLength,
+				_ => FighterLength,
+			};
 			var scale = length / bounds.Size.Z;
 			var hull = new MeshInstance3D
 			{

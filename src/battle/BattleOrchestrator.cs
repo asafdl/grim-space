@@ -144,7 +144,8 @@ public sealed class BattleOrchestrator : IDisposable
 	public static BattleOrchestrator FromWorld(
 		BattleWorld world,
 		string playerId,
-		IReadOnlyDictionary<string, PilotBattleSnapshot?>? pilotsByActorId = null)
+		IReadOnlyDictionary<string, PilotBattleSnapshot?>? pilotsByActorId = null,
+		bool start = true)
 	{
 		ArgumentNullException.ThrowIfNull(world);
 		ArgumentException.ThrowIfNullOrEmpty(playerId);
@@ -161,18 +162,21 @@ public sealed class BattleOrchestrator : IDisposable
 			world.Asteroids.ToList(),
 			world.UnitRegistry.All.ToDictionary(unit => unit.State.Id, unit => unit.Team));
 		var orchestrator = CreateFromWorld(world, layout, playerId, pilotsByActorId);
-		orchestrator.Start("battle world restored");
+		if (start)
+			orchestrator.Start("battle world restored");
 		return orchestrator;
 	}
 
 	/// <summary>
 	/// Rebinds a saved world. Supply the encounter when loading serialized state so passive
 	/// installation rebuilds activation rows, which are copied by forks but are not serialized.
+	/// Defer start when presentation must subscribe before the first activation.
 	/// </summary>
 	public static BattleOrchestrator FromSavedWorld(
 		BattleWorld world,
 		string playerId,
-		BattleEncounter? encounter = null)
+		BattleEncounter? encounter = null,
+		bool start = true)
 	{
 		ArgumentNullException.ThrowIfNull(world);
 		ArgumentException.ThrowIfNullOrEmpty(playerId);
@@ -189,7 +193,7 @@ public sealed class BattleOrchestrator : IDisposable
 		var pilotsByActorId = encounter?.Spawns.ToDictionary(
 			spawn => spawn.Ship.Id,
 			spawn => spawn.Pilot);
-		return FromWorld(world, playerId, pilotsByActorId);
+		return FromWorld(world, playerId, pilotsByActorId, start);
 	}
 
 	private static BattleOrchestrator CreateFromWorld(

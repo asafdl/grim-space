@@ -13,6 +13,7 @@ public static class UnitTypeSlug
 		EType.RepurposedMiner => "repurposed-miner",
 		EType.VoidBomb => "void_bomb",
 		EType.Rogue => "rogue",
+		EType.Buzz => "buzz",
 		_ => throw new ArgumentOutOfRangeException(nameof(type)),
 	};
 }

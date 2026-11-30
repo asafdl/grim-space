@@ -34,6 +34,48 @@ namespace GrimSpace.Tests.Run;
 [IntegrationTestSuite]
 public sealed class PlayerPartyMultiShipTests
 {
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void DeferredEnemyFirstBattleWaitsForPresentationStart(bool restore)
+	{
+		using var run = RunState.CreateNewRun(42);
+		var playerId = run.GetFieldedShipIds()[0];
+		var encounter = new BattleEncounter
+		{
+			Id = "deferred-enemy-first",
+			Seed = 11,
+			Objective = EObjective.EliminateOpponents,
+			Spawns =
+			[
+				BattleSpawnTestKit.Create(
+					run.ItemInventory.Get(playerId).Clone(), ETeam.Player,
+					new Coord(5, 7, 10), new UserExecutionAgent()),
+				BattleSpawnTestKit.Create(
+					"buzz", BattleUnitType.Buzz, ETeam.Enemy,
+					new Coord(19, 11, 4), new AiController()),
+			],
+		};
+		run.ActiveBattle = encounter;
+		using var prepared = BattleOrchestrator.PrepareFromEncounter(encounter);
+		var registry = PersistenceRegistry.CreateDefault();
+		using var restoredRun = restore
+			? RunState.FromSnapshot(run.CaptureSnapshot(registry, prepared.Engine.World), registry)
+			: null;
+		using var battle = (restoredRun ?? run).CreateActiveBattleOrchestrator(start: false);
+		var phases = new List<EBattlePhase>();
+		battle.PhaseChanged += phases.Add;
+
+		Assert.Equal(EBattlePhase.Preloaded, battle.Phase);
+		Assert.Null(battle.PendingReplay);
+		Assert.False(battle.PlayerAgent.IsPlanning);
+
+		battle.Start("presentation ready");
+
+		Assert.Equal(EBattlePhase.Resolving, battle.Phase);
+		Assert.Equal([EBattlePhase.Resolving], phases);
+	}
+
 	[Fact]
 	public void CreateActiveBattleOrchestrator_LeadsWithFirstDeployedPilotWhenBattleWorldIsRestored()
 	{

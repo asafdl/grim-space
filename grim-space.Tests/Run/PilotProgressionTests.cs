@@ -341,25 +341,27 @@ public sealed class PilotProgressionTests
 		Assert.Equal(t0Xp * 3, t2Xp);
 	}
 
-	[Fact]
-	public void RewardsFor_GooperT0_PaysTripleMinerT0()
+	[Theory]
+	[InlineData(EType.RepurposedMiner)]
+	[InlineData(EType.IndustrialGooper)]
+	public void RewardsFor_ThreePowerEnemy_PaysTripleBuzzT0(EType chassis)
 	{
 		const int xpDifficulty = 3;
 		var performance = new Dictionary<string, int>(StringComparer.Ordinal) { ["fighter-a"] = 40 };
-		var minerXp = ExperienceAgainst(
-			EnemySpawn("miner-t0", chassis: EType.RepurposedMiner),
+		var buzzXp = ExperienceAgainst(
+			EnemySpawn("buzz-t0", chassis: EType.Buzz),
 			performance,
 			xpDifficulty);
-		var gooperXp = ExperienceAgainst(
-			EnemySpawn("gooper-t0", chassis: EType.IndustrialGooper),
+		var enemyXp = ExperienceAgainst(
+			EnemySpawn("enemy-t0", chassis: chassis),
 			performance,
 			xpDifficulty);
 
-		Assert.Equal(minerXp * 3, gooperXp);
+		Assert.Equal(buzzXp * 3, enemyXp);
 	}
 
 	[Fact]
-	public void RewardsFor_MinerT1_MatchesTwoMinerT0()
+	public void RewardsFor_MinerT1_MatchesMinerT0PlusBuzz()
 	{
 		const int xpDifficulty = 3;
 		var performance = new Dictionary<string, int>(StringComparer.Ordinal) { ["fighter-a"] = 40 };
@@ -367,22 +369,22 @@ public sealed class PilotProgressionTests
 			EnemySpawn("miner-t1", EShipGearTier.T1, EType.RepurposedMiner),
 			performance,
 			xpDifficulty);
-		var twoT0 = new[]
+		var mixedT0 = new[]
 		{
 			PlayerSpawn("fighter-a", "pilot-a"),
 			EnemySpawn("miner-a", chassis: EType.RepurposedMiner),
-			EnemySpawn("miner-b", chassis: EType.RepurposedMiner),
+			EnemySpawn("buzz", chassis: EType.Buzz),
 		};
 		var outcome = WinOutcome(
 			[
 				OutcomeTestKit.Handoff("fighter-a", EType.Fighter, 1),
 				OutcomeTestKit.Handoff("miner-a", EType.RepurposedMiner, 0),
-				OutcomeTestKit.Handoff("miner-b", EType.RepurposedMiner, 0),
+				OutcomeTestKit.Handoff("buzz", EType.Buzz, 0),
 			],
 			performance);
 
 		Assert.Equal(
-			Assert.Single(PilotProgression.RewardsFor(twoT0, outcome, xpDifficulty)).Value,
+			Assert.Single(PilotProgression.RewardsFor(mixedT0, outcome, xpDifficulty)).Value,
 			t1Xp);
 	}
 

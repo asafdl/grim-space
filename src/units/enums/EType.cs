@@ -9,4 +9,5 @@ public enum EType
 	RepurposedMiner,
 	VoidBomb,
 	Rogue,
+	Buzz,
 }

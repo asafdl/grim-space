@@ -16,7 +16,8 @@ public static class AttackEffects
 		int damage,
 		Coord origin,
 		int hullBreachDamagePercent = 100,
-		bool alliesTakeDamage = true)
+		bool alliesTakeDamage = true,
+		int shieldDamageBonusPercent = 0)
 	{
 		yield return new AnnounceAreaDamageEffect(new AreaDamageFacts(actorId, cause, origin, cells));
 		var targets = world.UnitsInCells(actorId, cells)
@@ -31,6 +32,7 @@ public static class AttackEffects
 			yield return new DamageUnitEffect(cause, target.Id, origin, damage, hullBreachDamagePercent)
 			{
 				BonusPercent = weaponBonus,
+				ShieldDamageBonusPercent = shieldDamageBonusPercent,
 			};
 	}
 

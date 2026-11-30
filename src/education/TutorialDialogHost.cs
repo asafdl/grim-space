@@ -11,6 +11,14 @@ public sealed partial class TutorialDialogHost : CanvasLayer
 
 	public ITutorialDialog Dialog => _dialog;
 
+	public bool IsButtonAt(Vector2 screenPosition)
+	{
+		if (!_dialog.Visible)
+			return false;
+
+		return ContainsButton(_dialog, screenPosition);
+	}
+
 	public TutorialDialogHost()
 	{
 		Layer = 25;
@@ -37,5 +45,22 @@ public sealed partial class TutorialDialogHost : CanvasLayer
 		_dialog.OffsetBottom = -DialogMargin;
 		_dialog.GrowHorizontal = Control.GrowDirection.End;
 		_dialog.GrowVertical = Control.GrowDirection.Begin;
+	}
+
+	private static bool ContainsButton(Node node, Vector2 screenPosition)
+	{
+		if (node is BaseButton button
+			&& button.IsVisibleInTree()
+			&& button.MouseFilter != Control.MouseFilterEnum.Ignore
+			&& button.GetGlobalRect().HasPoint(screenPosition))
+			return true;
+
+		foreach (var child in node.GetChildren())
+		{
+			if (ContainsButton(child, screenPosition))
+				return true;
+		}
+
+		return false;
 	}
 }

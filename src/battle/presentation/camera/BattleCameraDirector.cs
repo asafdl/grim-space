@@ -32,6 +32,7 @@ public sealed class BattleCameraDirector
 	private bool _returnPending;
 	private bool _focusNewPlayer;
 	private bool _overviewTweenStarted;
+	private bool _openingPlayerFocus;
 	private int _overviewGeneration;
 
 	public void BeginBark(Vector3 position)
@@ -65,6 +66,15 @@ public sealed class BattleCameraDirector
 
 	public bool EnemyOverviewNeedsFullTransition { get; private set; }
 	public bool IsEnemyOverviewMoving => _overviewTweenStarted && _rig.IsAutomationActive;
+	public bool IsOpeningPlayerFocusMoving => _openingPlayerFocus && _rig.IsAutomationActive;
+
+	public void BeginFirstPlayerTurn(OrbitPose pose)
+	{
+		EnterManual();
+		_openingPlayerFocus = true;
+		_rig.TweenFocusOn(pose.Pivot, pose.Distance, pose.Yaw, pose.Pitch,
+			Mathf.Max(CameraTransition.Duration(_rig.CurrentPose, pose), ReturnControlMin));
+	}
 
 	public void EnterManual()
 	{
@@ -77,6 +87,7 @@ public sealed class BattleCameraDirector
 		_manualDuringPlayback = false;
 		_returnPending = false;
 		_focusNewPlayer = false;
+		_openingPlayerFocus = false;
 		_rig.CancelAutomation();
 	}
 
@@ -84,6 +95,7 @@ public sealed class BattleCameraDirector
 	{
 		_overviewGeneration++;
 		_mode = CameraMode.Playback;
+		_openingPlayerFocus = false;
 		_manualInputGraceRemaining = 0f;
 		ClearBarkFocus();
 		_preOverviewPose = null;
@@ -244,6 +256,7 @@ public sealed class BattleCameraDirector
 	public void OnManualInputStarted()
 	{
 		_overviewGeneration++;
+		_openingPlayerFocus = false;
 		_rig.CancelAutomation();
 		_overviewTweenStarted = false;
 		EnemyOverviewNeedsFullTransition = false;

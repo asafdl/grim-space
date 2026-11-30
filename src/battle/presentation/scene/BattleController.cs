@@ -42,6 +42,7 @@ namespace GrimSpace.Battle.Presentation.Scene;
 public partial class BattleController : Node3D
 {
 	private const double OpeningCameraHoldSeconds = 1.0;
+	private const float ActivePlayerFocusDistance = 20f;
 
 	private BattleOrchestrator _battle = null!;
 	private UserExecutionAgent _agent = null!;
@@ -104,12 +105,16 @@ public partial class BattleController : Node3D
 	private bool _simulationVisualsEnabled;
 	private bool _requestedSimulationVisuals;
 	private bool _openingVisualTransitionPending = true;
+	private bool _firstPlayerEntryPending = true;
+	private bool _firstPlayerCameraMoveStarted;
+	private bool _tutorialSideViewApplied;
 	private bool _animateTurnFlowForPhaseTransition;
 	private int _simulationTransitionRound;
 	private int _fullReplayTransitionsThisRound;
 	public BattleEncounter? DevEncounter { get; set; }
 	private bool AcceptsCommands =>
-		_battle.AcceptsPlayerInput && !_frames.IsInspecting(_battle);
+		!_openingVisualTransitionPending && !_firstPlayerEntryPending
+		&& _battle.AcceptsPlayerInput && !_frames.IsInspecting(_battle);
 	private bool CanEndTurn =>
 		ShouldAllowEndTurn(
 			AcceptsCommands,
@@ -127,7 +132,7 @@ public partial class BattleController : Node3D
 			{
 				_encounterSpawns = Session.Instance.Run.ActiveBattle!.Spawns;
 				_xpDifficulty = Session.Instance.Run.ActiveBattle!.XpDifficulty;
-				_battle = Session.Instance.Run.CreateActiveBattleOrchestrator();
+				_battle = Session.Instance.Run.CreateActiveBattleOrchestrator(start: false);
 				backdropSeed = Session.Instance.Run.ActiveBattle!.Seed;
 			}
 			catch (InvalidOperationException)
@@ -147,7 +152,7 @@ public partial class BattleController : Node3D
 
 			_encounterSpawns = devEncounter.Spawns;
 			_xpDifficulty = devEncounter.XpDifficulty;
-			_battle = BattleOrchestrator.FromEncounter(devEncounter);
+			_battle = BattleOrchestrator.PrepareFromEncounter(devEncounter);
 			backdropSeed = devEncounter.Seed;
 		}
 		foreach (var spawn in _encounterSpawns)
@@ -199,8 +204,14 @@ public partial class BattleController : Node3D
 		AddChild(_abilitySourcePicker);
 
 		var gridCenter = WorldMapping.GridCenter(layout.Grid);
-		var openingPose = BattleCameraPoses.PlayerRearQuarter(
-			_battle.Engine.World.StateOf(_battle.PlayerId));
+		var playerPositions = UnitRegistry.For(_battle.Engine.World).All
+			.Where(unit => unit.Team == ETeam.Player && unit.State.IsAlive)
+			.Select(unit => WorldMapping.ToWorld(unit.State.Position))
+			.ToArray();
+		var viewportSize = GetViewport().GetVisibleRect().Size;
+		var openingPose = BattleCameraPoses.PlayerTeamOpening(
+			_battle.Engine.World.StateOf(_battle.PlayerId), playerPositions,
+			_camera.Fov, viewportSize.X / viewportSize.Y);
 		_camera.SetFocus(
 			openingPose.Pivot,
 			openingPose.Distance,
@@ -369,6 +380,7 @@ public partial class BattleController : Node3D
 			SnapshotExclusion = () => _battleHud.TurnFlowTransitionRect,
 		};
 		_simulationTransition.TransitionStateChanged += _battleHud.SetTurnFlowTransitionActive;
+		_simulationTransition.TransitionStateChanged += OnSimulationTransitionChanged;
 		_simulationTransition.VisualStarted += AnimateTurnFlowForPhaseTransition;
 		AddChild(_simulationTransition);
 		_replayDirector = new ReplayDirector { Name = "ReplayDirector" };
@@ -378,7 +390,8 @@ public partial class BattleController : Node3D
 			_battleView,
 			_cameraDirector,
 			ColorForActor,
-			() => !_simulationTransition.IsTransitioning && !_battleHud.TurnFlowBar.IsAnimating,
+			() => !_openingVisualTransitionPending
+				&& !_simulationTransition.IsTransitioning && !_battleHud.TurnFlowBar.IsAnimating,
 			_asteroidBeltsView.Apply);
 		AddChild(_replayDirector);
 
@@ -400,9 +413,33 @@ public partial class BattleController : Node3D
 		if (!IsInsideTree() || _exiting)
 			return;
 
+		_battle.Start("opening camera hold complete");
 		_openingVisualTransitionPending = false;
-		TransitionSimulationVisualsForPhase(_battle.Phase, battleOpening: true);
+		if (_battle.Phase == EBattlePhase.PlayerTurn)
+			BeginFirstPlayerEntry();
+		else
+			TransitionSimulationVisualsForPhase(_battle.Phase, battleOpening: true);
+	}
+
+	private void BeginFirstPlayerEntry()
+	{
+		if (_firstPlayerCameraMoveStarted)
+			return;
+		_firstPlayerCameraMoveStarted = true;
+		var pose = BattleCameraPoses.PlayerRetro(_battle.Engine.World.StateOf(_battle.ActivePlayerId));
+		pose.Distance = ActivePlayerFocusDistance;
+		_cameraDirector.BeginFirstPlayerTurn(pose);
+	}
+
+	private void OnSimulationTransitionChanged(bool transitioning)
+	{
+		if (_exiting || !IsInsideTree() || _battle.Phase != EBattlePhase.PlayerTurn
+			|| transitioning || !_firstPlayerEntryPending || !_firstPlayerCameraMoveStarted
+			|| !_simulationVisualsEnabled)
+			return;
+		_firstPlayerEntryPending = false;
 		ConfigureTutorial();
+		RefreshPresentation();
 	}
 
 	private void ConfigureTutorial()
@@ -427,8 +464,9 @@ public partial class BattleController : Node3D
 		_battleTutorial = new BattleTutorialAdapter(
 			tutorials,
 			_battle,
-			CreatePosedUnitGhost("TutorialGhost"),
-			() => _cameraDirector.FocusPlayer(GetPlayerRenderedPosition()));
+			CreatePosedUnitGhost("TutorialGhost"));
+		tutorials.FlowCompleted += OnTutorialFlowCompleted;
+		tutorials.StepPresented += OnTutorialStepPresented;
 		_battleTutorial.Attach(
 			host.Dialog,
 			new BattleWorldFocus(
@@ -437,8 +475,6 @@ public partial class BattleController : Node3D
 				_battleView,
 				() => _agent.Sim.StateOf<ActorState>(_battle.PlayerId)),
 			worldIndicators);
-		tutorials.FlowCompleted += OnTutorialFlowCompleted;
-		tutorials.StepPresented += OnTutorialStepPresented;
 		RefreshPresentation();
 	}
 
@@ -458,6 +494,13 @@ public partial class BattleController : Node3D
 
 		if (_cameraDirector.NeedsTick)
 			_cameraDirector.Tick((float)delta, GetPlayerRenderedPosition());
+		if (_battle.Phase == EBattlePhase.PlayerTurn && _firstPlayerCameraMoveStarted
+			&& _firstPlayerEntryPending && !_cameraDirector.IsOpeningPlayerFocusMoving
+			&& !_requestedSimulationVisuals)
+		{
+			_requestedSimulationVisuals = true;
+			_simulationTransition.Transition(() => ApplySimulationVisuals(true));
+		}
 
 		if (_currentFrame.AbilityChoices.Count > 1)
 			ApplyMountSelector(_currentFrame);
@@ -538,8 +581,7 @@ public partial class BattleController : Node3D
 		_translator.FacePickRequested += OnFacePickRequested;
 		_translator.FacePickUndoRequested += OnFacePickUndoRequested;
 		_translator.ReturnToPlayerRequested += ReturnToPlayer;
-		_translator.FocusCameraRequested += () =>
-			_cameraDirector.FocusPlayer(GetPlayerRenderedPosition());
+		_translator.FocusCameraRequested += FocusActivePlayer;
 		_translator.UndoRequested += OnUndoRequested;
 		_translator.UndoShortcutRequested += OnUndoShortcutRequested;
 		_translator.EndTurnRequested += OnEndTurn;
@@ -573,9 +615,15 @@ public partial class BattleController : Node3D
 		}
 
 		RefreshPresentation();
-		TransitionSimulationVisualsForPhase(phase);
+		if (phase == EBattlePhase.PlayerTurn && _firstPlayerEntryPending && !_openingVisualTransitionPending)
+			BeginFirstPlayerEntry();
+		else
+			TransitionSimulationVisualsForPhase(phase);
 		if (phase == EBattlePhase.PlayerTurn && !_simulationTransition.IsTransitioning)
 			AnimateTurnFlowForPhaseTransition();
+		if (phase == EBattlePhase.PlayerTurn && !_openingVisualTransitionPending
+			&& !_firstPlayerEntryPending && _battleTutorial is null)
+			ConfigureTutorial();
 		_battleTutorial?.NotifyBattlePhaseChanged(phase);
 	}
 
@@ -893,7 +941,10 @@ public partial class BattleController : Node3D
 		if (!TryApplyTopBarUnitFocus(unitId))
 			return;
 
-		_cameraDirector.FocusPlayer(GetUnitRenderedPosition(unitId));
+		if (unitId == _battle.ActivePlayerId)
+			FocusActivePlayer();
+		else
+			_cameraDirector.FocusPlayer(GetUnitRenderedPosition(unitId));
 	}
 
 	private bool TryApplyTopBarUnitFocus(string unitId)
@@ -1112,7 +1163,13 @@ public partial class BattleController : Node3D
 
 		_frames.Interaction.ClearFocus();
 		RefreshPresentation();
-		_cameraDirector.FocusPlayer(GetPlayerRenderedPosition());
+		FocusActivePlayer();
+	}
+
+	private void FocusActivePlayer()
+	{
+		_cameraDirector.EnterManual();
+		_camera.TweenFocusOn(GetPlayerRenderedPosition(), ActivePlayerFocusDistance);
 	}
 
 	private ETeam? TeamForActor(string actorId)
@@ -1193,7 +1250,8 @@ public partial class BattleController : Node3D
 
 	private void TransitionSimulationVisualsForPhase(EBattlePhase phase, bool battleOpening = false)
 	{
-		if (_openingVisualTransitionPending)
+		if (_openingVisualTransitionPending || phase == EBattlePhase.Resolving
+			|| (phase == EBattlePhase.PlayerTurn && _firstPlayerEntryPending))
 			return;
 
 		var desired = ShouldUseSimulationVisuals(phase);
@@ -1391,7 +1449,19 @@ public partial class BattleController : Node3D
 
 	private void OnTutorialFlowCompleted(TutorialFlow _) => RefreshPresentation();
 
-	private void OnTutorialStepPresented(TutorialFlow _, TutorialStep __, bool ___) => RefreshPresentation();
+	private void OnTutorialStepPresented(TutorialFlow flow, TutorialStep step, bool _)
+	{
+		RefreshPresentation();
+		if (_tutorialSideViewApplied || flow.Id != FirstBattleTutorial.Id
+			|| step.TargetId != FirstBattleTutorial.ShieldApproachTargetId)
+			return;
+
+		_tutorialSideViewApplied = true;
+		var pose = BattleCameraPoses.TutorialSide(
+			_battle.Engine.World.StateOf(_battle.ActivePlayerId), ActivePlayerFocusDistance);
+		_cameraDirector.EnterManual();
+		_camera.TweenFocusOn(pose.Pivot, pose.Distance, pose.Yaw, pose.Pitch);
+	}
 
 	private void PlayImpactReaction(
 		ImpactFacts impact, ETeam targetTeam, IReadOnlyList<string> livingShipIds, Action completed)

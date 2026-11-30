@@ -15,9 +15,12 @@ public static class TutorialBeatContracts
 {
 	internal const int BeatAHuntRewardCredits = 100;
 	internal const int BeatBDeliveryRewardCredits = 75;
-	internal const int BeatAHuntMemberCount = 3;
-	internal static readonly (GrimSpace.Units.Enums.EType Chassis, GrimSpace.Units.Enums.EShipGearTier GearTier)
-		BeatAHuntMember = (GrimSpace.Units.Enums.EType.RepurposedMiner, GrimSpace.Units.Enums.EShipGearTier.T0);
+	internal static readonly (GrimSpace.Units.Enums.EType Chassis, GrimSpace.Units.Enums.EShipGearTier GearTier)[]
+		BeatAHuntMembers =
+		[
+			(GrimSpace.Units.Enums.EType.RepurposedMiner, GrimSpace.Units.Enums.EShipGearTier.T0),
+			(GrimSpace.Units.Enums.EType.Buzz, GrimSpace.Units.Enums.EShipGearTier.T0),
+		];
 
 	public static string? OfferBeatA(StarMap map)
 	{
@@ -47,7 +50,7 @@ public static class TutorialBeatContracts
 			EDangerLevel.VeryLow,
 			FleetType.PirateFleet,
 			EFaction.Pirates,
-			Enumerable.Repeat(BeatAHuntMember, BeatAHuntMemberCount).ToArray());
+			BeatAHuntMembers);
 		var contract = new Contract(
 			contractId,
 			objective,

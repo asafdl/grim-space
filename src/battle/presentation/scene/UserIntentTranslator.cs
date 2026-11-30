@@ -277,6 +277,11 @@ public sealed partial class UserIntentTranslator : Node
 
 		if ((_moveInput.IsPoseSelectionActive || _hud.IsMountSelectorOpen) && !_hud.IsPauseMenuOpen)
 		{
+			if (_moveInput.IsPoseSelectionActive
+				&& @event is InputEventMouse mouse
+				&& Session.Instance.TutorialDialogHost.IsButtonAt(mouse.Position))
+				return;
+
 			switch (@event)
 			{
 				case InputEventMouseMotion motion:

@@ -182,10 +182,7 @@ public sealed class EngagementResolutionTests(StarMapFixture maps)
 		Assert.Contains(
 			history,
 			entry => entry is Record<Transaction> { Value.Source: TransactionSource.BattleLoot });
-		Assert.InRange(
-			map.PlayerResources.GetBalance(ResourceId.ScrapAlloy) - initialScrap,
-			50,
-			120);
+		Assert.InRange(map.PlayerResources.GetBalance(ResourceId.ScrapAlloy) - initialScrap, 120, 180);
 	}
 
 	[Fact]
@@ -232,10 +229,7 @@ public sealed class EngagementResolutionTests(StarMapFixture maps)
 			PlayerId,
 			VictoryWithDestroyedRepurposedMiners(map, HuntTargetId(map, contractId, 0))));
 
-		Assert.InRange(
-			map.PlayerResources.GetBalance(ResourceId.ScrapAlloy) - initialScrap,
-			50,
-			120);
+		Assert.InRange(map.PlayerResources.GetBalance(ResourceId.ScrapAlloy) - initialScrap, 120, 180);
 		Assert.False(map.ContractRegistry.IsCompleted(contractId));
 		Assert.True(map.ContractRegistry.TryGetActive(PlayerId, out _));
 	}
@@ -254,10 +248,7 @@ public sealed class EngagementResolutionTests(StarMapFixture maps)
 			PlayerId,
 			VictoryWithDestroyedRepurposedMiners(map, HuntTargetId(map, contractId, 0))));
 
-		Assert.InRange(
-			map.PlayerResources.GetBalance(ResourceId.ScrapAlloy) - initialScrap,
-			50,
-			120);
+		Assert.InRange(map.PlayerResources.GetBalance(ResourceId.ScrapAlloy) - initialScrap, 120, 180);
 		Assert.Equal(
 			initialCredits + TutorialBeatContracts.BeatAHuntRewardCredits,
 			map.PlayerResources.GetBalance(ResourceId.Credits));

@@ -19,6 +19,7 @@ public sealed class ReplayClipRegistry
 		new DetonateActionClip(),
 		new RamActionClip(),
 		new HighVelocityRodActionClip(),
+		new StingActionClip(),
 		new RoadsWeDontNeedRoadsActionClip(),
 		new HeatVentsActionClip(),
 		new OverchargeEnginesActionClip(),

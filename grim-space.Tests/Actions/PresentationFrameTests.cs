@@ -26,6 +26,45 @@ namespace GrimSpace.Tests.Actions;
 public sealed class PresentationFrameTests
 {
 	[Fact]
+	public void EnemyFirstStartupBuildsFrameBeforePlayerActivation()
+	{
+		using var battle = BattleOrchestrator.PrepareFromEncounter(
+			new BattleEncounter
+			{
+				Id = "enemy-first-frame",
+				Seed = 7,
+				Objective = EObjective.EliminateOpponents,
+				Spawns =
+				[
+					BattleSpawnTestKit.Create(
+						"player", EType.Fighter, ETeam.Player,
+						new Coord(5, 7, 10), new UserExecutionAgent()),
+					BattleSpawnTestKit.Create(
+						"buzz", EType.Buzz, ETeam.Enemy,
+						new Coord(19, 11, 4), new AiController()),
+				],
+			});
+		var frames = new PresentationFrameBuilder();
+		battle.Preload("test");
+		Assert.Equal(EBattlePhase.Preloaded, battle.Phase);
+
+		AssertFrame();
+		battle.Start("test");
+		Assert.Equal(EBattlePhase.Resolving, battle.Phase);
+		AssertFrame();
+
+		void AssertFrame()
+		{
+			Assert.False(battle.PlayerAgent.IsPlanning);
+			var frame = frames.BuildFrame(battle, battle.PlayerAgent, acceptsCommands: false);
+			Assert.False(frame.CanAct);
+			Assert.Equal(new Coord(5, 7, 10), frame.FocusState.Position);
+			Assert.Contains("buzz", frame.PreviewUnits.Keys);
+			Assert.Empty(frame.MovePaths);
+		}
+	}
+
+	[Fact]
 	public void FrameProjectsIonStormCellsThroughPlanningAndLoadedWorlds()
 	{
 		var grid = BattleTestFixture.Grid(16);

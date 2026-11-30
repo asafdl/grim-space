@@ -120,7 +120,7 @@ internal static class EnemySearchInput
 		var voidBombBonus = 0;
 		foreach (var installed in state.Loadout.InstalledAbilities)
 		{
-			if (installed.Spec.Kind is EAbilityKind.LightningCannon or EAbilityKind.ScrapDroneSwarm or EAbilityKind.Ram)
+			if (installed.Spec.Kind is EAbilityKind.LightningCannon or EAbilityKind.ScrapDroneSwarm or EAbilityKind.Ram or EAbilityKind.Sting)
 				shots += state.UsesRemaining(installed.Mount);
 			if (installed.Spec is RamSpec ram)
 			{
@@ -325,7 +325,8 @@ internal static class EnemySearchInput
 	private static bool HasOffensiveCharges(State state) =>
 		state.UsesRemaining(EAbilityKind.LightningCannon) > 0
 		|| state.UsesRemaining(EAbilityKind.ScrapDroneSwarm) > 0
-		|| state.UsesRemaining(EAbilityKind.Ram) > 0;
+		|| state.UsesRemaining(EAbilityKind.Ram) > 0
+		|| state.UsesRemaining(EAbilityKind.Sting) > 0;
 
 	private static int OptimisticWeaponReach(State state)
 	{
@@ -356,6 +357,9 @@ internal static class EnemySearchInput
 
 			if (actions[i] is RamAction { ActorId: var ramActorId } && ramActorId == actorId)
 				return true;
+
+			if (actions[i] is StingAction { ActorId: var stingActorId } && stingActorId == actorId)
+				return true;
 		}
 
 		return false;
@@ -384,8 +388,18 @@ internal static class EnemySearchInput
 		return nearest;
 	}
 
-	private static bool IsFacing(State actor, Coord target) =>
-		actor.Fore == AxisToward(actor.Position, target);
+	private static bool IsFacing(State actor, Coord target)
+	{
+		var sting = actor.Loadout.InstalledAbilities.FirstOrDefault(installed =>
+			installed.Spec.Kind == EAbilityKind.Sting && actor.UsesRemaining(installed.Mount) > 0);
+		var onlySting = actor.UsesRemaining(EAbilityKind.LightningCannon) == 0
+			&& actor.UsesRemaining(EAbilityKind.ScrapDroneSwarm) == 0
+			&& actor.UsesRemaining(EAbilityKind.Ram) == 0;
+		var direction = sting is not null && onlySting
+			? BodyFrame.From(actor).Step(sting.MountedOn)
+			: actor.Fore;
+		return direction == AxisToward(actor.Position, target);
+	}
 
 	private static Coord AxisToward(Coord from, Coord to)
 	{
@@ -418,7 +432,7 @@ internal static class EnemySearchInput
 
 			adjustment += action switch
 			{
-				LightningCannonAction or ScrapDroneSwarmAction or RamAction =>
+				LightningCannonAction or ScrapDroneSwarmAction or RamAction or StingAction =>
 					WouldDamage(anchor, actions, actorId, i, searchStartDepth)
 						? DamageHitBonus
 						: -DamageHitBonus,
@@ -517,6 +531,8 @@ internal static class EnemySearchInput
 				WouldScrapDroneSwarmDamage(world, actorId, mountedOn),
 			RamAction { ActorId: var ramActorId } when ramActorId == actorId =>
 				WouldRamDamage(world, actorId),
+			StingAction { ActorId: var stingActorId, MountedOn: var mountedOn } when stingActorId == actorId =>
+				WouldStingDamage(world, actorId, mountedOn),
 			_ => false,
 		};
 
@@ -538,6 +554,10 @@ internal static class EnemySearchInput
 
 			if (installed.Spec.Kind == EAbilityKind.Ram
 				&& WouldRamDamage(world, actorId))
+				return true;
+
+			if (installed.Spec.Kind == EAbilityKind.Sting
+				&& WouldStingDamage(world, actorId, installed.MountedOn))
 				return true;
 		}
 
@@ -565,6 +585,11 @@ internal static class EnemySearchInput
 
 	private static bool WouldRamDamage(BattleWorld world, string actorId) =>
 		RamDef.TryFindTarget(world, actorId, out _, out _);
+
+	private static bool WouldStingDamage(BattleWorld world, string actorId, ESpatialOrientation mountedOn) =>
+		world.AnyOpponentInCells(
+			actorId,
+			StingDef.Instance.AffectedCells(new StingAction(actorId, mountedOn), world));
 
 	// Counts threats against the actor and its allies, since a goop shot that shields a
 	// squadmate is just as valuable as one that shields the shooter.
@@ -646,7 +671,9 @@ internal static class EnemySearchInput
 
 		var state = world.StateOf(actorId);
 		var frame = BodyFrame.From(state);
-		var geometric = AbilityArea.CellsInBounds(areaDamage, frame, mountedOn, world.Grid);
+		var geometric = spec is StingSpec
+			? StingDef.Instance.AffectedCells(new StingAction(actorId, mountedOn), world).ToFrozenSet()
+			: AbilityArea.CellsInBounds(areaDamage, frame, mountedOn, world.Grid);
 		var filtered = AbilityArea.ApplyBlocking(
 			state.Position,
 			geometric,
@@ -661,6 +688,7 @@ internal static class EnemySearchInput
 			EAbilityKind.LightningCannon => LightningCannonDef.Instance.IsBlockable,
 			EAbilityKind.ScrapDroneSwarm => ScrapDroneSwarmDef.Instance.IsBlockable,
 			EAbilityKind.GoopGun => GoopGunDef.Instance.IsBlockable,
+			EAbilityKind.Sting => StingDef.Instance.IsBlockable,
 			_ => false,
 		};
 

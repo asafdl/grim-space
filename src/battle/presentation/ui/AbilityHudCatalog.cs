@@ -290,6 +290,20 @@ public static class AbilityHudCatalog
 					unit.MaxUsesPerTurn(EAbilityKind.HighVelocityRod)),
 				legality => legality.Weapons.IsKindLegal(EWeaponKind.HighVelocityRod),
 				unit => unit.PerTurnUsesCooldownRemaining(EAbilityKind.HighVelocityRod)),
+			StingDef => new(
+				EPlayerMode.Sting,
+				def,
+				new AbilityTargetingSpec(
+					AdjacentMountedSource,
+					AbilitySourceMeshes.CreateHighVelocityRod,
+					new Color(0.2f, 0.95f, 0.9f, 0.5f)),
+				"res://assets/ui/abilities/high_velocity_rod.svg",
+				BattleHudCopy.StingTooltipFor,
+				(unit, _) => BattleHudCopy.Charges(
+					unit.UsesRemaining(EAbilityKind.Sting),
+					unit.MaxUsesPerTurn(EAbilityKind.Sting)),
+				legality => legality.Weapons.IsKindLegal(EWeaponKind.Sting),
+				unit => unit.PerTurnUsesCooldownRemaining(EAbilityKind.Sting)),
 			RoadsWeDontNeedRoadsDef => new(
 				EPlayerMode.RoadsWeDontNeedRoads,
 				def,

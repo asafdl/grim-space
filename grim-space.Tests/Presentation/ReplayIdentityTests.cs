@@ -2,12 +2,15 @@ using GrimSpace.Battle.Actions;
 using GrimSpace.Battle.Ids;
 using GrimSpace.Battle.Effects;
 using GrimSpace.Battle.Presentation;
+using GrimSpace.Battle.Presentation.Graphics;
 using GrimSpace.Battle.Presentation.Replay;
 using GrimSpace.Battle.Units;
 using GrimSpace.Battle.World;
+using GrimSpace.Core.Actions;
 using GrimSpace.Math.Grid;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
+using GrimSpace.Units.Loadouts.Abilities;
 
 namespace GrimSpace.Tests.Presentation;
 
@@ -252,5 +255,28 @@ public sealed class ReplayIdentityTests
 		replayState.ApplyMove(new MoveStepAction(state.Id, ESpatialOrientation.Port));
 
 		Assert.Equal(new Coord(1, 3, 4), replayState.StateOf(state.Id).Position);
+	}
+
+	[Fact]
+	public void StingReplayConsumesMountUseWithoutChangingSourceState()
+	{
+		var state = State.FromShipInstance(ShipInstance.FromCatalog("buzz", EType.Buzz), Coord.Zero);
+		var replay = new ReplayState(new Dictionary<string, State> { [state.Id] = state });
+		var context = new ReplayClipContext(
+			replay, new Dictionary<string, UnitView>(),
+			null!, _ => default, new Dictionary<string, State>(), (_, _) => { }, _ => { })
+		{
+			FollowingRecords =
+			[
+				new Record<AreaDamageFacts>(new AreaDamageFacts(
+					state.Id, EImpactCause.Sting, state.Position, new HashSet<Coord>())),
+			],
+		};
+		var mount = new AbilityMount(EAbilityKind.Sting, ESpatialOrientation.Retro);
+
+		Assert.True(ReplayClipRegistry.Default.TryPlay(new StingAction(state.Id, ESpatialOrientation.Retro), context, out var playback));
+		Assert.Equal(ClipPlayback.Instant, playback);
+		Assert.Equal(0, replay.StateOf(state.Id).UsesRemaining(mount));
+		Assert.Equal(1, state.UsesRemaining(mount));
 	}
 }

@@ -107,6 +107,16 @@ public sealed class ActionLogTests
 	}
 
 	[Fact]
+	public void FormatsStingMiss()
+	{
+		ITimelineEntry[] history = [new StingAction("buzz", ESpatialOrientation.Retro)];
+
+		var lines = ActionLog.Format(history, id => id);
+
+		AssertEntries(lines, "Sting · Miss|buzz|retro mount");
+	}
+
+	[Fact]
 	public void SkipsSystemNoise()
 	{
 		ITimelineEntry[] history =

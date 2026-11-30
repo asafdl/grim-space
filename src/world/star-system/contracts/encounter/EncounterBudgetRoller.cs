@@ -60,7 +60,7 @@ public static class EncounterBudgetRoller
 			.ToList();
 
 		if (ships.Count == 0)
-			ships.Add((EType.RepurposedMiner, EShipGearTier.T0));
+			ships.Add((EType.Buzz, EShipGearTier.T0));
 
 		return ships;
 	}

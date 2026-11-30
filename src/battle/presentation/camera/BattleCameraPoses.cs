@@ -8,6 +8,7 @@ namespace GrimSpace.Battle.Presentation.Camera;
 internal static class BattleCameraPoses
 {
 	private const float PlayerDistance = 18f;
+	private const float PlanningDistance = 32f;
 	private const float OverviewUsableScreen = 0.8f;
 	private const float OverviewShipPadding = 1f;
 	private const float OverviewPreferredDistance = 22f;
@@ -23,6 +24,55 @@ internal static class BattleCameraPoses
 			Distance = PlayerDistance,
 			Yaw = yaw,
 			Pitch = pitch,
+		};
+	}
+
+	public static OrbitPose PlayerRetro(State state)
+	{
+		var fore = ToVector(state.Fore);
+		var dorsal = ToVector(state.Dorsal);
+		var direction = (-fore + dorsal.Cross(fore) * MathF.Tan(Mathf.DegToRad(15f))).Normalized();
+		direction = direction * MathF.Cos(Mathf.DegToRad(10f))
+			+ dorsal * MathF.Sin(Mathf.DegToRad(10f));
+		return new OrbitPose
+		{
+			Pivot = WorldMapping.ToWorld(state.Position),
+			Distance = PlanningDistance,
+			Yaw = MathF.Atan2(direction.X, direction.Z),
+			Pitch = MathF.Asin(direction.Y),
+		};
+	}
+
+	public static OrbitPose PlayerTeamOpening(
+		State lead,
+		IReadOnlyList<Vector3> positions,
+		float verticalFovDegrees,
+		float aspect)
+	{
+		ArgumentNullException.ThrowIfNull(positions);
+		if (positions.Count == 0)
+			throw new ArgumentException("Opening view requires at least one player ship.", nameof(positions));
+		if (!float.IsFinite(verticalFovDegrees) || verticalFovDegrees <= 0f || verticalFovDegrees >= 180f)
+			throw new ArgumentOutOfRangeException(nameof(verticalFovDegrees));
+		if (!float.IsFinite(aspect) || aspect <= 0f)
+			throw new ArgumentOutOfRangeException(nameof(aspect));
+
+		var pose = PlayerRetro(lead);
+		(pose.Pivot, pose.Distance) = Fit(positions, pose, verticalFovDegrees, aspect, pose.Distance);
+		return pose;
+	}
+
+	public static OrbitPose TutorialSide(State state, float distance)
+	{
+		var elevation = Mathf.DegToRad(10f);
+		var direction = ToVector(Coord.Cross(state.Dorsal, state.Fore)) * MathF.Cos(elevation)
+			+ ToVector(state.Dorsal) * MathF.Sin(elevation);
+		return new OrbitPose
+		{
+			Pivot = WorldMapping.ToWorld(state.Position),
+			Distance = distance,
+			Yaw = MathF.Atan2(direction.X, direction.Z),
+			Pitch = MathF.Asin(direction.Y),
 		};
 	}
 
@@ -66,8 +116,6 @@ internal static class BattleCameraPoses
 		var bestSideMismatch = true;
 		var bestQuality = float.NegativeInfinity;
 		var bestAlignment = float.NegativeInfinity;
-		var verticalTan = MathF.Tan(Mathf.DegToRad(verticalFovDegrees) * 0.5f) * OverviewUsableScreen;
-		var horizontalTan = verticalTan * aspect;
 		var minDistance = Mathf.Clamp(MathF.Min(source.Distance, OverviewPreferredDistance), limits.MinDistance, limits.MaxDistance);
 		var additionalPoints = points.Where(point => !priorityPoints.Contains(point))
 			.OrderBy(point => priorityPoints.Min(priority => point.DistanceSquaredTo(priority)))
@@ -83,16 +131,14 @@ internal static class BattleCameraPoses
 				Distance = 1f,
 			};
 			var direction = candidate.Offset();
-			var right = Vector3.Up.Cross(direction).Normalized();
-			var up = direction.Cross(right).Normalized();
 			var included = priorityPoints.Distinct().ToList();
-			var (center, requiredDistance) = Fit(included);
+			var (center, requiredDistance) = Fit(included, candidate, verticalFovDegrees, aspect, minDistance);
 			var priorityDistance = requiredDistance;
 			var comfortLimit = MathF.Max(OverviewComfortDistance, priorityDistance);
 			foreach (var point in additionalPoints)
 			{
 				included.Add(point);
-				var expanded = Fit(included);
+				var expanded = Fit(included, candidate, verticalFovDegrees, aspect, minDistance);
 				if (expanded.Distance > comfortLimit)
 				{
 					included.RemoveAt(included.Count - 1);
@@ -150,30 +196,38 @@ internal static class BattleCameraPoses
 			bestSideMismatch = sideMismatch;
 			bestQuality = quality;
 			bestAlignment = alignment;
-
-			(Vector3 Center, float Distance) Fit(IReadOnlyList<Vector3> ships)
-			{
-				var min = ships[0];
-				var max = ships[0];
-				foreach (var point in ships)
-				{
-					min = new Vector3(MathF.Min(min.X, point.X), MathF.Min(min.Y, point.Y), MathF.Min(min.Z, point.Z));
-					max = new Vector3(MathF.Max(max.X, point.X), MathF.Max(max.Y, point.Y), MathF.Max(max.Z, point.Z));
-				}
-				var midpoint = (min + max) * 0.5f;
-				var distance = minDistance;
-				foreach (var point in ships)
-				{
-					var relative = point - midpoint;
-					distance = MathF.Max(distance, relative.Dot(direction) + MathF.Max(
-						(MathF.Abs(relative.Dot(right)) + OverviewShipPadding) / horizontalTan,
-						(MathF.Abs(relative.Dot(up)) + OverviewShipPadding) / verticalTan));
-				}
-				return (midpoint, distance);
-			}
 		}
 
 		return best;
+	}
+
+	private static (Vector3 Center, float Distance) Fit(
+		IReadOnlyList<Vector3> ships, OrbitPose pose, float verticalFovDegrees, float aspect, float minDistance)
+	{
+		var direction = pose.Offset().Normalized();
+		var right = Vector3.Up.Cross(direction).Normalized();
+		var up = direction.Cross(right).Normalized();
+		var verticalTan = MathF.Tan(Mathf.DegToRad(verticalFovDegrees) * 0.5f) * OverviewUsableScreen;
+		var horizontalTan = verticalTan * aspect;
+		var min = ships[0];
+		var max = ships[0];
+		foreach (var point in ships)
+		{
+			if (!float.IsFinite(point.X) || !float.IsFinite(point.Y) || !float.IsFinite(point.Z))
+				throw new ArgumentException("Ship positions must be finite.", nameof(ships));
+			min = new Vector3(MathF.Min(min.X, point.X), MathF.Min(min.Y, point.Y), MathF.Min(min.Z, point.Z));
+			max = new Vector3(MathF.Max(max.X, point.X), MathF.Max(max.Y, point.Y), MathF.Max(max.Z, point.Z));
+		}
+		var midpoint = (min + max) * 0.5f;
+		var distance = minDistance;
+		foreach (var point in ships)
+		{
+			var relative = point - midpoint;
+			distance = MathF.Max(distance, relative.Dot(direction) + MathF.Max(
+				(MathF.Abs(relative.Dot(right)) + OverviewShipPadding) / horizontalTan,
+				(MathF.Abs(relative.Dot(up)) + OverviewShipPadding) / verticalTan));
+		}
+		return (midpoint, distance);
 	}
 
 	private static Vector3 ToVector(Coord coord) =>

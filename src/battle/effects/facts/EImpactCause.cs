@@ -7,4 +7,5 @@ public enum EImpactCause
 	VoidBombBlast,
 	RamImpact,
 	HighVelocityRod,
+	Sting,
 }

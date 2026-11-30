@@ -30,7 +30,9 @@ public sealed partial class UiKeycap : Button, IUiSized
 
 	public static Control ForBinding(KeyBinding binding)
 	{
-		var iconPath = binding.Device == BindingDevice.Mouse ? MouseIconPath(binding.MouseButton) : null;
+		var iconPath = binding.Device == BindingDevice.Mouse
+			? GameInputBindings.MouseIconPath(binding.MouseButton)
+			: null;
 		if (iconPath is not null)
 		{
 			return new TextureRect
@@ -52,15 +54,6 @@ public sealed partial class UiKeycap : Button, IUiSized
 			FocusMode = FocusModeEnum.None,
 		};
 	}
-
-	public static string? MouseIconPath(MouseButton button) => button switch
-	{
-		MouseButton.Left => "res://assets/ui/input/mouse_left.svg",
-		MouseButton.Right => "res://assets/ui/input/mouse_right.svg",
-		MouseButton.Middle => "res://assets/ui/input/mouse_middle.svg",
-		MouseButton.WheelUp or MouseButton.WheelDown => "res://assets/ui/input/mouse_scroll.svg",
-		_ => null,
-	};
 
 	public void SetPalette(HudPalette palette)
 	{

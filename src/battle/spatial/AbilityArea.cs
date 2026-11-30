@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Runtime.CompilerServices;
+using GrimSpace.Battle.World;
 using GrimSpace.Math.Grid;
 using GrimSpace.Units.Loadouts.Abilities;
 using Microsoft.Extensions.Caching.Memory;
@@ -62,6 +63,26 @@ public static class AbilityArea
 				.Where(grid.IsInBounds)
 				.ToFrozenSet();
 		})!;
+	}
+
+	public static FrozenSet<Coord> StraightUntilBlocked(BattleWorld world, Coord origin, Coord step, int range)
+	{
+		var cells = new HashSet<Coord>();
+		for (var distance = 1; distance <= range; distance++)
+		{
+			var cell = origin + step * distance;
+			if (!world.Grid.IsInBounds(cell))
+				break;
+			if (world.UnitRegistry.All.Any(unit => unit.State.IsAlive && unit.State.Position == cell))
+			{
+				cells.Add(cell);
+				break;
+			}
+			if (world.BlockedCells.Contains(cell) || world.AbilityBlockingCells.Contains(cell))
+				break;
+			cells.Add(cell);
+		}
+		return cells.ToFrozenSet();
 	}
 
 	public static IReadOnlySet<Coord> ApplyBlocking(

@@ -282,6 +282,15 @@ public sealed class SaveGamePersistenceTests
 	}
 
 	[Fact]
+	public void StingAction_RoundTripsThroughDefaultRegistry()
+	{
+		var registry = PersistenceRegistry.CreateDefault();
+		var action = new StingAction("buzz", ESpatialOrientation.Retro);
+
+		Assert.Equal(action, registry.Read(registry.Write(action)));
+	}
+
+	[Fact]
 	public void DefaultRegistry_RoundTripsMerchantShipPurchaseRecord()
 	{
 		var registry = PersistenceRegistry.CreateDefault();
@@ -604,6 +613,44 @@ public sealed class SaveGamePersistenceTests
 			ship.Loadout.ShieldUpgradeTiers.Matches(restored.Loadout.ShieldUpgradeTiers));
 		Assert.Equal(ship.Loadout.HullUpgradeTier, restored.Loadout.HullUpgradeTier);
 		Assert.Equal(ship.Loadout.InstalledAbilities, restored.Loadout.InstalledAbilities);
+	}
+
+	[Fact]
+	public void BuzzShip_RoundTripsSeededShieldsAndStingThroughJson()
+	{
+		var ship = ShipInstance.FromSpec(
+			"buzz", ShipCatalog.SpecFor(EType.Buzz),
+			ShipCatalog.LoadoutForTier(EType.Buzz, EShipGearTier.T0, rollSeed: 42));
+		var options = PersistenceRegistry.CreateDefault().Options;
+		var json = JsonSerializer.Serialize(SaveDtoMapper.CaptureShip(ship), options);
+		var dto = JsonSerializer.Deserialize<ShipPersistenceDto>(json, options)!;
+
+		var restored = SaveDtoMapper.RestoreShip(dto);
+
+		Assert.Equal(EType.Buzz, restored.Spec.Chassis);
+		Assert.True(ship.Loadout.BaseShieldPoints.Matches(restored.Loadout.BaseShieldPoints));
+		Assert.True(ship.CurrentShieldPoints.Matches(restored.CurrentShieldPoints));
+		Assert.Equal(ship.Loadout.InstalledAbilities, restored.Loadout.InstalledAbilities);
+	}
+
+	[Fact]
+	public void BuzzBattleState_RoundTripsSpentStingCharge()
+	{
+		var state = BattleUnitState.FromShipInstance(
+			ShipCatalog.CreateInstance("buzz", EType.Buzz), new Coord(5, 5, 5));
+		var mount = new AbilityMount(EAbilityKind.Sting, ESpatialOrientation.Retro);
+		state.MountRuntimeFor(mount).UsesRemaining = 0;
+		state.Heat = 20;
+		var options = PersistenceRegistry.CreateDefault().Options;
+		var json = JsonSerializer.Serialize(SaveDtoMapper.CaptureBattleUnitState(state), options);
+		var dto = JsonSerializer.Deserialize<BattleUnitStateDto>(json, options)!;
+
+		var restored = SaveDtoMapper.RestoreBattleUnitState(dto);
+
+		Assert.Equal(0, restored.UsesRemaining(mount));
+		Assert.Equal(20, restored.Heat);
+		Assert.Equal(state.FindInstalled(mount.Kind, mount.Facet)!.Spec,
+			restored.FindInstalled(mount.Kind, mount.Facet)!.Spec);
 	}
 
 	[Fact]

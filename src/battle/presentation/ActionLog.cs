@@ -156,6 +156,11 @@ public static class ActionLog
 	{
 		switch (entry)
 		{
+			case StingAction a:
+				actorId = a.ActorId;
+				weapon = "Sting";
+				mount = $"{FormatEnum(a.MountedOn)} mount";
+				return true;
 			case HighVelocityRodAction a:
 				actorId = a.ActorId;
 				weapon = "High Velocity Rod";

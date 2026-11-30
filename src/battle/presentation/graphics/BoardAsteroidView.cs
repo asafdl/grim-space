@@ -12,6 +12,8 @@ public partial class BoardAsteroidView : Node3D
 	private const float CellFit = 0.96f;
 	private const float OccludedTransparency = 0.72f;
 	private const float TransparencyChangePerSecond = 4f;
+	private const int DecorationMinDistanceCells = 18;
+	private const int DecorationMaxDistanceCells = 40;
 	private static RockVariant[]? _rocks;
 	private static RockVariant[]? _metallicRocks;
 	private readonly List<MeshInstance3D> _asteroidVisuals = [];
@@ -58,7 +60,7 @@ public partial class BoardAsteroidView : Node3D
 			var x = rng.Next(grid.Width);
 			var y = rng.Next(grid.Height);
 			var z = rng.Next(grid.Depth);
-			var distance = rng.Next(4, 13);
+			var distance = rng.Next(DecorationMinDistanceCells, DecorationMaxDistanceCells + 1);
 			switch (rng.Next(6))
 			{
 				case 0: x = -distance; break;

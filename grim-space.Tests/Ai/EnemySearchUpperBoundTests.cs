@@ -50,6 +50,22 @@ public sealed class EnemySearchUpperBoundTests
 	}
 
 	[Fact]
+	public void StingDoesNotOutscoreAncestorBounds()
+	{
+		var player = Factory.Create(
+			ShipInstance.FromCatalog("player", EType.Fighter), ETeam.Player,
+			new Coord(5, 5, 5), new AiController(), Coord.Forward, Coord.Up);
+		var enemy = Factory.Create(
+			ShipInstance.FromCatalog("enemy", EType.Buzz), ETeam.Enemy,
+			new Coord(8, 5, 5), new AiController(), new Coord(1, 0, 0), Coord.Up);
+		enemy.State.CurrentActionPoints = 0;
+		enemy.State.CurrentManeuverPoints = 0;
+		using var battle = BattleTestFixture.BeginSimulation(player, enemy);
+
+		AssertBounds((BattleSimulation)battle.Engine.CreateSimulation());
+	}
+
+	[Fact]
 	public void ZeroApGravityWellAdvanceRemainsInsideBound()
 	{
 		var center = new Coord(6, 6, 6);

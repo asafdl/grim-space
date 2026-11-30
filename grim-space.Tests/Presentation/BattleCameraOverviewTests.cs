@@ -14,22 +14,137 @@ public sealed class BattleCameraOverviewTests
 	private static readonly OrbitPose Source = new() { Distance = 22f };
 
 	[Theory]
-	[InlineData(0, 0, 1, 0, 1, 0, 1, 0, -1)]
-	[InlineData(1, 0, 0, 0, 1, 0, -1, 0, -1)]
-	[InlineData(0, 0, 1, 1, 0, 0, 0, -1, -1)]
-	[InlineData(0, 0, 1, -1, 0, 0, 0, 1, -1)]
-	public void OpeningPoseLooksFromRightRearAtFortyFiveDegrees(
-		int fx, int fy, int fz, int dx, int dy, int dz, int x, int y, int z)
+	[InlineData(0, 0, 1, 0, 1, 0)]
+	[InlineData(1, 0, 0, 0, 1, 0)]
+	[InlineData(0, 0, 1, 1, 0, 0)]
+	[InlineData(0, 0, 1, -1, 0, 0)]
+	public void FirstPlayerPoseKeepsTheTeamOpeningRetroAngle(
+		int fx, int fy, int fz, int dx, int dy, int dz)
 	{
 		var state = BattleTestFixture.Player(new Coord(3, 4, 5)).State;
 		state.Fore = new Coord(fx, fy, fz);
 		state.Dorsal = new Coord(dx, dy, dz);
 
-		var pose = BattleCameraPoses.PlayerRearQuarter(state);
+		var opening = BattleCameraPoses.PlayerTeamOpening(
+			state, [WorldMapping.ToWorld(state.Position)], 55f, 16f / 9f);
+		var pose = BattleCameraPoses.PlayerRetro(state);
 
-		Assert.True(pose.Offset().Normalized().DistanceTo(new Vector3(x, y, z).Normalized()) < 0.0001f);
+		Assert.Equal(opening.Yaw, pose.Yaw);
+		Assert.Equal(opening.Pitch, pose.Pitch);
 		Assert.Equal(WorldMapping.ToWorld(state.Position), pose.Pivot);
-		Assert.Equal(18f, pose.Distance);
+		Assert.Equal(opening.Distance, pose.Distance);
+	}
+
+	[Theory]
+	[InlineData(0, 0, 1, 0, 1, 0)]
+	[InlineData(1, 0, 0, 0, 1, 0)]
+	[InlineData(0, 1, 0, 0, 0, -1)]
+	[InlineData(0, 0, 1, 1, 0, 0)]
+	public void TeamOpeningLooksMostlyFromRetroWithSlightSideAndDorsalOffsets(
+		int fx, int fy, int fz, int dx, int dy, int dz)
+	{
+		var lead = BattleTestFixture.Player(new Coord(3, 4, 5)).State;
+		lead.Fore = new Coord(fx, fy, fz);
+		lead.Dorsal = new Coord(dx, dy, dz);
+		var fore = new Vector3(fx, fy, fz);
+		var dorsal = new Vector3(dx, dy, dz);
+		var position = WorldMapping.ToWorld(lead.Position);
+
+		var pose = BattleCameraPoses.PlayerTeamOpening(lead, [position], 55f, 16f / 9f);
+
+		var direction = pose.Offset().Normalized();
+		Assert.InRange(direction.Dot(-fore), 0.95f, 0.96f);
+		Assert.InRange(MathF.Atan2(direction.Dot(dorsal.Cross(fore)), direction.Dot(-fore))
+			* 180f / MathF.PI, 14.99f, 15.01f);
+		Assert.InRange(MathF.Asin(direction.Dot(dorsal)) * 180f / MathF.PI, 9.99f, 10.01f);
+		Assert.Equal(position, pose.Pivot);
+		Assert.InRange(pose.Distance, 30f, Limits.MaxDistance);
+	}
+
+	[Theory]
+	[InlineData(16f / 9f)]
+	[InlineData(3f / 4f)]
+	public void TeamOpeningFitsEveryShipWithPaddingWithoutChangingRearAngle(float aspect)
+	{
+		var lead = BattleTestFixture.Player(new Coord(3, 4, 5)).State;
+		Vector3[] points = [new(-12, -8, 3), new(12, 8, -6), new(1, 0, 14)];
+		var single = BattleCameraPoses.PlayerTeamOpening(lead, [points[0]], 55f, aspect);
+
+		var pose = BattleCameraPoses.PlayerTeamOpening(lead, points, 55f, aspect);
+
+		Assert.Equal(single.Yaw, pose.Yaw);
+		Assert.Equal(single.Pitch, pose.Pitch);
+		Assert.InRange(pose.Distance, single.Distance, Limits.MaxDistance);
+		var direction = pose.Offset().Normalized();
+		var right = Vector3.Up.Cross(direction).Normalized();
+		var up = direction.Cross(right).Normalized();
+		var verticalTan = MathF.Tan(55f * MathF.PI / 360f);
+		foreach (var point in points)
+		{
+			var relative = point - pose.Pivot;
+			var depth = pose.Distance - relative.Dot(direction);
+			Assert.True(depth > 0);
+			Assert.True((MathF.Abs(relative.Dot(right)) + 1f) / (depth * verticalTan * aspect) <= 0.8001f);
+			Assert.True((MathF.Abs(relative.Dot(up)) + 1f) / (depth * verticalTan) <= 0.8001f);
+		}
+	}
+
+	[Theory]
+	[InlineData(16f / 9f)]
+	[InlineData(4f / 3f)]
+	public void TutorialSideViewKeepsDestinationAndEnemyVisibleAndSeparatesTheFiringLine(float aspect)
+	{
+		var lead = BattleTestFixture.Player(new Coord(5, 7, 10)).State;
+		lead.Fore = new Coord(1, 0, 0);
+		lead.Dorsal = Coord.Up;
+		Vector3[] points =
+		[
+			WorldMapping.ToWorld(lead.Position),
+			WorldMapping.ToWorld(new Coord(8, 10, 10)),
+			WorldMapping.ToWorld(new Coord(5, 10, 10)),
+		];
+
+		var pose = BattleCameraPoses.TutorialSide(lead, 20f);
+
+		var direction = pose.Offset().Normalized();
+		var right = Vector3.Up.Cross(direction).Normalized();
+		var up = direction.Cross(right).Normalized();
+		var verticalTan = MathF.Tan(55f * MathF.PI / 360f);
+		foreach (var point in points)
+		{
+			var relative = point - pose.Pivot;
+			var depth = pose.Distance - relative.Dot(direction);
+			Assert.True(depth > 0);
+			Assert.InRange(relative.Dot(right) / (depth * verticalTan * aspect), -0.7f, 0.7f);
+			Assert.InRange(relative.Dot(up) / (depth * verticalTan), -0.7f, 0.7f);
+		}
+		var enemy = points[1] - pose.Pivot;
+		var destination = points[2] - pose.Pivot;
+		var enemyScreenX = enemy.Dot(right)
+			/ ((pose.Distance - enemy.Dot(direction)) * verticalTan * aspect);
+		var destinationScreenX = destination.Dot(right)
+			/ ((pose.Distance - destination.Dot(direction)) * verticalTan * aspect);
+		Assert.True(MathF.Abs(enemyScreenX - destinationScreenX) > 0.25f);
+	}
+
+	[Theory]
+	[InlineData(1, 0, 0, 0, 1, 0)]
+	[InlineData(0, 0, -1, 0, 1, 0)]
+	[InlineData(0, 1, 0, 0, 0, -1)]
+	[InlineData(0, 0, 1, 1, 0, 0)]
+	public void TutorialSideViewIsPerpendicularToShipForeAndSlightlyElevated(
+		int fx, int fy, int fz, int dx, int dy, int dz)
+	{
+		var lead = BattleTestFixture.Player(new Coord(5, 7, 10)).State;
+		lead.Fore = new Coord(fx, fy, fz);
+		lead.Dorsal = new Coord(dx, dy, dz);
+
+		var pose = BattleCameraPoses.TutorialSide(lead, 20f);
+
+		var direction = pose.Offset().Normalized();
+		Assert.InRange(MathF.Abs(direction.Dot(new Vector3(fx, fy, fz))), 0f, 0.0001f);
+		Assert.InRange(MathF.Asin(direction.Dot(new Vector3(dx, dy, dz))) * 180f / MathF.PI, 9.99f, 10.01f);
+		Assert.Equal(WorldMapping.ToWorld(lead.Position), pose.Pivot);
 	}
 
 	[Fact]

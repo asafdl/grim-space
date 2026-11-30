@@ -134,6 +134,7 @@ public sealed record InstalledAbility
 			VoidBombLauncherSpec launcher => ApplyVoidBombModifiers(launcher, damagePercent.Scale(launcher.BlastDamage + flat)),
 			RamSpec ram => ApplyRamModifiers(ram, damagePercent.Scale(ram.Damage + flat)),
 			HighVelocityRodSpec rod => ApplyRodModifiers(rod, damagePercent.Scale(rod.Damage + flat)),
+			StingSpec sting => sting with { Damage = damagePercent.Scale(sting.Damage + flat) },
 			RoadsWeDontNeedRoadsSpec jump => ApplyTeleportModifiers(jump),
 			GoopGunSpec goop => ApplyGoopModifiers(goop),
 			ProtectionDroneSpec drone => ApplyProtectionDroneModifiers(drone),

@@ -26,24 +26,38 @@ public sealed class EncounterBudgetRollerTests
 		Assert.NotEqual(a, b);
 	}
 
-	[Fact]
-	public void Roll_RespectsPowerBudget()
+	[Theory]
+	[InlineData(EDangerLevel.VeryLow)]
+	[InlineData(EDangerLevel.Low)]
+	[InlineData(EDangerLevel.Moderate)]
+	[InlineData(EDangerLevel.High)]
+	[InlineData(EDangerLevel.VeryHigh)]
+	public void Roll_RespectsPowerBudget(EDangerLevel danger)
 	{
-		var ships = EncounterBudgetRoller.Roll(99, "budget-test", "hunt-encounter", EDangerLevel.Low);
-		var total = ships.Sum(ship =>
-			ShipPowerCatalog.All
-				.First(entry => entry.Chassis == ship.Chassis && entry.Tier == ship.GearTier)
-				.Power);
+		for (var seed = 0; seed < 50; seed++)
+		{
+			var ships = EncounterBudgetRoller.Roll(seed, "budget-test", "hunt-encounter", danger);
+			var total = ships.Sum(ship =>
+				ShipPowerCatalog.All
+					.First(entry => entry.Chassis == ship.Chassis && entry.Tier == ship.GearTier)
+					.Power);
 
-		Assert.InRange(total, 1, EncounterPowerCatalog.EncounterPowerBudget(EDangerLevel.Low));
+			Assert.InRange(total, 1, EncounterPowerCatalog.EncounterPowerBudget(danger));
+		}
 	}
 
-	[Fact]
-	public void Roll_VeryLow_IncludesRepurposedMiner()
+	[Theory]
+	[InlineData(EDangerLevel.VeryLow, 1)]
+	[InlineData(EDangerLevel.Low, 2)]
+	public void Roll_EarlyEncounters_UseBuzzInsteadOfMiners(EDangerLevel danger, int expectedCount)
 	{
-		var ships = EncounterBudgetRoller.Roll(42, "tutorial-beat-a-hunt-42", "hunt-encounter", EDangerLevel.VeryLow);
+		for (var seed = 0; seed < 50; seed++)
+		{
+			var ships = EncounterBudgetRoller.Roll(seed, "early-game", "hunt-encounter", danger);
 
-		Assert.Contains(ships, ship => ship.Chassis == EType.RepurposedMiner);
+			Assert.Equal(expectedCount, ships.Count);
+			Assert.All(ships, ship => Assert.Equal((EType.Buzz, EShipGearTier.T0), ship));
+		}
 	}
 
 	[Fact]

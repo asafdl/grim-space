@@ -14,7 +14,6 @@ public sealed class BattleTutorialAdapter : IDisposable
 	private readonly BattleOrchestrator _battle;
 	private readonly UserExecutionAgent _battleAgent;
 	private readonly PosedUnitGhostView _ghostView;
-	private readonly Action _refocusCamera;
 	private TutorialPresentationBinding? _presentation;
 	private BattleTutorialObjective? _objective;
 	private PosedUnitGhostSpec? _ghostSpec;
@@ -23,14 +22,12 @@ public sealed class BattleTutorialAdapter : IDisposable
 	public BattleTutorialAdapter(
 		TutorialController controller,
 		BattleOrchestrator battle,
-		PosedUnitGhostView battleGhost,
-		Action refocusCamera)
+		PosedUnitGhostView battleGhost)
 	{
 		_controller = controller;
 		_battle = battle;
 		_battleAgent = battle.PlayerAgent;
 		_ghostView = battleGhost;
-		_refocusCamera = refocusCamera;
 		_battleAgent.PlanningChanged += OnBattlePlanningChanged;
 		_controller.AssistanceRequested += OnAssistanceRequested;
 		_controller.StepPresented += OnStepPresented;
@@ -115,9 +112,6 @@ public sealed class BattleTutorialAdapter : IDisposable
 	{
 		if (flow.Id != FirstBattleTutorial.Id)
 			return;
-
-		if (step.TargetId == FirstBattleTutorial.ShieldApproachTargetId)
-			_refocusCamera();
 
 		var showGhost = step.TargetId is FirstBattleTutorial.ShieldApproachTargetId
 			or FirstBattleTutorial.ShieldShotTargetId;

@@ -8,4 +8,5 @@ public enum EWeaponKind
 	VoidBomb,
 	Ram,
 	HighVelocityRod,
+	Sting,
 }

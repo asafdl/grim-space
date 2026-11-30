@@ -18,4 +18,5 @@ public enum EPlayerMode
 	HighVelocityRod,
 	RoadsWeDontNeedRoads,
 	MarkWeakspot,
+	Sting,
 }

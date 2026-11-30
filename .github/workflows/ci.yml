@@ -45,7 +45,8 @@ jobs:
         shell: bash
         run: |
           ulimit -c unlimited
-          dotnet test --configuration Release --no-build --output Detailed --show-stdout All \
+          dotnet test --configuration Release --no-build \
+            --output Minimal --show-stdout Failed --show-stderr Failed \
             2>&1 | tee "$RUNNER_TEMP/grim-space-ci/tests.log"
 
       - name: Download .NET native symbols
@@ -71,7 +72,7 @@ jobs:
           shopt -s nullglob
           cores=("$RUNNER_TEMP"/grim-space-ci/core.*)
           if [ "${#cores[@]}" -eq 0 ]; then
-            echo "::warning::No native core dump was produced; inspect the detailed test log."
+            echo "::warning::No native core dump was produced; inspect the test log."
             exit 0
           fi
           if ! command -v gdb; then
@@ -154,4 +155,4 @@ jobs:
             --filter-method 'GrimSpace.Tests.Dfs.SearchBridgeTests.MovementMatchesOrderedPathsAndCompleteWorlds' \
             --filter-method 'GrimSpace.Tests.Dfs.SearchBridgeTests.BoundedSearchMatchesBestExhaustiveScoreAndReturnsOnlyWinner' \
             --filter-method 'GrimSpace.Tests.Ai.EnemySearchPerformanceTests.PlainFourApAdvanceDoesNotEnumerateMillionsOfFrames' \
-            --output Detailed --show-stdout All
+            --output Minimal --show-stdout Failed --show-stderr Failed

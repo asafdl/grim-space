@@ -310,7 +310,7 @@ public sealed class State : IDisposable
 			Statistics.CreditsEarned,
 			StarSystem.Map.PlayerResources.GetBalance(ResourceId.Credits));
 
-	public BattleOrchestrator CreateActiveBattleOrchestrator()
+	public BattleOrchestrator CreateActiveBattleOrchestrator(bool start = true)
 	{
 		if (ActiveBattle is null)
 			throw new InvalidOperationException("No active strategic battle.");
@@ -336,13 +336,15 @@ public sealed class State : IDisposable
 			? BattleOrchestrator.FromSavedWorld(
 				savedWorld,
 				ResolveActiveBattlePlayerId(savedWorld),
-				ActiveBattle)
-			: prepared ?? BattleOrchestrator.FromEncounter(
+				ActiveBattle,
+				start: false)
+			: prepared ?? BattleOrchestrator.PrepareFromEncounter(
 				ActiveBattle,
 				preferredPlayerId: ResolveActiveBattlePlayerId(null));
 		RestoredBattleWorld = null;
 		_battleOutcomeSubscription = orchestrator.Subscribe<Record<BattleOutcome>>(OnCommittedBattleOutcome);
-		prepared?.Start("encounter ready");
+		if (start)
+			orchestrator.Start("encounter ready");
 		return orchestrator;
 	}
 

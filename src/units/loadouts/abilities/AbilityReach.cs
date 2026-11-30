@@ -11,6 +11,7 @@ public static class AbilityReach
 				lightningCannon.LineLength + lightningCannon.MaxChains * lightningCannon.ChainRange,
 			RamSpec ram => ram.Range,
 			HighVelocityRodSpec rod => rod.Range,
+			StingSpec sting => sting.Range,
 			RoadsWeDontNeedRoadsSpec jump => jump.Range,
 			_ => 0,
 		};

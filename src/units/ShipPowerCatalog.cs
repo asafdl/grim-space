@@ -11,12 +11,13 @@ public static class ShipPowerCatalog
 {
 	private static readonly ShipPowerLevel[] Levels =
 	[
-		new(EType.RepurposedMiner, EShipGearTier.T0, 1),
-		new(EType.RepurposedMiner, EShipGearTier.T1, 2),
-		new(EType.RepurposedMiner, EShipGearTier.T2, 4),
+		new(EType.Buzz, EShipGearTier.T0, 1),
+		new(EType.RepurposedMiner, EShipGearTier.T0, 3),
+		new(EType.RepurposedMiner, EShipGearTier.T1, 4),
+		new(EType.RepurposedMiner, EShipGearTier.T2, 6),
 		new(EType.IndustrialGooper, EShipGearTier.T0, 3),
 		new(EType.Gunship, EShipGearTier.T0, 3),
-		new(EType.RepurposedMiner, EShipGearTier.T3, 8),
+		new(EType.RepurposedMiner, EShipGearTier.T3, 10),
 		new(EType.Carrier, EShipGearTier.T0, 11),
 	];
 

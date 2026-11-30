@@ -123,6 +123,7 @@ public static class Capabilities
 			EAbilityKind.HighVelocityRod => HighVelocityRodDef.Instance,
 			EAbilityKind.RoadsWeDontNeedRoads => RoadsWeDontNeedRoadsDef.Instance,
 			EAbilityKind.ProtectionDrone => ProtectionDroneDef.Instance,
+			EAbilityKind.Sting => StingDef.Instance,
 			_ => throw new InvalidOperationException($"No action definition for ability kind '{kind}'."),
 		};
 
@@ -175,6 +176,7 @@ public static class Capabilities
 			EType.RepurposedMiner => RepurposedMinerSpec.Instance,
 			EType.VoidBomb => VoidBombSpec.Instance,
 			EType.Rogue => RogueSpec.Instance,
+			EType.Buzz => BuzzSpec.Instance,
 			_ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
 		};
 }

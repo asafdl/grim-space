@@ -283,6 +283,7 @@ public sealed class PlanningPreview
 		var goopGun = false;
 		var ram = false;
 		var highVelocityRod = false;
+		var sting = false;
 		var torpedoMounts = new HashSet<ESpatialOrientation>();
 
 		foreach (var action in actions)
@@ -307,6 +308,9 @@ public sealed class PlanningPreview
 				case HighVelocityRodAction:
 					highVelocityRod = true;
 					break;
+				case StingAction:
+					sting = true;
+					break;
 				case VoidBombAction torpedo:
 					torpedoMounts.Add(torpedo.MountedOn);
 					break;
@@ -320,7 +324,8 @@ public sealed class PlanningPreview
 			goopGun,
 			torpedoMounts,
 			ram,
-			highVelocityRod);
+			highVelocityRod,
+			sting);
 	}
 
 	public AreaActionPreviews AreaPreviews(

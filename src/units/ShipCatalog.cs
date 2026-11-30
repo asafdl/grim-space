@@ -27,12 +27,15 @@ public static class ShipCatalog
 			EType.RepurposedMiner => RepurposedMinerSpec.Instance,
 			EType.VoidBomb => VoidBombSpec.Instance,
 			EType.Rogue => RogueSpec.Instance,
+			EType.Buzz => BuzzSpec.Instance,
 			_ => throw new ArgumentOutOfRangeException(nameof(chassis), chassis, null),
 		};
 
 	public static ShipLoadout LoadoutForTier(EType chassis, EShipGearTier tier, int? rollSeed = null)
 	{
-		var baseline = BaselineLoadoutFor(chassis);
+		var baseline = chassis == EType.Buzz
+			? BuzzSpec.Instance.LoadoutForSeed(rollSeed)
+			: BaselineLoadoutFor(chassis);
 		if (tier == EShipGearTier.T0)
 			return baseline;
 

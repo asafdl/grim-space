@@ -13,6 +13,7 @@ public static class UnitPortraitCatalog
 	private const string IndustrialGooperPortraitPath = "res://assets/ui/unit_portraits/industrial_gooper.png";
 	private const string GunshipPortraitPath = "res://assets/ui/unit_portraits/gunship.png";
 	private const string RoguePortraitPath = "res://assets/ui/unit_portraits/rogue.png";
+	private const string BuzzPortraitPath = "res://assets/ui/unit_portraits/buzz.png";
 	private const int PortraitSize = 52;
 
 	private static Texture2D? _fighter;
@@ -22,6 +23,7 @@ public static class UnitPortraitCatalog
 	private static Texture2D? _industrialGooper;
 	private static Texture2D? _gunship;
 	private static Texture2D? _rogue;
+	private static Texture2D? _buzz;
 
 	public static Texture2D? For(EType type) =>
 		type switch
@@ -33,6 +35,7 @@ public static class UnitPortraitCatalog
 			EType.IndustrialGooper => _industrialGooper ??= SvgIconLoader.LoadRaw(IndustrialGooperPortraitPath, PortraitSize),
 			EType.Gunship => _gunship ??= SvgIconLoader.LoadRaw(GunshipPortraitPath, PortraitSize),
 			EType.Rogue => _rogue ??= SvgIconLoader.LoadRaw(RoguePortraitPath, PortraitSize),
+			EType.Buzz => _buzz ??= SvgIconLoader.LoadRaw(BuzzPortraitPath, PortraitSize),
 			_ => null,
 		};
 }

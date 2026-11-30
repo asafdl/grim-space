@@ -11,4 +11,5 @@ public enum EAbilityKind
 	HighVelocityRod,
 	RoadsWeDontNeedRoads,
 	ProtectionDrone,
+	Sting,
 }

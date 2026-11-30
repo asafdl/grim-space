@@ -19,6 +19,26 @@ public partial class HazardBurstView : Node3D
 			spray.Cancel();
 		foreach (var rod in GetChildren().OfType<HighVelocityRodEffect>())
 			rod.Cancel();
+		foreach (var sting in GetChildren().OfType<StingShotEffect>())
+			sting.Cancel();
+	}
+
+	public void PlayStingShot(Coord origin, Coord destination, Coord dorsal)
+	{
+		var start = WorldMapping.ToWorld(origin);
+		var end = WorldMapping.ToWorld(destination);
+		if (start == end)
+			return;
+		var direction = (end - start).Normalized();
+		var up = new Vector3(dorsal.X, dorsal.Y, dorsal.Z);
+		var shot = new StingShotEffect
+		{
+			ShotLength = start.DistanceTo(end),
+			Position = start,
+			Basis = new Basis(-direction, up, (-direction).Cross(up)),
+		};
+		AddChild(shot);
+		shot.Play();
 	}
 
 	public void PlayRodShot(Coord origin, Coord destination, Coord dorsal)
