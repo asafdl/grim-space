@@ -12,6 +12,8 @@ public partial class MovementTrailView : Node3D
 	private readonly RandomNumberGenerator _random = new();
 	private bool _emitting;
 	private float _bridgeLimit;
+	private bool _fadeCompletely;
+	private bool _simulationEnabled;
 
 	public override void _Ready() => _random.Randomize();
 
@@ -70,13 +72,15 @@ public partial class MovementTrailView : Node3D
 	public void Configure(
 		Aabb bounds,
 		bool singleEmitter,
-		Color color)
+		Color color,
+		bool fadeCompletely = false)
 	{
 		foreach (var emitter in _emitters)
 			emitter.Particles.QueueFree();
 		_emitters.Clear();
 		_emitting = false;
 		_bridgeLimit = bounds.Size.Length();
+		_fadeCompletely = fadeCompletely;
 
 		var center = bounds.GetCenter();
 		var aft = bounds.Position.Z + bounds.Size.Z * 0.18f;
@@ -123,36 +127,49 @@ public partial class MovementTrailView : Node3D
 		}
 	}
 
+	public void SetSimulationEnabled(bool enabled)
+	{
+		_simulationEnabled = enabled;
+		foreach (var emitter in _emitters)
+			emitter.Particles.Visible = !_fadeCompletely || emitter.FullRouteLayer == enabled;
+	}
+
 	private void AddTrailAnchor(Vector3 position, Color color)
 	{
-		AddEmitter(CreateCoreEmitter(position, color), CoreParticleSpacing, drifting: false);
-		AddEmitter(CreateHaloEmitter(position, color), HaloParticleSpacing, drifting: true);
+		AddEmitter(CreateCoreEmitter(position, color, _fadeCompletely),
+			_fadeCompletely ? 0.012f : CoreParticleSpacing, drifting: false);
+		AddEmitter(CreateHaloEmitter(position, color),
+			_fadeCompletely ? 0.025f : HaloParticleSpacing, drifting: !_fadeCompletely);
+		if (_fadeCompletely)
+			AddEmitter(CreateCoreEmitter(position, color, fadeCompletely: false),
+				CoreParticleSpacing, drifting: false, fullRouteLayer: true);
 	}
 
-	private void AddEmitter(GpuParticles3D particles, float spacing, bool drifting)
+	private void AddEmitter(GpuParticles3D particles, float spacing, bool drifting, bool fullRouteLayer = false)
 	{
 		PresentationLayers.MarkUx(particles);
+		particles.Visible = !_fadeCompletely || fullRouteLayer == _simulationEnabled;
 		AddChild(particles);
-		_emitters.Add(new TrailEmitter(particles, spacing, drifting));
+		_emitters.Add(new TrailEmitter(particles, spacing, drifting, fullRouteLayer));
 	}
 
-	private static GpuParticles3D CreateCoreEmitter(Vector3 position, Color color) =>
+	private static GpuParticles3D CreateCoreEmitter(Vector3 position, Color color, bool fadeCompletely) =>
 		CreateEmitter(
 			"MovementTrailCore",
 			position,
 			amount: 4096,
-			lifetime: 600f,
-			CreateCoreProcessMaterial(color),
+			lifetime: fadeCompletely ? 2f : 600f,
+			CreateCoreProcessMaterial(color, fadeCompletely),
 			CreateParticleMesh(radius: 0.035f));
 
-	private static GpuParticles3D CreateHaloEmitter(Vector3 position, Color color) =>
+	private GpuParticles3D CreateHaloEmitter(Vector3 position, Color color) =>
 		CreateEmitter(
 			"MovementTrailHalo",
 			position,
 			amount: 1536,
-			lifetime: 1.4f,
-			CreateHaloProcessMaterial(color.Lightened(0.35f)),
-			CreateParticleMesh(radius: 0.03f));
+			lifetime: _fadeCompletely ? 0.65f : 1.4f,
+			CreateHaloProcessMaterial(color.Lightened(0.35f), _fadeCompletely),
+			CreateParticleMesh(radius: _fadeCompletely ? 0.075f : 0.03f));
 
 	private static GpuParticles3D CreateEmitter(
 		string name,
@@ -179,22 +196,35 @@ public partial class MovementTrailView : Node3D
 			Emitting = false,
 		};
 
-	private static ParticleProcessMaterial CreateCoreProcessMaterial(Color color) =>
-		new()
+	private static ParticleProcessMaterial CreateCoreProcessMaterial(Color color, bool fadeCompletely)
+	{
+		var material = new ParticleProcessMaterial
 		{
 			EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Point,
 			InitialVelocityMin = 0f,
 			InitialVelocityMax = 0f,
 			Gravity = Vector3.Zero,
-			ScaleMin = 0.65f,
-			ScaleMax = 1.1f,
+			ScaleMin = fadeCompletely ? 1f : 0.65f,
+			ScaleMax = fadeCompletely ? 1f : 1.1f,
 			ColorRamp = ColorRamp(
-				[0f, 0.002f, 0.0075f, 0.01f, 1f],
-				[0.9f, 0.72f, 0.24f, 0.12f, 0.12f],
+				fadeCompletely ? [0f, 0.2f, 0.45f, 0.75f, 1f] : [0f, 0.002f, 0.0075f, 0.01f, 1f],
+				fadeCompletely ? [0.95f, 0.9f, 0.65f, 0.18f, 0f] : [0.9f, 0.72f, 0.24f, 0.12f, 0.12f],
 				color),
 		};
+		if (fadeCompletely)
+		{
+			var taper = new Curve();
+			taper.AddPoint(new Vector2(0f, 1f));
+			taper.AddPoint(new Vector2(0.2f, 0.95f));
+			taper.AddPoint(new Vector2(0.5f, 0.65f));
+			taper.AddPoint(new Vector2(0.8f, 0.25f));
+			taper.AddPoint(new Vector2(1f, 0f));
+			material.ScaleCurve = new CurveTexture { Curve = taper };
+		}
+		return material;
+	}
 
-	private static ParticleProcessMaterial CreateHaloProcessMaterial(Color color) =>
+	private static ParticleProcessMaterial CreateHaloProcessMaterial(Color color, bool fadeCompletely) =>
 		new()
 		{
 			EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Point,
@@ -203,11 +233,11 @@ public partial class MovementTrailView : Node3D
 			InitialVelocityMin = 0f,
 			InitialVelocityMax = 0f,
 			Gravity = Vector3.Zero,
-			ScaleMin = 0.6f,
-			ScaleMax = 1.25f,
+			ScaleMin = fadeCompletely ? 1f : 0.6f,
+			ScaleMax = fadeCompletely ? 1f : 1.25f,
 			ColorRamp = ColorRamp(
 				[0f, 0.22f, 0.7f, 1f],
-				[0.95f, 0.7f, 0.24f, 0f],
+				fadeCompletely ? [0.16f, 0.1f, 0.025f, 0f] : [0.95f, 0.7f, 0.24f, 0f],
 				color),
 		};
 
@@ -241,8 +271,9 @@ public partial class MovementTrailView : Node3D
 			},
 		};
 
-	private sealed class TrailEmitter(GpuParticles3D particles, float spacing, bool drifting)
+	private sealed class TrailEmitter(GpuParticles3D particles, float spacing, bool drifting, bool fullRouteLayer)
 	{
+		public bool FullRouteLayer { get; } = fullRouteLayer;
 		public GpuParticles3D Particles { get; } = particles;
 		public float Spacing { get; } = spacing;
 		public bool Drifting { get; } = drifting;

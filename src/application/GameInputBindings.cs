@@ -531,7 +531,7 @@ public static class GameInputBindings
 		Map("map_pan_right", "Pan right", Phy(Key.D), Phy(Key.Right)),
 		Map("map_pause", "Pause / resume", Log(Key.Space)),
 		Map("map_cycle_speed", "Cycle speed", Phy(Key.Shift)),
-		Map("map_fleet_management", "Fleet inventory", Log(Key.Tab)),
+		Map("map_fleet_management", "Fleet inventory", Log(Key.Tab), Phy(Key.I)),
 		MapAny(
 			"map_zoom_in",
 			"Zoom in",

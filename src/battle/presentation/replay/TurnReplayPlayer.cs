@@ -185,7 +185,10 @@ public partial class TurnReplayPlayer : Node3D
 		_turnNumber = turnNumber;
 		_participants = participants.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
 		foreach (var (actorId, view) in _unitViews)
-			view.ConfigureMovementTrail(TrailColorFor(actorId));
+		{
+			view.ConfigureMovementTrail(TrailColorFor(actorId), fadeCompletely: true);
+			view.SetMovementTrailSimulationEnabled(false);
+		}
 		_playerAnimMs = 0;
 		_enemyAnimMs = 0;
 		_systemAnimMs = 0;
@@ -419,7 +422,7 @@ public partial class TurnReplayPlayer : Node3D
 		_clipContext.ReplayState.Add(spawned);
 		_clipContext.EnsureView(spawned, _clipContext.ColorFor(spawned.Id));
 		var view = _clipContext.UnitViews[spawned.Id];
-		view.ConfigureMovementTrail(TrailColorFor(spawned.Id));
+		view.ConfigureMovementTrail(TrailColorFor(spawned.Id), fadeCompletely: true);
 		view.Sync(spawned);
 		_clipContext.PendingVoidBombMountedOn = null;
 	}
@@ -430,7 +433,7 @@ public partial class TurnReplayPlayer : Node3D
 		_clipContext.ReplayState.Add(spawned);
 		_clipContext.EnsureView(spawned, _clipContext.ColorFor(spawned.Id));
 		var view = _clipContext.UnitViews[spawned.Id];
-		view.ConfigureMovementTrail(TrailColorFor(spawned.Id));
+		view.ConfigureMovementTrail(TrailColorFor(spawned.Id), fadeCompletely: true);
 		view.Sync(spawned);
 	}
 

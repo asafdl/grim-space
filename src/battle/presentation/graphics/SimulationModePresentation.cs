@@ -115,6 +115,9 @@ public sealed class SimulationModePresentation
 		string playerId,
 		string? targetId)
 	{
+		foreach (var unit in unitViews.Values)
+			unit.SetMovementTrailSimulationEnabled(enabled);
+
 		if (!enabled)
 		{
 			RestoreUnitMaterials();

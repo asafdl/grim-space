@@ -1,5 +1,6 @@
 using Godot;
 using GrimSpace.Battle.Presentation.Graphics;
+using GrimSpace.Battle.Presentation.Replay;
 using GrimSpace.Battle.Units;
 using GrimSpace.Math.Grid;
 using GrimSpace.Units;
@@ -10,7 +11,7 @@ namespace GrimSpace.Dev;
 public partial class ReplayMovementLab : Node3D
 {
 	private const float SegmentSeconds = 0.7f;
-	private const float HoldSeconds = 2f;
+	private const float HoldSeconds = 3f;
 	private static readonly Vector3[] ReversalPath =
 	[
 		new(-5, -2, 2), new(-3.5f, -2, 2), new(-2, 2, 2),
@@ -43,6 +44,8 @@ public partial class ReplayMovementLab : Node3D
 	private Basis _flightBasis;
 	private float _elapsed;
 	private bool _cinematic = true;
+	private bool _fadingTrails = true;
+	private bool _simulationTrails;
 	private bool _finished;
 	private string _pacingPhase = "";
 
@@ -89,7 +92,7 @@ public partial class ReplayMovementLab : Node3D
 		AddChild(_ship);
 		_ship.Bind(state, Colors.White);
 		_ship.SetReplayActive(true);
-		_ship.ConfigureMovementTrail(new Color(0.2f, 0.8f, 1f));
+		_ship.ConfigureMovementTrail(new Color(0.2f, 0.8f, 1f), _fadingTrails);
 
 		var layer = new CanvasLayer();
 		AddChild(layer);
@@ -159,8 +162,21 @@ public partial class ReplayMovementLab : Node3D
 	{
 		if (@event is not InputEventKey { Pressed: true, Echo: false } key)
 			return;
+		if (key.Keycode == Key.S)
+		{
+			_simulationTrails = !_simulationTrails;
+			_ship.SetMovementTrailSimulationEnabled(_simulationTrails);
+			UpdateLabel();
+			GetViewport().SetInputAsHandled();
+			return;
+		}
 		if (key.Keycode == Key.Space)
 			_cinematic = !_cinematic;
+		else if (key.Keycode == Key.F)
+		{
+			_fadingTrails = !_fadingTrails;
+			_ship.ConfigureMovementTrail(new Color(0.2f, 0.8f, 1f), _fadingTrails);
+		}
 		else if (key.Keycode >= Key.Key1 && key.Keycode <= Key.Key7)
 		{
 			_scenario = (int)key.Keycode - (int)Key.Key1;
@@ -191,14 +207,17 @@ public partial class ReplayMovementLab : Node3D
 
 	private void UpdateLabel()
 	{
-		_label.Text = "Movement replay lab | 1-7: scenario | Space: treatment | R: restart\n"
+		_label.Text = "Movement replay lab | 1-7: scenario | Space: treatment | F: trail fade | S: sim trails | R: restart\n"
 			+ $"{_scenario + 1}. {_scenarios[_scenario].Name} | "
 			+ (IsPacingComparison
 				? (_cinematic ? "VARIABLE PACING" : "UNIFORM PACING")
 				: (_cinematic ? "CINEMATIC" : "DISCRETE"))
 			+ (IsPacingComparison
 				? $"\n{_pacingPhase} | Firing pause: {FiringPause:0.00}s | Same route, shot and final pose."
-				: "\nFaint lines mark recorded movement; ship facing is independent in scenarios 3-5.");
+				: "\nFaint lines mark recorded movement; ship facing is independent in scenarios 3-5.")
+			+ (!_fadingTrails ? "\nTrail: persistent"
+				: _simulationTrails ? "\nTrail: SIMULATION - full retained route"
+				: "\nTrail: REPLAY - full fade over 2s");
 	}
 
 	private float PacingSegmentSeconds(int segment) =>
@@ -284,7 +303,13 @@ public partial class ReplayMovementLab : Node3D
 			return start.Lerp(end, t);
 
 		if (_scenario == 1)
-			return UnitView.SampleRoundedReplayPath(ReversalPath, progress, 0.25f);
+		{
+			var sample = ReplayPathSampling.SampleRoundedPath(
+				Array.ConvertAll(ReversalPath, point => new System.Numerics.Vector3(point.X, point.Y, point.Z)),
+				progress,
+				0.25f);
+			return new Vector3(sample.X, sample.Y, sample.Z);
+		}
 
 		if (progress < 0.5f || progress >= Route.Length - 1.5f)
 			return start.Lerp(end, t);

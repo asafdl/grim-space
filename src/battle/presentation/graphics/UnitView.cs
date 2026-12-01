@@ -1,5 +1,6 @@
 using Godot;
 using GrimSpace.Battle.Presentation;
+using GrimSpace.Battle.Presentation.Replay;
 using GrimSpace.Battle.Units;
 using GrimSpace.Battle.Statuses;
 using GrimSpace.Components;
@@ -351,7 +352,7 @@ public partial class UnitView : Node3D
 		ClearHeatIndicator();
 	}
 
-	public void ConfigureMovementTrail(Color color)
+	public void ConfigureMovementTrail(Color color, bool fadeCompletely = false)
 	{
 		if (_movementTrail is null)
 		{
@@ -362,13 +363,17 @@ public partial class UnitView : Node3D
 		_movementTrail.Configure(
 			_hullBounds,
 			_type == EType.VoidBomb,
-			color);
+			color,
+			fadeCompletely);
 	}
 
 	public void SetMovementTrailEmitting(bool emitting) =>
 		_movementTrail?.SetEmitting(emitting);
 
 	public void ClearMovementTrail() => _movementTrail?.Clear();
+
+	public void SetMovementTrailSimulationEnabled(bool enabled) =>
+		_movementTrail?.SetSimulationEnabled(enabled);
 
 	public void PlayMovementSound(double duration)
 	{
@@ -551,6 +556,7 @@ public partial class UnitView : Node3D
 			_replayLean = 0f;
 			_replayArch = (arch.Points, arch.Step + 1, arch.Heading);
 			var archStartRotation = NormalizeRotationQuaternion(Basis.GetRotationQuaternion());
+			var archPoints = ToNumerics(arch.Points);
 			_poseTween = CreateTween();
 			_poseTween.TweenMethod(Callable.From<float>(weight =>
 			{
@@ -558,9 +564,11 @@ public partial class UnitView : Node3D
 					return;
 
 				var progress = arch.Step + weight;
-				Position = SampleRoundedReplayPath(arch.Points, progress, 0.25f);
-				var before = SampleRoundedReplayPath(arch.Points, Mathf.Max(0f, progress - 0.35f), 0.25f);
-				var after = SampleRoundedReplayPath(arch.Points, Mathf.Min(4f, progress + 0.35f), 0.25f);
+				Position = ToGodot(ReplayPathSampling.SampleRoundedPath(archPoints, progress, 0.25f));
+				var before = ToGodot(ReplayPathSampling.SampleRoundedPath(
+					archPoints, Mathf.Max(0f, progress - 0.35f), 0.25f));
+				var after = ToGodot(ReplayPathSampling.SampleRoundedPath(
+					archPoints, Mathf.Min(4f, progress + 0.35f), 0.25f));
 				var direction = (after - before).Normalized();
 				if (direction.LengthSquared() > Mathf.Epsilon)
 				{
@@ -601,7 +609,9 @@ public partial class UnitView : Node3D
 				NormalizeRotationQuaternion(BasisFrom(next).GetRotationQuaternion()), 0.5f).Normalized();
 		var startLean = _replayLean;
 		var endLean = rotate && leaving is { } turn
-			? ReplayCornerLean(turn.From, turn.Corner, turn.To, new Basis(targetRotation).Y)
+			? ReplayPathSampling.CornerLean(
+				ToNumerics(turn.From), ToNumerics(turn.Corner), ToNumerics(turn.To),
+				ToNumerics(new Basis(targetRotation).Y))
 			: 0f;
 		_poseTween = CreateTween();
 		_poseTween.TweenMethod(
@@ -646,27 +656,17 @@ public partial class UnitView : Node3D
 		return entry.Lerp(corner.Corner, weight).Lerp(corner.Corner.Lerp(exit, weight), weight);
 	}
 
-	internal static Vector3 SampleRoundedReplayPath(IReadOnlyList<Vector3> points, float progress, float rounding)
-	{
-		var index = Mathf.Min((int)progress, points.Count - 2);
-		var bend = Mathf.RoundToInt(progress);
-		if (bend > 0 && bend < points.Count - 1 && Mathf.Abs(progress - bend) < rounding)
-		{
-			var weight = (progress - bend + rounding) / (2f * rounding);
-			var entry = points[bend - 1].Lerp(points[bend], 1f - rounding);
-			var exit = points[bend].Lerp(points[bend + 1], rounding);
-			return entry.Lerp(points[bend], weight).Lerp(points[bend].Lerp(exit, weight), weight);
-		}
+	private static System.Numerics.Vector3 ToNumerics(Vector3 value) => new(value.X, value.Y, value.Z);
 
-		return points[index].Lerp(points[index + 1], Mathf.Clamp(progress - index, 0f, 1f));
+	private static System.Numerics.Vector3[] ToNumerics(IReadOnlyList<Vector3> values)
+	{
+		var converted = new System.Numerics.Vector3[values.Count];
+		for (var i = 0; i < values.Count; i++)
+			converted[i] = ToNumerics(values[i]);
+		return converted;
 	}
 
-	internal static float ReplayCornerLean(Vector3 from, Vector3 corner, Vector3 to, Vector3 up)
-	{
-		var incoming = (corner - from).Normalized();
-		var outgoing = (to - corner).Normalized();
-		return -incoming.Cross(outgoing).Dot(up) * 0.3f;
-	}
+	private static Vector3 ToGodot(System.Numerics.Vector3 value) => new(value.X, value.Y, value.Z);
 
 	public void AnimateOrientationTo(State state, double duration)
 	{

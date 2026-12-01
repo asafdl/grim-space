@@ -12,7 +12,7 @@ using GrimSpace.Math.Grid;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
 using GrimSpace.Units.Loadouts.Abilities;
-using Godot;
+using System.Numerics;
 
 namespace GrimSpace.Tests.Presentation;
 
@@ -24,7 +24,8 @@ public sealed class ReplayIdentityTests
 	[InlineData(1.0, 0.95)]
 	public void RamPlaybackDurationTracksItsAnimationSpeed(double speed, double expected)
 	{
-		Assert.Equal(expected, ReplayTiming.AtSpeed(RamChargeEffect.DurationSeconds, speed), 6);
+		const double ramDurationSeconds = 0.6 + 0.25 + 0.1;
+		Assert.Equal(expected, ReplayTiming.AtSpeed(ramDurationSeconds, speed), 6);
 	}
 
 	[Theory]
@@ -452,14 +453,14 @@ public sealed class ReplayIdentityTests
 	{
 		Vector3[] points = [new(0, 0, 0), new(1, 0, 0), new(2, 2, 0), new(3, 0, 0), new(4, 0, 0)];
 
-		Assert.Equal(points[0], UnitView.SampleRoundedReplayPath(points, 0f, 0.25f));
-		Assert.Equal(points[^1], UnitView.SampleRoundedReplayPath(points, 4f, 0.25f));
-		Assert.Equal(new Vector3(2f, 1.75f, 0f), UnitView.SampleRoundedReplayPath(points, 2f, 0.25f));
+		Assert.Equal(points[0], ReplayPathSampling.SampleRoundedPath(points, 0f, 0.25f));
+		Assert.Equal(points[^1], ReplayPathSampling.SampleRoundedPath(points, 4f, 0.25f));
+		Assert.Equal(new Vector3(2f, 1.75f, 0f), ReplayPathSampling.SampleRoundedPath(points, 2f, 0.25f));
 		foreach (var bend in new[] { 0.75f, 1.25f, 1.75f, 2.25f, 2.75f, 3.25f })
 		{
-			var before = UnitView.SampleRoundedReplayPath(points, bend - 0.0001f, 0.25f);
-			var after = UnitView.SampleRoundedReplayPath(points, bend + 0.0001f, 0.25f);
-			Assert.InRange(before.DistanceTo(after), 0f, 0.001f);
+			var before = ReplayPathSampling.SampleRoundedPath(points, bend - 0.0001f, 0.25f);
+			var after = ReplayPathSampling.SampleRoundedPath(points, bend + 0.0001f, 0.25f);
+			Assert.InRange(Vector3.Distance(before, after), 0f, 0.001f);
 		}
 	}
 

@@ -5,7 +5,7 @@ This file is manually edited!
 
 ## README changes
 
-Only add content to a README when the user explicitly asks, or when updating an existing section that already covers the topic. Do not create new README sections unless explicitly requested.
+The root `README.md` is for the generic simulation kernel and major architecture only. Do not add gameplay-feature documentation, routine implementation notes, or feature-by-feature updates there. Change it only when the user explicitly asks, or when a code change materially changes the kernel or major architecture documented there and the relevant existing section needs updating. Do not create README sections for individual features.
 
 ## What this is
 
