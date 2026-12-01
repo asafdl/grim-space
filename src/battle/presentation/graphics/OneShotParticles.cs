@@ -13,21 +13,21 @@ internal static class OneShotParticles
 	private const double ExplosionHoldSeconds = 0.02;
 	private const double ExplosionFadeSeconds = 0.35;
 	private const double ExplosionModelLifetimeSeconds = 1.1;
-	private const double SmokeLifetimeSeconds = 2.0;
-	private const int SmokeCardCount = 7;
-	private const float SmokeSizeMultiplier = 2f;
+	private const int DeathSmokeClouds = 5;
+	private const float DeathSmokeScale = 1.6f / 1.1f;
+	private const double DeathSmokeLifetime = 0.75;
+	private static readonly Color DeathSmokeColor = new(0.5f, 0.48f, 0.45f);
 	private const double BoomAppearDelay = 0.08;
 	private const double BoomFadeInSeconds = 0.06;
 	private const double BoomFadeStart = 0.62;
 	private const double BoomFadeSeconds = 0.4;
 	private const float BoomWidthScale = 4.43f;
+	internal const float BoomScale = 3.3f;
 	private const double WreckageLifetimeSeconds = 8.0;
 	private const double WreckageFadeSeconds = 1.5;
 	private const string HitSparksPath = "res://assets/vfx/hit_sparks.tscn";
 	private const string HullHitSparksPath = "res://assets/vfx/hull_hit_sparks.tscn";
 	private const string ExplosionModelPath = "res://assets/vfx/sparksexplosion_clean.glb";
-	private const string SmokeTexturePath =
-		"res://assets/textures/particles/smoke_02.png";
 	private const string BoomTextPath = "res://assets/vfx/boom-godot.glb";
 	private const string BoomTextNodeName = "BoomText";
 	private static readonly string[] WreckageModelPaths =
@@ -42,7 +42,6 @@ internal static class OneShotParticles
 	private static PackedScene? _hitSparks;
 	private static PackedScene? _hullHitSparks;
 	private static PackedScene? _explosionModel;
-	private static Texture2D? _smokeTexture;
 	private static PackedScene? _boomText;
 	private static PackedScene[]? _wreckageModels;
 	private static readonly string[] HullFragmentPaths =
@@ -181,22 +180,24 @@ internal static class OneShotParticles
 		Node host,
 		Vector3 worldPosition,
 		float scale,
-		int debrisCount = 10)
+		int debrisCount = 10,
+		float boomScale = BoomScale)
 	{
 		if (debrisCount <= 0)
 			throw new ArgumentOutOfRangeException(nameof(debrisCount), debrisCount, "Debris count must be positive.");
 
-		PlaySmokeExplosion(host, worldPosition, scale);
+		PlaySmokeExplosion(host, worldPosition, scale, boomScale);
 		PlayWreckage(host, worldPosition, scale, debrisCount);
 	}
 
 	public static void PlaySmokeExplosion(
 		Node host,
 		Vector3 worldPosition,
-		float scale)
+		float scale,
+		float boomScale = BoomScale)
 	{
 		PlaySmokeCloud(host, worldPosition, scale);
-		PlayBoomText(host, worldPosition, scale * 3.3f);
+		PlayBoomText(host, worldPosition, scale * boomScale);
 	}
 
 	/// <param name="host">Scene node that outlives the dying unit (e.g. battle units root).</param>
@@ -275,97 +276,32 @@ internal static class OneShotParticles
 		cleanupTween.TweenCallback(Callable.From(effect.QueueFree));
 	}
 
-	private static void PlaySmokeCloud(
-		Node host,
-		Vector3 worldPosition,
-		float scale)
+	private static void PlaySmokeCloud(Node host, Vector3 worldPosition, float scale)
 	{
-		_smokeTexture ??= GD.Load<Texture2D>(SmokeTexturePath)
-			?? throw new InvalidOperationException(
-				$"Could not load ship death smoke '{SmokeTexturePath}'.");
-		var cloud = new Node3D
+		var root = new Node3D { Name = "ShipDeathSmoke" };
+		host.AddChild(root);
+		root.TopLevel = true;
+		root.GlobalPosition = worldPosition;
+
+		var seed = (int)(GD.Randi() & int.MaxValue);
+		var puffScale = scale * DeathSmokeScale;
+		for (var i = 0; i < DeathSmokeClouds; i++)
 		{
-			Name = "ShipDeathSmoke",
-		};
-		host.AddChild(cloud);
-		cloud.TopLevel = true;
-		cloud.GlobalPosition = worldPosition;
-
-		var material = new StandardMaterial3D
-		{
-			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-			Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-			BlendMode = BaseMaterial3D.BlendModeEnum.Mix,
-			DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
-			CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-			BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
-			BillboardKeepScale = true,
-			AlbedoTexture = _smokeTexture,
-			AlbedoColor = new Color(0.34f, 0.35f, 0.37f, 0.72f),
-		};
-		var smokeScale = scale * SmokeSizeMultiplier;
-
-		for (var i = 0; i < SmokeCardCount; i++)
-		{
-			var direction = new Vector3(
-				RandomRange(-1f, 1f),
-				RandomRange(-0.35f, 1f),
-				RandomRange(-1f, 1f)).Normalized();
-			var start = direction * (smokeScale * RandomRange(0.04f, 0.2f));
-			var end = start + direction * (smokeScale * RandomRange(0.35f, 0.8f))
-				+ Vector3.Up * (smokeScale * RandomRange(0.12f, 0.4f));
-			var startSize = smokeScale * RandomRange(0.22f, 0.38f);
-			var endSize = smokeScale * RandomRange(0.7f, 1.15f);
-			var delay = i * 0.025;
-			var card = new MeshInstance3D
-			{
-				Name = $"SmokeCard_{i}",
-				Mesh = new QuadMesh { Size = Vector2.One },
-				MaterialOverride = material,
-				Position = start,
-				RotationDegrees = new Vector3(
-					0f,
-					0f,
-					RandomRange(0f, 360f)),
-				Scale = Vector3.One * startSize,
-				Transparency = 0.18f,
-				CastShadow =
-					GeometryInstance3D.ShadowCastingSetting.Off,
-			};
-			PresentationLayers.MarkWorld(card);
-			cloud.AddChild(card);
-
-			var motion = cloud.CreateTween();
-			motion.TweenInterval(delay);
-			motion.TweenProperty(
-					card,
-					"position",
-					end,
-					SmokeLifetimeSeconds - delay)
-				.SetTrans(Tween.TransitionType.Quad)
-				.SetEase(Tween.EaseType.Out);
-			motion.Parallel().TweenProperty(
-					card,
-					"scale",
-					Vector3.One * endSize,
-					0.5)
-				.SetTrans(Tween.TransitionType.Cubic)
-				.SetEase(Tween.EaseType.Out);
-
-			var fade = cloud.CreateTween();
-			fade.TweenInterval(0.42 + delay);
-			fade.TweenProperty(
-					card,
-					"transparency",
-					1f,
-					SmokeLifetimeSeconds - 0.42 - delay)
-				.SetTrans(Tween.TransitionType.Quad)
-				.SetEase(Tween.EaseType.In);
+			var angle = Mathf.Tau * i / DeathSmokeClouds;
+			var exit = new Vector3(Mathf.Cos(angle), 0.45f, Mathf.Sin(angle)).Normalized();
+			AsteroidBeltCoverView.PlayHitDust(
+				root,
+				exit * 0.2f,
+				(seed + i) & int.MaxValue,
+				exit,
+				DeathSmokeColor,
+				puffScale,
+				DeathSmokeLifetime);
 		}
 
-		var cleanup = cloud.CreateTween();
-		cleanup.TweenInterval(SmokeLifetimeSeconds);
-		cleanup.TweenCallback(Callable.From(cloud.QueueFree));
+		var cleanup = root.CreateTween();
+		cleanup.TweenInterval(DeathSmokeLifetime);
+		cleanup.TweenCallback(Callable.From(root.QueueFree));
 	}
 
 	private static void PlayBoomText(

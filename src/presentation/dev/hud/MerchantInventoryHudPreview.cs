@@ -1,4 +1,5 @@
 using Godot;
+using GrimSpace.Application;
 using GrimSpace.World.StarSystem.Presentation.Facilities;
 using GrimSpace.World.StarSystem.Presentation.Ui;
 
@@ -6,8 +7,11 @@ namespace GrimSpace.Presentation.Dev.Hud;
 
 public sealed partial class MerchantInventoryHudPreview : Control
 {
+	private const string TransactionSfxPath = "res://assets/sfx/ui/resource_transaction.wav";
+
 	private UiHudDevContext _context = null!;
 	private CoreMerchantHudOverlay _merchant = null!;
+	private AudioStreamPlayer _transactionSfx = null!;
 
 	public override void _Ready()
 	{
@@ -15,6 +19,13 @@ public sealed partial class MerchantInventoryHudPreview : Control
 		var contractId = _context.PrepareCoreSalePreview();
 		_merchant = new CoreMerchantHudOverlay();
 		AddChild(_merchant);
+		_transactionSfx = new AudioStreamPlayer
+		{
+			Stream = GD.Load<AudioStream>(TransactionSfxPath)
+				?? throw new InvalidOperationException($"Could not load SFX '{TransactionSfxPath}'."),
+			Bus = AudioBuses.Sfx,
+		};
+		AddChild(_transactionSfx);
 		var commands = new CoreInventoryCommands(_context.Run, _context.Intents, Sync,
 			(summary, details) => GD.PushError($"{summary} {details}"));
 		_merchant.InstallRequested += commands.TryInstall;
@@ -29,6 +40,8 @@ public sealed partial class MerchantInventoryHudPreview : Control
 					new GrimSpace.World.StarSystem.Merchants.LeadSaleMerchantEndpoint(contractId),
 					offer.Slot, offer.Item.Id))
 				GD.PushError($"Purchase of '{offer.Item.Id}' was rejected.");
+			else
+				_transactionSfx.Play();
 			Sync();
 		};
 		_context.StarSystem.WorldUpdated += Sync;

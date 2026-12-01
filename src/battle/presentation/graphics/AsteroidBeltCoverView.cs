@@ -136,7 +136,12 @@ public partial class AsteroidBeltCoverView : Node3D
 			rock.QueueFree();
 		}
 		_rocks.RemoveRange(retainedCount, _rocks.Count - retainedCount);
-		DustCloud((_seed ^ retainedCount) & int.MaxValue, exit, accent);
+		PlayHitDust(
+			this,
+			exit * WorldMapping.CellSize * 0.1f,
+			(_seed ^ retainedCount) & int.MaxValue,
+			exit,
+			accent);
 		Shake(visual, exit);
 		_resistancePercent = nextResistancePercent;
 
@@ -204,7 +209,14 @@ public partial class AsteroidBeltCoverView : Node3D
 		motion.Chain().TweenCallback(Callable.From(chunk.QueueFree));
 	}
 
-	private void DustCloud(int seed, Vector3 exit, Color accent)
+	internal static void PlayHitDust(
+		Node parent,
+		Vector3 position,
+		int seed,
+		Vector3 exit,
+		Color accent,
+		float scale = 1f,
+		double lifetime = DustLifetime)
 	{
 		_dustTexture ??= GD.Load<Texture2D>(DustTexturePath)
 			?? throw new InvalidOperationException($"Could not load dust texture '{DustTexturePath}'.");
@@ -225,21 +237,25 @@ public partial class AsteroidBeltCoverView : Node3D
 			random.RandfRange(0f, Mathf.Tau),
 			random.RandfRange(0f, Mathf.Tau),
 			random.RandfRange(0f, Mathf.Tau));
-		var baseScale = cloud.Scale;
+		var baseScale = cloud.Scale * scale;
 		cloud.Scale = baseScale * 0.45f;
-		cloud.Position = exit * WorldMapping.CellSize * 0.1f;
-		AddChild(cloud);
+		cloud.Position = position;
+		parent.AddChild(cloud);
 
 		var motion = cloud.CreateTween().SetParallel();
-		motion.TweenProperty(cloud, "position", exit * WorldMapping.CellSize * 0.6f, DustLifetime)
+		motion.TweenProperty(
+				cloud,
+				"position",
+				position + exit * WorldMapping.CellSize * 0.5f,
+				lifetime)
 			.SetTrans(Tween.TransitionType.Expo)
 			.SetEase(Tween.EaseType.Out);
-		motion.TweenProperty(cloud, "scale", baseScale * 1.15f, DustLifetime)
+		motion.TweenProperty(cloud, "scale", baseScale * 1.15f, lifetime)
 			.SetTrans(Tween.TransitionType.Expo)
 			.SetEase(Tween.EaseType.Out);
 		var fade = cloud.CreateTween();
 		fade.TweenProperty(material, "shader_parameter/opacity", 0.6f, 0.06);
-		fade.TweenProperty(material, "shader_parameter/opacity", 0f, DustLifetime - 0.06)
+		fade.TweenProperty(material, "shader_parameter/opacity", 0f, lifetime - 0.06)
 			.SetTrans(Tween.TransitionType.Quad)
 			.SetEase(Tween.EaseType.In);
 		fade.TweenCallback(Callable.From(cloud.QueueFree));

@@ -26,7 +26,7 @@ public sealed partial class SimulationBackdropView : Node3D
 		SyncCamera(camera);
 		var backdrop = new SpaceBackdrop { Name = "SpaceBackdrop" };
 		_backdropViewport.AddChild(backdrop);
-		backdrop.Build(grid, seed, _backdropCamera);
+		backdrop.Build(grid, _backdropCamera);
 		if (decorativeAsteroids)
 		{
 			var asteroids = new BoardAsteroidView { Name = "DecorativeAsteroids" };
