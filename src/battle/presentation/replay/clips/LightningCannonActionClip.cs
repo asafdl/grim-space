@@ -42,10 +42,12 @@ public sealed class LightningCannonActionClip : IReplayClip
 				strikeSeconds: chainHop
 					? LightningCannonEffect.ChainHopStrikeSeconds
 					: LightningCannonEffect.StrikeSeconds,
-				startDelay: LightningCannonEffect.ChainSegmentStartDelay(segment));
+				startDelay: LightningCannonEffect.ChainSegmentStartDelay(segment),
+				speed: (float)context.PlaybackSpeed);
 		}
 
-		return ClipPlayback.Pause(LightningCannonEffect.ChainSequencePauseSeconds(segmentCount));
+		return ClipPlayback.Pause(ReplayTiming.AtSpeed(
+			LightningCannonEffect.ChainSequencePauseSeconds(segmentCount), context.PlaybackSpeed));
 	}
 
 	private static Vector3 ToVector3(Coord coord) =>

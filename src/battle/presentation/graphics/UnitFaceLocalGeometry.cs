@@ -1,4 +1,5 @@
 using Godot;
+using GrimSpace.Battle.Spatial;
 using GrimSpace.Math.Grid;
 
 namespace GrimSpace.Battle.Presentation.Graphics;
@@ -7,6 +8,17 @@ namespace GrimSpace.Battle.Presentation.Graphics;
 internal static class UnitFaceLocalGeometry
 {
 	private const float FaceSurfaceInset = 0.92f;
+
+	internal static BodyFrame BrakingFrame(ESpatialOrientation mount)
+	{
+		var original = BodyFrame.WorldAligned(Coord.Zero);
+		var fore = original.Step(mount);
+		if (fore == Coord.Zero)
+			throw new ArgumentOutOfRangeException(nameof(mount));
+		var vertical = Coord.Dot(fore, original.Dorsal);
+		var dorsal = vertical == 0 ? original.Dorsal : original.Fore * -vertical;
+		return new BodyFrame(Coord.Zero, fore, dorsal, Coord.Cross(dorsal, fore));
+	}
 
 	public static Vector3 OutwardNormal(ESpatialOrientation face) =>
 		face switch

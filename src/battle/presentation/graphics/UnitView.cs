@@ -42,7 +42,8 @@ public partial class UnitView : Node3D
 	private ShaderMaterial? _replayBorderMaterial;
 	private bool CanAnimateIdle => VisualState == UnitVisualState.Live && _visualRoot.Visible
 		&& _type != EType.VoidBomb && !_replayActive && _poseTween?.IsRunning() != true
-		&& _shakeTween?.IsRunning() != true && _overchargeTween?.IsRunning() != true;
+		&& _shakeTween?.IsRunning() != true && _overchargeTween?.IsRunning() != true
+		&& !IsShotRecoilPlaying;
 	private EType _type;
 	private readonly int[] _shieldPoints = new int[Faces.Length];
 	private readonly Color[] _shieldTints = new Color[Faces.Length];
@@ -54,6 +55,7 @@ public partial class UnitView : Node3D
 	private Tween? _poseTween;
 	private PixelTeleportEffect? _teleport;
 	private Tween? _shakeTween;
+	private ShotRecoilEffect? _shotRecoil;
 	private Color _bindColor = Colors.White;
 	private Color _shieldColor;
 	private ShaderMaterial? _ghostMaterial;
@@ -77,6 +79,28 @@ public partial class UnitView : Node3D
 
 	public UnitVisualState VisualState { get; private set; } = UnitVisualState.Hidden;
 	public Aabb HullBounds => _hullBounds;
+	public bool IsShotRecoilPlaying => _shotRecoil?.IsPlaying == true;
+
+	public int AnimateShotRecoil(ESpatialOrientation mount, Color engineColor, double pace = 1, int? style = null)
+	{
+		StopMovementSound();
+		SetMovementTrailEmitting(false);
+		if (_shotRecoil is null)
+		{
+			_shotRecoil = new ShotRecoilEffect { Name = "ShotRecoil" };
+			_idleRoot.AddChild(_shotRecoil);
+			_shotRecoil.Attach(_visualRoot, _hullBounds, engineColor);
+		}
+		return _shotRecoil.Play(mount, pace, style);
+	}
+
+	public bool WaitForShotRecovery(Action completed)
+	{
+		if (_shotRecoil?.Animation is not { } animation || !animation.IsValid() || !animation.IsRunning())
+			return false;
+		animation.Finished += completed;
+		return true;
+	}
 
 	public override void _Process(double delta)
 	{
@@ -214,6 +238,7 @@ public partial class UnitView : Node3D
 		StopEngineOvercharge();
 		StopRamAnimation();
 		StopShieldAnimation();
+		_shotRecoil?.Stop();
 		_poseTween?.Kill();
 		_poseTween = null;
 		_shakeTween?.Kill();
@@ -265,6 +290,7 @@ public partial class UnitView : Node3D
 
 	public void Present(State state, UnitVisualState visualState)
 	{
+		_shotRecoil?.Stop();
 		_teleport?.Stop();
 		StopMovementSound(immediate: visualState != UnitVisualState.Live);
 		StopEngineOvercharge();
@@ -304,6 +330,7 @@ public partial class UnitView : Node3D
 
 	public void HideVisual()
 	{
+		_shotRecoil?.Stop();
 		_teleport?.Stop();
 		StopMovementSound();
 		StopEngineOvercharge();
@@ -463,9 +490,11 @@ public partial class UnitView : Node3D
 		AnimateMovementTo(state, duration, next, rotate: false);
 	}
 
-	public void AnimatePoseTo(State state, double duration, State? next = null, Coord? reversalPeak = null)
+	public void AnimatePoseTo(
+		State state, double duration, State? next = null, Coord? reversalPeak = null,
+		Tween.EaseType? movementEase = null)
 	{
-		AnimateMovementTo(state, duration, next, rotate: true, reversalPeak);
+		AnimateMovementTo(state, duration, next, rotate: true, reversalPeak, movementEase);
 	}
 
 	/// <summary>
@@ -478,7 +507,8 @@ public partial class UnitView : Node3D
 		double duration,
 		State? next,
 		bool rotate,
-		Coord? reversalPeak = null)
+		Coord? reversalPeak = null,
+		Tween.EaseType? movementEase = null)
 	{
 		_poseTween?.Kill();
 		if (!state.IsAlive)
@@ -537,7 +567,9 @@ public partial class UnitView : Node3D
 					var target = new Basis(new Quaternion(arch.Heading.Z, direction)) * arch.Heading;
 					Basis = new Basis(archStartRotation.Slerp(target.GetRotationQuaternion(), weight).Normalized());
 				}
-			}), 0f, 1f, duration).SetTrans(Tween.TransitionType.Linear);
+			}), 0f, 1f, duration)
+				.SetTrans(movementEase.HasValue ? Tween.TransitionType.Quad : Tween.TransitionType.Linear)
+				.SetEase(movementEase ?? Tween.EaseType.InOut);
 			_poseTween.Chain().TweenCallback(Callable.From(() =>
 			{
 				if (arch.Step == 3)
@@ -590,7 +622,8 @@ public partial class UnitView : Node3D
 			0f,
 			1f,
 			duration)
-			.SetTrans(Tween.TransitionType.Linear);
+			.SetTrans(movementEase.HasValue ? Tween.TransitionType.Quad : Tween.TransitionType.Linear)
+			.SetEase(movementEase ?? Tween.EaseType.InOut);
 		_poseTween.Chain().TweenCallback(Callable.From(() =>
 		{
 			if (next is null)
@@ -684,7 +717,8 @@ public partial class UnitView : Node3D
 		int shieldDamage,
 		int hullDamage,
 		bool lightning,
-		ESpatialOrientation hitFace)
+		ESpatialOrientation hitFace,
+		double speed = 1)
 	{
 		var hasShieldDamage = shieldDamage > 0;
 		var hasHullDamage = hullDamage > 0;
@@ -693,10 +727,10 @@ public partial class UnitView : Node3D
 		var emitPoint = UnitFaceLocalGeometry.EmitPointOnFace(_hullBounds, exitFace);
 		var emitBasis = UnitFaceLocalGeometry.BasisWithLocalYAxis(emitNormal);
 		if (shieldDamage > 0)
-			OneShotParticles.PlayHitSparks(this, emitPoint, emitBasis);
+			OneShotParticles.PlayHitSparks(this, emitPoint, emitBasis, speed);
 		if (hullDamage > 0)
 		{
-			OneShotParticles.PlayHullHitSparks(this, emitPoint, emitBasis);
+			OneShotParticles.PlayHullHitSparks(this, emitPoint, emitBasis, speed);
 			var host = GetParent()
 				?? throw new InvalidOperationException("Hull hit effects require a unit scene parent.");
 			var hullSize = Mathf.Max(_hullBounds.Size.X, Mathf.Max(_hullBounds.Size.Y, _hullBounds.Size.Z));
@@ -704,12 +738,13 @@ public partial class UnitView : Node3D
 				host,
 				GlobalTransform * new Transform3D(emitBasis, emitPoint),
 				hullSize,
-				hullDamage);
+				hullDamage,
+				speed);
 		}
 		if (lightning)
 			PresentationSfx.PlayWorldOneShot(this, emitPoint, PresentationSfx.LightningCannonHitPath);
 		if (hasShieldDamage || hasHullDamage)
-			PlayHitShake();
+			PlayHitShake(speed);
 	}
 
 	public void PlayLightningHitSparks(ESpatialOrientation hitFace = ESpatialOrientation.Forward)
@@ -717,12 +752,13 @@ public partial class UnitView : Node3D
 		PlayImpactSparks(1, 0, lightning: true, hitFace);
 	}
 
-	private void PlayHitShake()
+	private void PlayHitShake(double speed = 1)
 	{
 		_shakeTween?.Kill();
 		_visualRoot.Position = Vector3.Zero;
 		var strength = _type == EType.Carrier ? 0.18f : 0.12f;
 		_shakeTween = CreateTween();
+		_shakeTween.SetSpeedScale((float)speed);
 		_shakeTween.TweenProperty(
 			_visualRoot,
 			"position",
@@ -753,7 +789,7 @@ public partial class UnitView : Node3D
 			.SetEase(Tween.EaseType.Out);
 	}
 
-	public void PlayDamagePopup(int shieldDamage, int hullDamage)
+	public void PlayDamagePopup(int shieldDamage, int hullDamage, double speed = 1)
 	{
 		var hasShieldDamage = shieldDamage > 0;
 		var hasHullDamage = hullDamage > 0;
@@ -764,17 +800,17 @@ public partial class UnitView : Node3D
 				ShieldDamageColor,
 				ShieldDamageIcon,
 				tintIcon: true,
-				splitPopups ? -0.62f : 0f);
+				splitPopups ? -0.62f : 0f, speed);
 		if (hasHullDamage)
 			AddFloatingStatPopup(
 				$"-{hullDamage}",
 				HullDamageColor,
 				HullDamageIcon,
 				tintIcon: true,
-				splitPopups ? 0.62f : 0f);
+				splitPopups ? 0.62f : 0f, speed);
 	}
 
-	public void PlayHealPopup(int shieldRestored, int hullRestored)
+	public void PlayHealPopup(int shieldRestored, int hullRestored, double speed = 1)
 	{
 		var hasShieldHeal = shieldRestored > 0;
 		var hasHullHeal = hullRestored > 0;
@@ -785,14 +821,14 @@ public partial class UnitView : Node3D
 				HealPopupIcon.Color,
 				HealPopupIconTexture,
 				HealPopupIcon.TintIcon,
-				splitPopups ? -0.62f : 0f);
+				splitPopups ? -0.62f : 0f, speed);
 		if (hasHullHeal)
 			AddFloatingStatPopup(
 				$"+{hullRestored}",
 				HealPopupIcon.Color,
 				HealPopupIconTexture,
 				HealPopupIcon.TintIcon,
-				splitPopups ? 0.62f : 0f);
+				splitPopups ? 0.62f : 0f, speed);
 	}
 
 	private void AddFloatingStatPopup(
@@ -800,7 +836,8 @@ public partial class UnitView : Node3D
 		Color color,
 		Texture2D iconTexture,
 		bool tintIcon,
-		float horizontalOffset)
+		float horizontalOffset,
+		double speed)
 	{
 		var amountDigits = text.TrimStart('+', '-');
 		var tiltDirection = int.TryParse(amountDigits, out var amount) && amount % 2 == 0 ? -1f : 1f;
@@ -829,12 +866,14 @@ public partial class UnitView : Node3D
 		popup.AddChild(label);
 
 		var floatTween = CreateTween();
+		floatTween.SetSpeedScale((float)speed);
 		floatTween.TweenProperty(popup, "position", popup.Position + Vector3.Up * 0.9f, 1.35)
 			.SetTrans(Tween.TransitionType.Quad)
 			.SetEase(Tween.EaseType.Out);
 		floatTween.TweenCallback(Callable.From(popup.QueueFree));
 
 		var animationTween = CreateTween();
+		animationTween.SetSpeedScale((float)speed);
 		animationTween.SetParallel(true);
 		animationTween.TweenProperty(label, "scale", Vector3.One * 1.12f, 0.22)
 			.SetTrans(Tween.TransitionType.Back)
@@ -845,6 +884,7 @@ public partial class UnitView : Node3D
 			.SetEase(Tween.EaseType.In);
 
 		var wobbleTween = CreateTween();
+		wobbleTween.SetSpeedScale((float)speed);
 		wobbleTween.TweenProperty(label, "position", new Vector3(0.85f, 0f, 0f), 0.05)
 			.SetTrans(Tween.TransitionType.Back)
 			.SetEase(Tween.EaseType.Out);
@@ -920,7 +960,7 @@ public partial class UnitView : Node3D
 		return viewport;
 	}
 
-	public void PlayDeathExplosion()
+	public void PlayDeathExplosion(double speed = 1)
 	{
 		var scale = _type switch
 		{
@@ -942,11 +982,12 @@ public partial class UnitView : Node3D
 			OneShotParticles.PlaySmokeExplosion(
 				host,
 				worldPosition,
-				scale);
+				scale,
+				speed: speed);
 			return;
 		}
 
-		OneShotParticles.PlayShipDestruction(host, worldPosition, scale);
+		OneShotParticles.PlayShipDestruction(host, worldPosition, scale, speed: speed);
 		PresentationSfx.PlayWorldOneShot(
 			host,
 			worldPosition,
@@ -956,6 +997,7 @@ public partial class UnitView : Node3D
 
 	void HideHullForDeath()
 	{
+		_shotRecoil?.Stop();
 		StopMovementSound();
 		StopEngineOvercharge();
 		StopRamAnimation();
@@ -1092,7 +1134,7 @@ public partial class UnitView : Node3D
 
 	public const double EngineOverchargeSeconds = 0.8;
 
-	public void AnimateEngineOvercharge()
+	public void AnimateEngineOvercharge(double speed = 1)
 	{
 		StopEngineOvercharge();
 		var glow = new RamChargeEffect { Name = "EngineOverchargeGlow" };
@@ -1103,6 +1145,7 @@ public partial class UnitView : Node3D
 		sound.VolumeDb = -6f;
 		_overchargeSound = sound;
 		_overchargeTween = CreateTween();
+		_overchargeTween.SetSpeedScale((float)speed);
 		_overchargeTween.TweenMethod(Callable.From<float>(seconds =>
 			glow.SetCharge(seconds)), 0f, (float)RamChargeEffect.RevealSeconds, 0.45);
 		_overchargeTween.TweenInterval(0.1);
@@ -1119,6 +1162,7 @@ public partial class UnitView : Node3D
 			_overchargeTween = null;
 		}));
 		var fade = sound.CreateTween();
+		fade.SetSpeedScale((float)speed);
 		fade.TweenInterval(0.35);
 		fade.TweenMethod(Callable.From<float>(gain =>
 			sound.VolumeDb = -6f + Mathf.LinearToDb(Mathf.Max(gain, 0.0001f))), 1f, 0f, 0.8)
@@ -1144,7 +1188,7 @@ public partial class UnitView : Node3D
 		_overchargeSound = null;
 	}
 
-	public void AnimateTeleport(State destination)
+	public void AnimateTeleport(State destination, double speed = 1)
 	{
 		var departure = Position;
 		Sync(destination);
@@ -1163,10 +1207,11 @@ public partial class UnitView : Node3D
 			() => ApplyPose(arrival),
 			_shieldFaces.OfType<MeshInstance3D>()
 				.Where(face => face.Visible)
-				.SelectMany(face => face.GetChildren().OfType<MeshInstance3D>().Prepend(face)));
+				.SelectMany(face => face.GetChildren().OfType<MeshInstance3D>().Prepend(face)),
+			speed);
 	}
 
-	public void AnimateRam(State destination)
+	public void AnimateRam(State destination, double speed = 1)
 	{
 		StopMovementSound();
 		StopRamAnimation();
@@ -1189,12 +1234,14 @@ public partial class UnitView : Node3D
 		_ramLaunchSound = PresentationSfx.PlayWorldOneShot(this, Vector3.Zero, PresentationSfx.RamLaunchPath);
 		var engine = _ramLaunchSound;
 		var engineFade = engine.CreateTween();
+		engineFade.SetSpeedScale((float)speed);
 		engineFade.TweenInterval(buildup - 0.3);
 		engineFade.TweenMethod(Callable.From<float>(gain =>
 			engine.VolumeDb = Mathf.LinearToDb(Mathf.Max(gain, 0.0001f))), 1f, 0f, 0.8)
 			.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
 		engineFade.TweenCallback(Callable.From(engine.QueueFree));
 		_poseTween = CreateTween();
+		_poseTween.SetSpeedScale((float)speed);
 		_poseTween.TweenMethod(Callable.From<float>(seconds =>
 		{
 			charge.SetCharge(seconds);
@@ -1311,23 +1358,23 @@ public partial class UnitView : Node3D
 		}
 	}
 
-	public double AnimateProtectionDrone(State state, Vector3? launchOrigin)
+	public double AnimateProtectionDrone(State state, Vector3? launchOrigin, double speed = 1)
 	{
 		if (state.IsAlive && HasProtectionDrone(state))
 		{
 			var drone = EnsureProtectionDrone();
 			if (launchOrigin is { } origin)
 			{
-				drone.LaunchFrom(origin);
-				return ProtectionDroneView.FlightSeconds;
+				drone.LaunchFrom(origin, speed);
+				return ProtectionDroneView.FlightSeconds / speed;
 			}
 			drone.SnapToHover();
 			return 0;
 		}
 		if (!IsInstanceValid(_protectionDrone))
 			return 0;
-		_protectionDrone!.FadeOut();
-		return ProtectionDroneView.FadeSeconds;
+		_protectionDrone!.FadeOut(speed);
+		return ProtectionDroneView.FadeSeconds / speed;
 	}
 
 	private static bool HasProtectionDrone(State state) => state.Has<ProtectionDroneBuff>();
@@ -1353,17 +1400,17 @@ public partial class UnitView : Node3D
 		_protectionDrone = null;
 	}
 
-	public double AnimateShields(State state)
+	public double AnimateShields(State state, double speed = 1)
 	{
 		if (!state.IsAlive || VisualState != UnitVisualState.Live)
 			return 0;
-		if (!ApplyShields(state, animate: true))
+		if (!ApplyShields(state, animate: true, speed: speed))
 			return 0;
 
 		if (IsInstanceValid(_shieldHum))
 			_shieldHum!.QueueFree();
-		_shieldHum = PresentationSfx.PlayShieldChangeHum(this, ShieldChangeSeconds);
-		return ShieldChangeSeconds;
+		_shieldHum = PresentationSfx.PlayShieldChangeHum(this, ShieldChangeSeconds / speed);
+		return ShieldChangeSeconds / speed;
 	}
 
 	private void StopShieldAnimation()
@@ -1380,7 +1427,7 @@ public partial class UnitView : Node3D
 		_shieldHum = null;
 	}
 
-	private bool ApplyShields(State state, bool animate = false)
+	private bool ApplyShields(State state, bool animate = false, double speed = 1)
 	{
 		if (!animate)
 			StopShieldAnimation();
@@ -1457,6 +1504,7 @@ public partial class UnitView : Node3D
 					1f + amplitude * envelope * Mathf.Sin(Mathf.Tau * 14f * seconds));
 			});
 			var tween = CreateTween();
+			tween.SetSpeedScale((float)speed);
 			_shieldGlowTweens[index] = tween;
 			tween.SetTrans(Tween.TransitionType.Sine);
 			tween.SetEase(Tween.EaseType.InOut);

@@ -23,10 +23,10 @@ public partial class HazardBurstView : Node3D
 			sting.Cancel();
 	}
 
-	public void PlayStingShot(Coord origin, Coord destination, Coord dorsal) =>
-		PlayStingShot(WorldMapping.ToWorld(origin), destination, dorsal);
+	public void PlayStingShot(Coord origin, Coord destination, Coord dorsal, double speed = 1) =>
+		PlayStingShot(WorldMapping.ToWorld(origin), destination, dorsal, speed);
 
-	public void PlayStingShot(Vector3 start, Coord destination, Coord dorsal)
+	public void PlayStingShot(Vector3 start, Coord destination, Coord dorsal, double speed = 1)
 	{
 		var end = WorldMapping.ToWorld(destination);
 		if (start == end)
@@ -40,10 +40,10 @@ public partial class HazardBurstView : Node3D
 			Basis = new Basis(-direction, up, (-direction).Cross(up)),
 		};
 		AddChild(shot);
-		shot.Play();
+		shot.Play(speed);
 	}
 
-	public void PlayRodShot(Coord origin, Coord destination, Coord dorsal)
+	public void PlayRodShot(Coord origin, Coord destination, Coord dorsal, double speed = 1)
 	{
 		var start = WorldMapping.ToWorld(origin);
 		var end = WorldMapping.ToWorld(destination);
@@ -58,7 +58,7 @@ public partial class HazardBurstView : Node3D
 			Basis = new Basis(-direction, up, (-direction).Cross(up)),
 		};
 		AddChild(rod);
-		rod.Play();
+		rod.Play(speed);
 	}
 
 	public void PlayShotBurst(
@@ -83,12 +83,13 @@ public partial class HazardBurstView : Node3D
 		}
 	}
 
-	public double PlayVoidBomb(Coord origin, int radiusCells)
+	public double PlayVoidBomb(Coord origin, int radiusCells, double speed = 1)
 	{
 		return VoidBombEffect.Play(
 			this,
 			WorldMapping.ToWorld(origin),
-			radiusCells * WorldMapping.CellSize);
+			radiusCells * WorldMapping.CellSize,
+			speed);
 	}
 
 	public void PlayRadialBurst(

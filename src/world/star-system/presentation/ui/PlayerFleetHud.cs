@@ -15,6 +15,7 @@ public partial class PlayerFleetHud : MarginContainer
 	private const int ScrollStep = 161;
 
 	private readonly Dictionary<string, ShipPilot> _pilots = new(StringComparer.Ordinal);
+	private UiButton _fleetButton = null!;
 	private VBoxContainer _pilotColumn = null!;
 	private ScrollContainer _scroll = null!;
 	private Control _scrollUp = null!;
@@ -38,6 +39,7 @@ public partial class PlayerFleetHud : MarginContainer
 	/// <summary>Open engagement deployment; roster portraits drag into it while it is visible.</summary>
 	public DeploymentSlots? Deployment { get; set; }
 
+	public event Action? FleetInventoryRequested;
 	public event Action<string>? PilotSheetRequested;
 
 	public override void _Ready()
@@ -52,6 +54,16 @@ public partial class PlayerFleetHud : MarginContainer
 		var content = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
 		content.AddThemeConstantOverride("separation", 6);
 		margin.AddChild(content);
+
+		_fleetButton = new UiButton("", HudActionKind.Secondary)
+		{
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+		};
+		HudTooltipCard.SetTooltip(_fleetButton, "Open fleet inventory");
+		_fleetButton.SetVisual(UiButtonVisual.Technical);
+		_fleetButton.SizeOverride = new UiSizeOverride(Width: 200f);
+		_fleetButton.Pressed += () => FleetInventoryRequested?.Invoke();
+		content.AddChild(_fleetButton);
 
 		_scrollUp = HudCycleArrow.Create(
 			-1, ShipPilot.FrameSize, string.Empty, () => _scroll.ScrollVertical -= ScrollStep, vertical: true);
@@ -96,6 +108,10 @@ public partial class PlayerFleetHud : MarginContainer
 
 	public void Sync(State run)
 	{
+		_fleetButton.Disabled = !run.PilotRegistry.All.Any();
+		_fleetButton.Text =
+			$"FLEET · {run.GetFieldedShipIds().Count}/{RunPilotRegistry.MaxPilots}  "
+			+ $"[{GameInputBindings.Label("map_fleet_management")}]";
 
 		var rosterPilotIds = new HashSet<string>(StringComparer.Ordinal);
 		var index = 0;

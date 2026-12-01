@@ -80,6 +80,7 @@ public partial class BattleController : Node3D
 	private MoveRouteRibbonView _moveRouteRibbon = null!;
 	private MoveCandidateOutlineView _moveCandidateOutlines = null!;
 	private TargetOpportunityOverlay _targetOpportunityOverlay = null!;
+	private CanvasLayer _targetOpportunityLayer = null!;
 	private RelationshipGuideView _targetingGuide = null!;
 	private Node3D _movementAfterimages = null!;
 	private readonly List<MovementAfterimageView> _movementPathViews = [];
@@ -296,15 +297,15 @@ public partial class BattleController : Node3D
 		_abilityOrigins = new MovementAfterimageView { Name = "AbilityOrigins" };
 		_unitsRoot.AddChild(_abilityOrigins);
 
-		var opportunityLayer = new CanvasLayer
+		_targetOpportunityLayer = new CanvasLayer
 		{
 			Name = "TargetOpportunityLayer",
 			Layer = 20,
 		};
 		_targetOpportunityOverlay = new TargetOpportunityOverlay { Name = "TargetOpportunityOverlay" };
 		_targetOpportunityOverlay.Configure(_camera);
-		opportunityLayer.AddChild(_targetOpportunityOverlay);
-		AddChild(opportunityLayer);
+		_targetOpportunityLayer.AddChild(_targetOpportunityOverlay);
+		AddChild(_targetOpportunityLayer);
 
 		var hazardLayer = new CanvasLayer
 		{
@@ -321,6 +322,7 @@ public partial class BattleController : Node3D
 
 		_battleHud = new BattleHud { Name = "BattleHud" };
 		_battleHud.Build();
+		_camera.CameraObstructions = _battleHud.VisibleCameraObstructions;
 		_hazardProximityOverlay.Configure(_camera, _battleHud);
 		_battleHud.SetStrategicBattle(_strategicBattle);
 		_battleHud.TurnFlowBar.SetPortraitResolver(PortraitForUnit);
@@ -378,6 +380,12 @@ public partial class BattleController : Node3D
 			_asteroidBeltsView.ApplyChange);
 		_replayPlayer.TurnFlowIndexChanged += OnTurnFlowIndexChanged;
 		_replayPlayer.TurnFlowHandoffRequested = OnTurnFlowHandoffRequested;
+		var fastReplay = GameSettings.ReadBattleReplayFastForward();
+		_replayPlayer.PlaybackSpeed = fastReplay ? 1 : 0.5;
+		_battleHud.SetReplayFastForward(fastReplay);
+		_battleHud.ReplaySpeedSelected += OnReplaySpeedSelected;
+		_replayPlayer.PlaybackStarted += () => _battleHud.SetReplayControlsVisible(true);
+		_replayPlayer.PlaybackComplete += () => _battleHud.SetReplayControlsVisible(false);
 		AddChild(_replayPlayer);
 
 		_simulationTransition = new SimulationModeTransitionView
@@ -1002,7 +1010,16 @@ public partial class BattleController : Node3D
 	{
 		var globalIndex = TurnFlowTimeline.StartOfReplaySegment(
 			_turnFlowTimeline, _resolvedRoundActivations.Count, _currentTurnActivations.Count) + indexInTurn;
-		_battleHud.TurnFlowBar.AnimateHandoff(globalIndex, completed);
+		_battleHud.TurnFlowBar.AnimateHandoff(globalIndex, completed, _replayPlayer.CurrentPlaybackSpeed);
+	}
+
+	private void OnReplaySpeedSelected(bool fast)
+	{
+		_replayPlayer.PlaybackSpeed = fast ? 1 : 0.5;
+		_battleHud.SetReplayFastForward(fast);
+		var error = GameSettings.SaveBattleReplayFastForward(fast);
+		if (error != Error.Ok)
+			GD.PushError($"Could not save battle replay speed: {error}");
 	}
 
 	private void AnimateTurnFlowForPhaseTransition()
@@ -1264,6 +1281,8 @@ public partial class BattleController : Node3D
 		var desired = ShouldUseSimulationVisuals(phase);
 		if (desired == _requestedSimulationVisuals)
 		{
+			if (phase == EBattlePhase.Replaying && !_simulationVisualsEnabled)
+				ApplySimulationVisuals(false);
 			if (desired && !_simulationTransition.IsCapturing)
 				_cameraDirector.CompleteReturnControl(GetPlayerRenderedPosition());
 			return;
@@ -1312,6 +1331,10 @@ public partial class BattleController : Node3D
 	{
 		_simulationVisualsEnabled = enabled;
 		_battleHud.SetSimulationVisualsEnabled(enabled);
+		if (!enabled)
+			_battleHud.HideMountSelector();
+		_targetOpportunityLayer.Visible = enabled;
+		_moveGhost.SetSimulationVisualsEnabled(enabled);
 		_translator.SetMovementIsolationEnabled(enabled);
 		_moveCandidateOutlines.Apply(_currentFrame.IsolatedMoveCells, enabled && _currentFrame.ShowMovePreview
 			&& !_currentFrame.ShowOutcomeOverlay);
@@ -1325,7 +1348,9 @@ public partial class BattleController : Node3D
 			_currentFrame.PreviewUnitTeams,
 			_battle.PlayerId,
 			_currentFrame.RangeEnemy?.EnemyId);
-		ApplyTargetingGuide(_currentFrame);
+		ApplyEnemyRangeTether(_currentFrame);
+		if (enabled)
+			ApplyMountSelector(_currentFrame);
 	}
 
 	private void ApplyMountSelector(PresentationFrame frame)
@@ -1381,6 +1406,12 @@ public partial class BattleController : Node3D
 	private void ApplyEnemyRangeTether(PresentationFrame frame)
 	{
 		ApplyTargetingGuide(frame);
+		if (!_simulationVisualsEnabled)
+		{
+			_pickedTargetMarks.Apply([]);
+			_enemyRangeTether.Apply(null, null, 0);
+			return;
+		}
 		_pickedTargetMarks.Apply(
 			(frame.TargetPick?.PickedIds ?? [])
 				.Select(id => _battleView.UnitViews.GetValueOrDefault(id))
@@ -1536,10 +1567,6 @@ public partial class BattleController : Node3D
 			|| view.VisualState != UnitVisualState.Live
 			|| !view.IsVisibleInTree())
 			return null;
-
-		if (_currentFrame is not null && _currentFrame.FocusId == shipId
-			&& PilotSpeechHost.PortraitAnchor(_battleHud.CommandHud.PilotPortrait) is { } portrait)
-			return portrait;
 
 		var position = view.GlobalPosition + Vector3.Up * 2f;
 		if (_camera.IsPositionBehind(position))

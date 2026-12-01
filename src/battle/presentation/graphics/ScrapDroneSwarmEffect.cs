@@ -28,7 +28,8 @@ internal static class ScrapDroneAttackEffect
 		Node3D parent,
 		ScrapDroneSwarmAction swarm,
 		ReplayState replayState,
-		IReadOnlyDictionary<string, UnitView> unitViews)
+		IReadOnlyDictionary<string, UnitView> unitViews,
+		double speed = 1)
 	{
 		var firer = replayState.StateOf(swarm.ActorId);
 		var frame = BodyFrame.From(firer);
@@ -60,6 +61,7 @@ internal static class ScrapDroneAttackEffect
 			?? throw new InvalidOperationException($"Could not load scrap drone VFX '{AttackScenePath}'.");
 
 		var effect = _attackScene.Instantiate<ScrapDroneAttack>();
+		effect.PlaybackSpeed = (float)speed;
 		parent.AddChild(effect);
 		effect.Play(muzzle, worldForward, worldUp, hits, missEnd);
 		PresentationSfx.PlayWorldOneShot(parent, muzzle, PresentationSfx.ScrapDroneFirePath);

@@ -20,6 +20,7 @@ public partial class BattleHud : Node
 	public event Action? RestartRequested;
 	public event Action? MainMenuRequested;
 	public event Action<ESpatialOrientation?>? MountFaceHovered;
+	public event Action<bool>? ReplaySpeedSelected;
 
 	public BattleCommandHud CommandHud { get; private set; } = null!;
 	public TurnFlowBar TurnFlowBar { get; private set; } = null!;
@@ -31,6 +32,26 @@ public partial class BattleHud : Node
 	public bool IsMountSelectorOpen => _mountSelectorLayer.Visible;
 	public Rect2? TurnFlowTransitionRect =>
 		_turnFlowLayer.Layer > 90 && _turnFlowLayer.Visible ? TurnFlowBar.GetGlobalRect() : null;
+
+	public IReadOnlyList<Rect2> VisibleCameraObstructions()
+	{
+		var bounds = new List<Rect2>();
+		if (_topHud.Visible)
+		{
+			bounds.Add(_turnBadge.GetGlobalRect());
+			if (_controlHints.Visible)
+				bounds.Add(_controlHints.GetGlobalRect());
+		}
+		if (_turnFlowLayer.Visible)
+			bounds.Add(TurnFlowBar.GetGlobalRect());
+		if (_bottomHud.Visible)
+			bounds.AddRange(CommandHud.VisibleCameraObstructions());
+		if (_actionLogLayer.Visible)
+			bounds.Add(_actionLogPanel.GetGlobalRect());
+		if (_replayControlsLayer.Visible)
+			bounds.Add(_replayButtons.GetGlobalRect());
+		return bounds;
+	}
 
 	private bool _strategicBattle;
 
@@ -45,12 +66,18 @@ public partial class BattleHud : Node
 	private CanvasLayer _bottomHud = null!;
 	private BattleControlHints _controlHints = null!;
 	private bool _simulationVisualsEnabled;
+	private bool _hideForReplay;
+	private bool _hideForOutcome;
 	private bool _turnFlowTransitionActive;
 	private CanvasLayer _actionLogLayer = null!;
 	private MarginContainer _actionLogHost = null!;
 	private ActionLogPanel _actionLogPanel = null!;
 	private CanvasLayer _mountSelectorLayer = null!;
 	private MountFaceSelector _mountFaceSelector = null!;
+	private CanvasLayer _replayControlsLayer = null!;
+	private HBoxContainer _replayButtons = null!;
+	private Button _replayNormalButton = null!;
+	private Button _replayFastButton = null!;
 
 	public void Build()
 	{
@@ -154,6 +181,7 @@ public partial class BattleHud : Node
 
 		AddChild(_bottomHud);
 		BuildMountSelector();
+		BuildReplayControls();
 
 		_actionLogLayer = new CanvasLayer { Layer = 5 };
 		_actionLogHost = new MarginContainer
@@ -198,10 +226,82 @@ public partial class BattleHud : Node
 		_controlHints.Theme = battleTheme;
 	}
 
+	private void BuildReplayControls()
+	{
+		_replayControlsLayer = new CanvasLayer { Layer = 10, Visible = false };
+		var center = new CenterContainer
+		{
+			AnchorRight = 1f,
+			AnchorTop = 1f,
+			AnchorBottom = 1f,
+			OffsetTop = -56f,
+			OffsetBottom = -16f,
+			GrowHorizontal = Control.GrowDirection.Both,
+			GrowVertical = Control.GrowDirection.Begin,
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+			Theme = HudThemes.Load(HudThemeFamily.Debug),
+		};
+		_replayButtons = new HBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+		};
+		_replayButtons.AddThemeConstantOverride("separation", HudStyles.HalfMargin);
+		var group = new ButtonGroup();
+		Button CreateButton(string iconPath, string label, string tooltip)
+		{
+			var button = new Button
+			{
+				ThemeTypeVariation = "DebugButton",
+				CustomMinimumSize = new Vector2(label.Length == 0 ? 40f : 68f, 40f),
+				ExpandIcon = true,
+				Icon = GD.Load<Texture2D>(iconPath)
+					?? throw new InvalidOperationException($"Could not load replay control icon '{iconPath}'."),
+				Text = label,
+				ToggleMode = true,
+				ButtonGroup = group,
+			};
+			button.AddThemeColorOverride("icon_normal_color", HudStyles.AccentCyan);
+			button.AddThemeColorOverride("icon_hover_color", HudStyles.AccentCyan);
+			button.AddThemeColorOverride("icon_pressed_color", HudStyles.AccentCyan);
+			button.AddThemeColorOverride("icon_focus_color", HudStyles.AccentCyan);
+			HudTooltipCard.SetTooltip(button, tooltip);
+			return button;
+		}
+		_replayNormalButton = CreateButton("res://assets/ui/map/time-play.svg", "", "Normal replay speed");
+		_replayFastButton = CreateButton("res://assets/ui/map/time-fast-forward.svg", "2×", "2× replay speed");
+		_replayNormalButton.Pressed += () => ReplaySpeedSelected?.Invoke(false);
+		_replayFastButton.Pressed += () => ReplaySpeedSelected?.Invoke(true);
+		_replayButtons.AddChild(_replayNormalButton);
+		_replayButtons.AddChild(_replayFastButton);
+		center.AddChild(_replayButtons);
+		_replayControlsLayer.AddChild(center);
+		AddChild(_replayControlsLayer);
+	}
+
+	public void SetReplayControlsVisible(bool visible) => _replayControlsLayer.Visible = visible;
+
+	public void SetReplayFastForward(bool enabled)
+	{
+		_replayNormalButton.SetPressedNoSignal(!enabled);
+		_replayFastButton.SetPressedNoSignal(enabled);
+	}
+
 	public void SetSimulationVisualsEnabled(bool enabled)
 	{
 		_simulationVisualsEnabled = enabled;
-		_controlHints.Visible = enabled && _bottomHud.Visible;
+		_hideForReplay = !enabled;
+		UpdateHudVisibility();
+	}
+
+	private void UpdateHudVisibility()
+	{
+		var showBattleHud = !_hideForOutcome && !_hideForReplay;
+		_topHud.Visible = showBattleHud;
+		_bottomHud.Visible = showBattleHud;
+		_turnFlowLayer.Visible = !_hideForOutcome;
+		_actionLogLayer.Visible = showBattleHud && GameSettings.ShowActionLog;
+		_controlHints.Visible = showBattleHud && _simulationVisualsEnabled;
 	}
 
 	public void SetTurnFlowTransitionActive(bool active)
@@ -277,6 +377,8 @@ public partial class BattleHud : Node
 		Vector2 center,
 		IEnumerable<MountFaceSelectorOption> options)
 	{
+		if (_hideForReplay)
+			return;
 		_mountSelectorLayer.Visible = true;
 		_mountFaceSelector.ShowProjected(center, options);
 	}
@@ -309,6 +411,7 @@ public partial class BattleHud : Node
 		CommandHighlights highlights = default)
 	{
 		var hideHud = frame.ShowOutcomeOverlay;
+		_hideForOutcome = hideHud;
 		if (hideHud)
 			ClosePauseMenu();
 
@@ -317,14 +420,12 @@ public partial class BattleHud : Node
 			!hideHud && phase == EBattlePhase.PlayerTurn,
 			ref _planningVignetteTargetVisible,
 			ref _planningVignetteTween);
-		_topHud.Visible = !hideHud;
-		_turnFlowLayer.Visible = !hideHud;
+		UpdateHudVisibility();
 		_turnLabel.Text = BattleHudCopy.Turn(frame.TurnNumber);
 
 		var focusState = frame.FocusState;
 
 		_actionLogPanel.SetEntries(frame.ActionLogEntries);
-		_actionLogLayer.Visible = !hideHud && GameSettings.ShowActionLog;
 
 		VictoryOverlay.Visible = frame.ShowOutcomeOverlay;
 		if (frame.ShowOutcomeOverlay)
@@ -335,9 +436,7 @@ public partial class BattleHud : Node
 			VictoryOverlay.Sync(victorySummary, _strategicBattle, frame.Outcome);
 		}
 
-		_bottomHud.Visible = !hideHud;
 		_controlHints.Apply(frame);
-		_controlHints.Visible = _simulationVisualsEnabled && !hideHud;
 		if (hideHud)
 			return;
 

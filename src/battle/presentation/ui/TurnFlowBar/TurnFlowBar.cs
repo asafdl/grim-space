@@ -61,8 +61,8 @@ public sealed partial class TurnFlowBar : Control
 		UpdateTurnDividers();
 	}
 
-	public void AnimateHandoff(int index, Action? completed = null) =>
-		_carousel.AnimateHandoff(index, HandoffSeconds, completed);
+	public void AnimateHandoff(int index, Action? completed = null, double speed = 1) =>
+		_carousel.AnimateHandoff(index, HandoffSeconds / speed, completed);
 
 	private void UpdateTurnDividers()
 	{

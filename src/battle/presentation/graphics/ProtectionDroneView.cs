@@ -14,6 +14,7 @@ public partial class ProtectionDroneView : Node3D
 	private double _elapsed;
 	private double _flightElapsed = FlightSeconds;
 	private double _fadeElapsed = -1;
+	private double _speed = 1;
 
 	public void Attach(UnitView target, Vector3 offset)
 	{
@@ -30,8 +31,9 @@ public partial class ProtectionDroneView : Node3D
 		SnapToHover();
 	}
 
-	public void LaunchFrom(Vector3 origin)
+	public void LaunchFrom(Vector3 origin, double speed = 1)
 	{
+		_speed = speed;
 		_origin = origin;
 		_flightElapsed = 0;
 		GlobalPosition = origin;
@@ -46,8 +48,9 @@ public partial class ProtectionDroneView : Node3D
 		UpdatePose();
 	}
 
-	public void FadeOut()
+	public void FadeOut(double speed = 1)
 	{
+		_speed = speed;
 		if (_fadeElapsed < 0)
 			_fadeElapsed = 0;
 	}
@@ -55,12 +58,12 @@ public partial class ProtectionDroneView : Node3D
 	public override void _Process(double delta)
 	{
 		_elapsed += delta;
-		_flightElapsed = System.Math.Min(FlightSeconds, _flightElapsed + delta);
+		_flightElapsed = System.Math.Min(FlightSeconds, _flightElapsed + delta * _speed);
 		UpdatePose();
 		if (_fadeElapsed < 0)
 			return;
 
-		_fadeElapsed += delta;
+		_fadeElapsed += delta * _speed;
 		var fade = (float)System.Math.Min(1, _fadeElapsed / FadeSeconds);
 		foreach (var geometry in _geometry)
 			geometry.Transparency = fade;

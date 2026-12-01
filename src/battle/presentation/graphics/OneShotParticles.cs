@@ -54,17 +54,18 @@ internal static class OneShotParticles
 	private const double HullFragmentLifetime = 1.5;
 	private static readonly Color FragmentHeatColor = new(1f, 0.24f, 0.015f);
 
-	public static void PlayHitSparks(Node parent, Vector3 localPosition, Basis? localBasis = null)
-		=> PlaySparks(parent, localPosition, localBasis, ref _hitSparks, HitSparksPath);
+	public static void PlayHitSparks(Node parent, Vector3 localPosition, Basis? localBasis = null, double speed = 1)
+		=> PlaySparks(parent, localPosition, localBasis, ref _hitSparks, HitSparksPath, speed);
 
-	public static void PlayHullHitSparks(Node parent, Vector3 localPosition, Basis? localBasis = null)
-		=> PlaySparks(parent, localPosition, localBasis, ref _hullHitSparks, HullHitSparksPath);
+	public static void PlayHullHitSparks(Node parent, Vector3 localPosition, Basis? localBasis = null, double speed = 1)
+		=> PlaySparks(parent, localPosition, localBasis, ref _hullHitSparks, HullHitSparksPath, speed);
 
 	public static void PlayHullFragments(
 		Node host,
 		Transform3D worldTransform,
 		float hullSize,
-		int hullDamage)
+		int hullDamage,
+		double speed = 1)
 	{
 		if (hullDamage <= 0)
 			throw new ArgumentOutOfRangeException(nameof(hullDamage), "Hull damage must be positive.");
@@ -109,6 +110,7 @@ internal static class OneShotParticles
 				RandomRange(-Mathf.Pi, Mathf.Pi));
 
 			var heat = burst.CreateTween().SetParallel();
+			heat.SetSpeedScale((float)speed);
 			foreach (var mesh in meshes)
 			{
 				PresentationLayers.MarkWorld(mesh);
@@ -140,6 +142,7 @@ internal static class OneShotParticles
 				.Normalized();
 			var spin = new Vector3(RandomRange(-8f, 8f), RandomRange(-8f, 8f), RandomRange(-8f, 8f));
 			var motion = burst.CreateTween().SetParallel();
+			motion.SetSpeedScale((float)speed);
 			motion.TweenProperty(pivot, "position", direction * RandomRange(1.4f, 2.8f), HullFragmentLifetime);
 			motion.TweenProperty(pivot, "rotation", pivot.Rotation + spin, HullFragmentLifetime);
 			foreach (var mesh in meshes)
@@ -148,6 +151,7 @@ internal static class OneShotParticles
 		}
 
 		var cleanup = burst.CreateTween();
+		cleanup.SetSpeedScale((float)speed);
 		cleanup.TweenInterval(HullFragmentLifetime);
 		cleanup.TweenCallback(Callable.From(burst.QueueFree));
 	}
@@ -157,12 +161,14 @@ internal static class OneShotParticles
 		Vector3 localPosition,
 		Basis? localBasis,
 		ref PackedScene? packedScene,
-		string scenePath)
+		string scenePath,
+		double speed)
 	{
 		packedScene ??= GD.Load<PackedScene>(scenePath)
 			?? throw new InvalidOperationException($"Could not load hit sparks VFX '{scenePath}'.");
 
 		var particles = packedScene.Instantiate<GpuParticles3D>();
+		particles.SpeedScale = (float)speed;
 		particles.Position = localPosition;
 		if (localBasis is { } basis)
 		{
@@ -181,23 +187,25 @@ internal static class OneShotParticles
 		Vector3 worldPosition,
 		float scale,
 		int debrisCount = 10,
-		float boomScale = BoomScale)
+		float boomScale = BoomScale,
+		double speed = 1)
 	{
 		if (debrisCount <= 0)
 			throw new ArgumentOutOfRangeException(nameof(debrisCount), debrisCount, "Debris count must be positive.");
 
-		PlaySmokeExplosion(host, worldPosition, scale, boomScale);
-		PlayWreckage(host, worldPosition, scale, debrisCount);
+		PlaySmokeExplosion(host, worldPosition, scale, boomScale, speed);
+		PlayWreckage(host, worldPosition, scale, debrisCount, speed);
 	}
 
 	public static void PlaySmokeExplosion(
 		Node host,
 		Vector3 worldPosition,
 		float scale,
-		float boomScale = BoomScale)
+		float boomScale = BoomScale,
+		double speed = 1)
 	{
-		PlaySmokeCloud(host, worldPosition, scale);
-		PlayBoomText(host, worldPosition, scale * boomScale);
+		PlaySmokeCloud(host, worldPosition, scale, speed);
+		PlayBoomText(host, worldPosition, scale * boomScale, speed);
 	}
 
 	/// <param name="host">Scene node that outlives the dying unit (e.g. battle units root).</param>
@@ -276,7 +284,7 @@ internal static class OneShotParticles
 		cleanupTween.TweenCallback(Callable.From(effect.QueueFree));
 	}
 
-	private static void PlaySmokeCloud(Node host, Vector3 worldPosition, float scale)
+	private static void PlaySmokeCloud(Node host, Vector3 worldPosition, float scale, double speed)
 	{
 		var root = new Node3D { Name = "ShipDeathSmoke" };
 		host.AddChild(root);
@@ -296,10 +304,11 @@ internal static class OneShotParticles
 				exit,
 				DeathSmokeColor,
 				puffScale,
-				DeathSmokeLifetime);
+				DeathSmokeLifetime / speed);
 		}
 
 		var cleanup = root.CreateTween();
+		cleanup.SetSpeedScale((float)speed);
 		cleanup.TweenInterval(DeathSmokeLifetime);
 		cleanup.TweenCallback(Callable.From(root.QueueFree));
 	}
@@ -307,7 +316,8 @@ internal static class OneShotParticles
 	private static void PlayBoomText(
 		Node host,
 		Vector3 worldPosition,
-		float scale)
+		float scale,
+		double speed)
 	{
 		var effect = new Node3D
 		{
@@ -317,9 +327,10 @@ internal static class OneShotParticles
 		effect.TopLevel = true;
 		effect.GlobalPosition = worldPosition;
 		var text = AddBoomText(effect, scale);
-		AnimateBoomText(effect, text);
+		AnimateBoomText(effect, text, speed);
 
 		var cleanup = effect.CreateTween();
+		cleanup.SetSpeedScale((float)speed);
 		cleanup.TweenInterval(BoomFadeStart + BoomFadeSeconds);
 		cleanup.TweenCallback(Callable.From(effect.QueueFree));
 	}
@@ -370,12 +381,14 @@ internal static class OneShotParticles
 
 	private static void AnimateBoomText(
 		Node3D effect,
-		MeshInstance3D text)
+		MeshInstance3D text,
+		double speed)
 	{
 		var fullScale = text.Scale;
 		text.Scale = fullScale * 0.82f;
 
 		var tween = effect.CreateTween();
+		tween.SetSpeedScale((float)speed);
 		tween.TweenInterval(BoomAppearDelay);
 		tween.TweenProperty(
 			text,
@@ -404,7 +417,8 @@ internal static class OneShotParticles
 		Node host,
 		Vector3 worldPosition,
 		float scale,
-		int debrisCount)
+		int debrisCount,
+		double speed)
 	{
 		_wreckageModels ??= WreckageModelPaths
 			.Select(path => GD.Load<PackedScene>(path)
@@ -438,6 +452,7 @@ internal static class OneShotParticles
 				+ RandomDirection() * RandomRange(0.4f, 1.1f) * scale;
 			var rotation = fragment.Rotation + RandomDirection() * RandomRange(6f, 13f);
 			var movement = wreckage.CreateTween();
+			movement.SetSpeedScale((float)speed);
 			movement.TweenProperty(fragment, "position", start + drift, duration)
 				.SetTrans(Tween.TransitionType.Quart)
 				.SetEase(Tween.EaseType.Out);
@@ -452,6 +467,7 @@ internal static class OneShotParticles
 				continue;
 
 			var fade = wreckage.CreateTween();
+			fade.SetSpeedScale((float)speed);
 			fade.TweenInterval(duration - WreckageFadeSeconds);
 			fade.TweenProperty(meshes[0], "transparency", 1f, WreckageFadeSeconds);
 			foreach (var mesh in meshes.Skip(1))
@@ -459,6 +475,7 @@ internal static class OneShotParticles
 		}
 
 		var cleanup = wreckage.CreateTween();
+		cleanup.SetSpeedScale((float)speed);
 		cleanup.TweenInterval(WreckageLifetimeSeconds);
 		cleanup.TweenCallback(Callable.From(wreckage.QueueFree));
 	}

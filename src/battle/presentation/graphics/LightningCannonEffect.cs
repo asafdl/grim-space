@@ -50,6 +50,7 @@ public partial class LightningCannonEffect : Node3D
 	private float _startDelay;
 	private float _strikeSeconds = StrikeSeconds;
 	private float _lifetimeSeconds = LifetimeSeconds;
+	private float _speed = 1f;
 	private Vector3 _chargeSoundPosition;
 	private Node3D _soundParent = null!;
 
@@ -89,7 +90,8 @@ public partial class LightningCannonEffect : Node3D
 		float cellSize,
 		float strikeSeconds = StrikeSeconds,
 		float lifetimeSeconds = LifetimeSeconds,
-		float startDelay = 0f)
+		float startDelay = 0f,
+		float speed = 1f)
 	{
 		ArgumentNullException.ThrowIfNull(points);
 		if (points.Count < 2)
@@ -112,7 +114,8 @@ public partial class LightningCannonEffect : Node3D
 			reach,
 			strikeSeconds,
 			lifetimeSeconds,
-			startDelay);
+			startDelay,
+			speed);
 	}
 
 	/// <summary>
@@ -138,7 +141,8 @@ public partial class LightningCannonEffect : Node3D
 		float reach,
 		float strikeSeconds,
 		float lifetimeSeconds,
-		float startDelay = 0f)
+		float startDelay = 0f,
+		float speed = 1f)
 	{
 		_model ??= GD.Load<PackedScene>(ModelPath)
 			?? throw new InvalidOperationException(
@@ -149,6 +153,7 @@ public partial class LightningCannonEffect : Node3D
 			_startDelay = Mathf.Max(0f, startDelay),
 			_strikeSeconds = strikeSeconds,
 			_lifetimeSeconds = lifetimeSeconds + Mathf.Max(0f, startDelay),
+			_speed = speed,
 			_chargeSoundPosition = origin,
 			_soundParent = parent,
 		};
@@ -318,7 +323,7 @@ public partial class LightningCannonEffect : Node3D
 		if (_startDelay <= 0f)
 			PlayChargeSound();
 		else
-			GetTree().CreateTimer(_startDelay).Timeout += PlayChargeSound;
+			GetTree().CreateTimer(_startDelay / _speed).Timeout += PlayChargeSound;
 	}
 
 	private void PlayChargeSound() =>
@@ -329,7 +334,7 @@ public partial class LightningCannonEffect : Node3D
 
 	public override void _Process(double delta)
 	{
-		_elapsed += (float)delta;
+		_elapsed += (float)delta * _speed;
 		if (_elapsed >= _lifetimeSeconds)
 		{
 			QueueFree();

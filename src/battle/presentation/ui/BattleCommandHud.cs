@@ -84,6 +84,19 @@ public sealed partial class BattleCommandHud : Control
 	public VBoxContainer ResourceMeters { get; }
 	public BattleStatusBar StatusBar { get; }
 
+	public IReadOnlyList<Rect2> VisibleCameraObstructions()
+	{
+		var bounds = new List<Rect2>
+		{
+			_console.GetGlobalRect(),
+			_shieldBar.GetGlobalRect(),
+			ResourceMeters.GetGlobalRect(),
+		};
+		if (StatusBar.Visible)
+			bounds.Add(StatusBar.GetGlobalRect());
+		return bounds;
+	}
+
 	public BattleCommandHud()
 	{
 		MouseFilter = MouseFilterEnum.Ignore;

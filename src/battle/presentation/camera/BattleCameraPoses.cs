@@ -83,7 +83,8 @@ internal static class BattleCameraPoses
 		float aspect,
 		in OrbitLimits limits,
 		IReadOnlyList<Vector3>? priorityPoints = null,
-		Func<Vector3, IReadOnlyList<Vector3>, int>? countOccluded = null)
+		Func<Vector3, IReadOnlyList<Vector3>, int>? countOccluded = null,
+		Rect2? usableScreen = null)
 	{
 		ArgumentNullException.ThrowIfNull(points);
 		if (points.Count == 0)
@@ -132,13 +133,13 @@ internal static class BattleCameraPoses
 			};
 			var direction = candidate.Offset();
 			var included = priorityPoints.Distinct().ToList();
-			var (center, requiredDistance) = Fit(included, candidate, verticalFovDegrees, aspect, minDistance);
+			var (center, requiredDistance) = Fit(included, candidate, verticalFovDegrees, aspect, minDistance, usableScreen, limits.MaxDistance);
 			var priorityDistance = requiredDistance;
 			var comfortLimit = MathF.Max(OverviewComfortDistance, priorityDistance);
 			foreach (var point in additionalPoints)
 			{
 				included.Add(point);
-				var expanded = Fit(included, candidate, verticalFovDegrees, aspect, minDistance);
+				var expanded = Fit(included, candidate, verticalFovDegrees, aspect, minDistance, usableScreen, limits.MaxDistance);
 				if (expanded.Distance > comfortLimit)
 				{
 					included.RemoveAt(included.Count - 1);
@@ -202,23 +203,18 @@ internal static class BattleCameraPoses
 	}
 
 	private static (Vector3 Center, float Distance) Fit(
-		IReadOnlyList<Vector3> ships, OrbitPose pose, float verticalFovDegrees, float aspect, float minDistance)
+		IReadOnlyList<Vector3> ships, OrbitPose pose, float verticalFovDegrees, float aspect, float minDistance,
+		Rect2? usableScreen = null, float maxDistance = float.PositiveInfinity)
 	{
+		if (usableScreen is { } screen)
+			return FitScreenRect(ships, pose, verticalFovDegrees, aspect, minDistance, maxDistance, screen);
+
 		var direction = pose.Offset().Normalized();
 		var right = Vector3.Up.Cross(direction).Normalized();
 		var up = direction.Cross(right).Normalized();
 		var verticalTan = MathF.Tan(Mathf.DegToRad(verticalFovDegrees) * 0.5f) * OverviewUsableScreen;
 		var horizontalTan = verticalTan * aspect;
-		var min = ships[0];
-		var max = ships[0];
-		foreach (var point in ships)
-		{
-			if (!float.IsFinite(point.X) || !float.IsFinite(point.Y) || !float.IsFinite(point.Z))
-				throw new ArgumentException("Ship positions must be finite.", nameof(ships));
-			min = new Vector3(MathF.Min(min.X, point.X), MathF.Min(min.Y, point.Y), MathF.Min(min.Z, point.Z));
-			max = new Vector3(MathF.Max(max.X, point.X), MathF.Max(max.Y, point.Y), MathF.Max(max.Z, point.Z));
-		}
-		var midpoint = (min + max) * 0.5f;
+		var midpoint = BoundingMidpoint(ships);
 		var distance = minDistance;
 		foreach (var point in ships)
 		{
@@ -228,6 +224,126 @@ internal static class BattleCameraPoses
 				(MathF.Abs(relative.Dot(up)) + OverviewShipPadding) / verticalTan));
 		}
 		return (midpoint, distance);
+	}
+
+	internal static Rect2 UnobstructedScreen(Rect2 viewport, IReadOnlyList<Rect2> obstructions)
+	{
+		var clipped = obstructions.Select(rect => viewport.Intersection(rect))
+			.Where(rect => rect.HasArea()).ToArray();
+		var edges = clipped.SelectMany(rect => new[] { rect.Position.X, rect.End.X })
+			.Append(viewport.Position.X).Append(viewport.End.X).Distinct().Order().ToArray();
+		var best = new Rect2();
+		var bestArea = 0f;
+		var bestCenterDistance = float.PositiveInfinity;
+		for (var left = 0; left < edges.Length - 1; left++)
+		for (var right = left + 1; right < edges.Length; right++)
+		{
+			var top = viewport.Position.Y;
+			var intervals = clipped.Where(rect => rect.Position.X < edges[right] && rect.End.X > edges[left])
+				.OrderBy(rect => rect.Position.Y);
+			foreach (var rect in intervals)
+			{
+				Consider(top, rect.Position.Y);
+				top = MathF.Max(top, rect.End.Y);
+			}
+			Consider(top, viewport.End.Y);
+
+			void Consider(float start, float end)
+			{
+				if (end <= start)
+					return;
+				var candidate = new Rect2(edges[left], start, edges[right] - edges[left], end - start);
+				var area = candidate.Size.X * candidate.Size.Y;
+				var centerDistance = candidate.GetCenter().DistanceSquaredTo(viewport.GetCenter());
+				if (area > bestArea || (area == bestArea && centerDistance < bestCenterDistance))
+				{
+					best = candidate;
+					bestArea = area;
+					bestCenterDistance = centerDistance;
+				}
+			}
+		}
+		if (bestArea <= 0f)
+			throw new InvalidOperationException("The battle HUD covers the entire viewport.");
+		return best;
+	}
+
+	private static (Vector3 Center, float Distance) FitScreenRect(
+		IReadOnlyList<Vector3> ships, OrbitPose pose, float verticalFovDegrees, float aspect,
+		float minDistance, float maxDistance, Rect2 screen)
+	{
+		if (!screen.HasArea() || screen.Position.X < 0f || screen.Position.Y < 0f
+			|| screen.End.X > 1f || screen.End.Y > 1f)
+			throw new ArgumentException("Usable screen must be a non-empty normalized viewport rectangle.", nameof(screen));
+
+		var direction = pose.Offset().Normalized();
+		var right = Vector3.Up.Cross(direction).Normalized();
+		var up = direction.Cross(right).Normalized();
+		var inset = screen.Size * ((1f - OverviewUsableScreen) * 0.5f);
+		screen = new Rect2(screen.Position + inset, screen.Size - 2f * inset);
+		var verticalTan = MathF.Tan(Mathf.DegToRad(verticalFovDegrees) * 0.5f);
+		var left = (2f * screen.Position.X - 1f) * verticalTan * aspect;
+		var rightEdge = (2f * screen.End.X - 1f) * verticalTan * aspect;
+		var bottom = (1f - 2f * screen.End.Y) * verticalTan;
+		var top = (1f - 2f * screen.Position.Y) * verticalTan;
+		var midpoint = BoundingMidpoint(ships);
+		var distance = minDistance;
+		foreach (var a in ships)
+		{
+			var relativeA = a - midpoint;
+			var depthA = relativeA.Dot(direction);
+			distance = MathF.Max(distance, depthA + 0.001f);
+			foreach (var b in ships)
+			{
+				var relativeB = b - midpoint;
+				var depthB = relativeB.Dot(direction);
+				distance = MathF.Max(distance,
+					(relativeA.Dot(right) - relativeB.Dot(right) + 2f * OverviewShipPadding
+						+ rightEdge * depthA - left * depthB) / (rightEdge - left));
+				distance = MathF.Max(distance,
+					(relativeA.Dot(up) - relativeB.Dot(up) + 2f * OverviewShipPadding
+						+ top * depthA - bottom * depthB) / (top - bottom));
+			}
+		}
+
+		if (distance > maxDistance)
+		{
+			var centered = midpoint
+				- right * ((left + rightEdge) * 0.5f * maxDistance)
+				- up * ((bottom + top) * 0.5f * maxDistance);
+			return (centered, distance);
+		}
+
+		var minX = float.NegativeInfinity;
+		var maxX = float.PositiveInfinity;
+		var minY = float.NegativeInfinity;
+		var maxY = float.PositiveInfinity;
+		foreach (var point in ships)
+		{
+			var relative = point - midpoint;
+			var depth = distance - relative.Dot(direction);
+			var x = relative.Dot(right);
+			var y = relative.Dot(up);
+			minX = MathF.Max(minX, x + OverviewShipPadding - rightEdge * depth);
+			maxX = MathF.Min(maxX, x - OverviewShipPadding - left * depth);
+			minY = MathF.Max(minY, y + OverviewShipPadding - top * depth);
+			maxY = MathF.Min(maxY, y - OverviewShipPadding - bottom * depth);
+		}
+		return (midpoint + right * ((minX + maxX) * 0.5f) + up * ((minY + maxY) * 0.5f), distance);
+	}
+
+	private static Vector3 BoundingMidpoint(IReadOnlyList<Vector3> ships)
+	{
+		var min = ships[0];
+		var max = ships[0];
+		foreach (var point in ships)
+		{
+			if (!float.IsFinite(point.X) || !float.IsFinite(point.Y) || !float.IsFinite(point.Z))
+				throw new ArgumentException("Ship positions must be finite.", nameof(ships));
+			min = new Vector3(MathF.Min(min.X, point.X), MathF.Min(min.Y, point.Y), MathF.Min(min.Z, point.Z));
+			max = new Vector3(MathF.Max(max.X, point.X), MathF.Max(max.Y, point.Y), MathF.Max(max.Z, point.Z));
+		}
+		return (min + max) * 0.5f;
 	}
 
 	private static Vector3 ToVector(Coord coord) =>

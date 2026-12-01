@@ -12,15 +12,15 @@ public partial class RamChargeEffect : Node3D
 	private readonly List<MeshInstance3D> _strokes = [];
 	private readonly List<MeshInstance3D> _exhaust = [];
 
-	public void Build(Aabb bounds)
+	public void Build(Aabb bounds, Color? tint = null)
 	{
 		var center = bounds.GetCenter();
 		var material = new StandardMaterial3D
 		{
 			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-			AlbedoColor = new Color(1.4f, 2.2f, 2.8f),
+			AlbedoColor = tint is { } color ? color * 3f : new Color(1.4f, 2.2f, 2.8f),
 			EmissionEnabled = true,
-			Emission = new Color(0.5f, 0.8f, 1f),
+			Emission = tint ?? new Color(0.5f, 0.8f, 1f),
 			EmissionEnergyMultiplier = 2f,
 		};
 		for (var i = 0; i < 6; i++)
@@ -49,7 +49,7 @@ public partial class RamChargeEffect : Node3D
 			AddChild(stroke);
 			_strokes.Add(stroke);
 		}
-		BuildExhaust(bounds, subtle: false);
+		BuildExhaust(bounds, subtle: false, tint);
 		SetCharge(0);
 	}
 
@@ -59,7 +59,7 @@ public partial class RamChargeEffect : Node3D
 		SetCharge(0);
 	}
 
-	private void BuildExhaust(Aabb bounds, bool subtle)
+	private void BuildExhaust(Aabb bounds, bool subtle, Color? tint = null)
 	{
 		var center = bounds.GetCenter();
 		foreach (var side in new[] { -1f, 1f })
@@ -78,7 +78,11 @@ public partial class RamChargeEffect : Node3D
 				MaterialOverride = new StandardMaterial3D
 				{
 					ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-					AlbedoColor = subtle ? new Color(2.2f, 0.85f, 0.12f) : new Color(0.4f, 1.8f, 3f),
+					AlbedoColor = tint is { } color ? color * 3f
+						: subtle ? new Color(2.2f, 0.85f, 0.12f) : new Color(0.4f, 1.8f, 3f),
+					EmissionEnabled = tint.HasValue,
+					Emission = tint ?? Colors.Black,
+					EmissionEnergyMultiplier = 2f,
 				},
 				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 			};

@@ -10,6 +10,7 @@ public partial class HighVelocityRodEffect : Node3D
 	public const double ImpactSeconds = ChargeSeconds + RevealSeconds;
 	public float ShaftLength { get; set; } = 3.24f;
 	private Tween? _animation;
+	private double _speed = 1;
 	private AudioStreamPlayer3D? _fireSound;
 	private Sprite3D? _ping;
 	private ImageTexture? _brightPingTexture;
@@ -39,6 +40,7 @@ public partial class HighVelocityRodEffect : Node3D
 			+ camera.GlobalBasis.Y * 0.65f;
 		_ping = sprite;
 		var pop = sprite.CreateTween();
+		pop.SetSpeedScale((float)_speed);
 		pop.TweenProperty(sprite, "scale", Vector3.One, 0.08)
 			.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
 		pop.TweenInterval(0.25);
@@ -92,12 +94,14 @@ public partial class HighVelocityRodEffect : Node3D
 			material.SetShaderParameter("reveal", Mathf.Clamp(progress, 0, 1));
 	}
 
-	public void Play()
+	public void Play(double speed = 1)
 	{
+		_speed = speed;
 		_animation?.Kill();
 		SetRodReveal(0);
 		SetFlareGlow(0);
 		_animation = CreateTween();
+		_animation.SetSpeedScale((float)speed);
 		_animation.TweenMethod(Callable.From<float>(SetFlareGlow), 0f, 1f, ChargeSeconds)
 			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
 		_animation.TweenCallback(Callable.From(() =>

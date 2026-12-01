@@ -13,6 +13,71 @@ public sealed class BattleCameraOverviewTests
 	private static readonly OrbitLimits Limits = new(8f, 80f, -1.5f, 1.5f);
 	private static readonly OrbitPose Source = new() { Distance = 22f };
 
+	[Fact]
+	public void UnobstructedScreen_ExcludesVisiblePanelsAndClipsThemToViewport()
+	{
+		var viewport = new Rect2(0, 0, 1000, 800);
+		Rect2[] panels = [new(-10, -10, 1020, 110), new(800, 100, 250, 700), new(0, 700, 800, 150)];
+
+		var available = BattleCameraPoses.UnobstructedScreen(viewport, panels);
+
+		Assert.Equal(new Rect2(0, 100, 800, 600), available);
+	}
+
+	[Fact]
+	public void UnobstructedScreen_UsesTheWholeViewportWithoutPanels()
+	{
+		var viewport = new Rect2(10, 20, 1000, 800);
+
+		Assert.Equal(viewport, BattleCameraPoses.UnobstructedScreen(viewport, []));
+	}
+
+	[Fact]
+	public void Overview_WithZoomLimitKeepsThePivotNearTheBattle()
+	{
+		Vector3[] points = [new(-1000, 0, 0), new(1000, 0, 0)];
+		var screen = new Rect2(0, 0.1f, 0.4f, 0.8f);
+
+		var pose = BattleCameraPoses.Overview(points, Source, 55f, 16f / 9f, Limits, points, usableScreen: screen);
+
+		Assert.Equal(Limits.MaxDistance, pose.Distance);
+		Assert.True(pose.Pivot.Length() < 150f);
+	}
+
+	[Theory]
+	[InlineData(0.05f, 0.1f, 0.65f, 0.6f, 16f / 9f)]
+	[InlineData(0.25f, 0.2f, 0.7f, 0.65f, 4f / 3f)]
+	public void Overview_FitsPaddedShipsInsideAsymmetricUsableScreen(
+		float x, float y, float width, float height, float aspect)
+	{
+		Vector3[] points = [new(-8, -4, 3), new(7, 5, -6), new(1, 0, 8)];
+		var screen = new Rect2(x, y, width, height);
+
+		var pose = BattleCameraPoses.Overview(points, Source, 55f, aspect, Limits, points, usableScreen: screen);
+
+		Assert.True(pose.Distance < Limits.MaxDistance);
+		var direction = pose.Offset().Normalized();
+		var right = Vector3.Up.Cross(direction).Normalized();
+		var up = direction.Cross(right).Normalized();
+		var verticalTan = MathF.Tan(55f * MathF.PI / 360f);
+		var inset = screen.Size * 0.1f;
+		var paddedScreen = new Rect2(screen.Position + inset, screen.Size - 2f * inset);
+		foreach (var point in points)
+		{
+			var relative = point - pose.Pivot;
+			var depth = pose.Distance - relative.Dot(direction);
+			Assert.True(depth > 0);
+			var projectedX = 0.5f + relative.Dot(right) / (2f * depth * verticalTan * aspect);
+			var projectedY = 0.5f - relative.Dot(up) / (2f * depth * verticalTan);
+			var paddingX = 1f / (2f * depth * verticalTan * aspect);
+			var paddingY = 1f / (2f * depth * verticalTan);
+			Assert.True(projectedX - paddingX >= paddedScreen.Position.X - 0.0001f);
+			Assert.True(projectedX + paddingX <= paddedScreen.End.X + 0.0001f);
+			Assert.True(projectedY - paddingY >= paddedScreen.Position.Y - 0.0001f);
+			Assert.True(projectedY + paddingY <= paddedScreen.End.Y + 0.0001f);
+		}
+	}
+
 	[Theory]
 	[InlineData(0, 0, 1, 0, 1, 0)]
 	[InlineData(1, 0, 0, 0, 1, 0)]

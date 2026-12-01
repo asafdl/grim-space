@@ -24,6 +24,7 @@ public partial class TurnReplayPlayer : Node3D
 {
 	[Signal]
 	public delegate void PlaybackCompleteEventHandler();
+	public event Action? PlaybackStarted;
 	public event Action<int>? TurnFlowIndexChanged;
 	public Action<int, Action>? TurnFlowHandoffRequested { get; set; }
 
@@ -50,6 +51,9 @@ public partial class TurnReplayPlayer : Node3D
 	private int _flowCompletedCount;
 	private int _entryIndex;
 	private IAction? _currentAction;
+	private long? _firingBeatStarted;
+	private double _firingBeatSpeed = 1;
+	private double _playbackSpeed = 1;
 	private string? _activeActorId;
 
 	private int _turnNumber;
@@ -73,6 +77,16 @@ public partial class TurnReplayPlayer : Node3D
 
 	public bool IsPlaying { get; private set; }
 	public bool ItemDropSoundEnabled { get; set; } = true;
+	public double PlaybackSpeed
+	{
+		get => _playbackSpeed;
+		set
+		{
+			ReplayTiming.AtSpeed(1, value);
+			_playbackSpeed = value;
+		}
+	}
+	public double CurrentPlaybackSpeed => _clipContext.PlaybackSpeed;
 
 	/// <summary>Per-turn timing diagnostics; off for decorative replays such as the menu backdrop.</summary>
 	public bool LogTimings { get; set; } = true;
@@ -124,6 +138,7 @@ public partial class TurnReplayPlayer : Node3D
 		Action<CameraInterest>? reportInterest = null,
 		Action<ImpactShakeScale>? reportImpactShake = null)
 	{
+		_firingBeatStarted = null;
 		ClearDropEffects();
 		_dropsByImpactIndex = new Dictionary<int, IReadOnlyList<BattleItemDropFact>>();
 		var replayState = new ReplayState(turnStart);
@@ -188,6 +203,7 @@ public partial class TurnReplayPlayer : Node3D
 		_playbackTimer.Restart();
 		_phaseTimer.Restart();
 		IsPlaying = true;
+		PlaybackStarted?.Invoke();
 		EmitTurnFlowIndexChanged();
 		PlayNext();
 	}
@@ -205,13 +221,36 @@ public partial class TurnReplayPlayer : Node3D
 		};
 	}
 
+	private bool WaitForFiringRecovery()
+	{
+		if (_firingBeatStarted is not { } started)
+			return false;
+
+		if (_activeActorId is { } actorId && _unitViews.TryGetValue(actorId, out var view)
+			&& view.WaitForShotRecovery(PlayNext))
+			return true;
+
+		_firingBeatStarted = null;
+		var remaining = ReplayTiming.AtSpeed(
+			ReplayTiming.RemainingFiringBeat(Stopwatch.GetElapsedTime(started).TotalSeconds * _firingBeatSpeed),
+			_clipContext.PlaybackSpeed);
+		if (remaining <= 0)
+			return false;
+		ContinueAfter(remaining, PlayNext);
+		return true;
+	}
+
 	private void PlayNext()
 	{
 		if (_tearingDown || !IsInstanceValid(this))
 			return;
 
+		_clipContext.PlaybackSpeed = PlaybackSpeed;
 		while (_entryIndex < _history.Count)
 		{
+			if ((_history[_entryIndex] is IAction or Record<UnitActivationRoundPhase>)
+				&& WaitForFiringRecovery())
+				return;
 			var entry = _history[_entryIndex++];
 			var entryStart = Stopwatch.GetTimestamp();
 			switch (entry)
@@ -231,7 +270,8 @@ public partial class TurnReplayPlayer : Node3D
 					EmitTurnFlowIndexChanged();
 					if (_participants.GetValueOrDefault(round.UnitId) == ETeam.Enemy)
 					{
-						ContinueAfter(ReplayTiming.EnemyActivationHoldSeconds, PlayNext);
+						ContinueAfter(ReplayTiming.AtSpeed(
+							ReplayTiming.EnemyActivationHoldSeconds, _clipContext.PlaybackSpeed), PlayNext);
 						return;
 					}
 
@@ -259,7 +299,19 @@ public partial class TurnReplayPlayer : Node3D
 						.TakeWhile(entry => entry is IRecord)
 						.Cast<IRecord>()
 						.ToArray();
+					if (ReplayClipContext.IsFiringAction(action))
+					{
+						_firingBeatStarted = Stopwatch.GetTimestamp();
+						_firingBeatSpeed = _clipContext.PlaybackSpeed;
+					}
 					Clips.TryPlay(action, _clipContext, out var playback);
+					if (playback.Pauses && ReplayClipContext.ShotRecoilMount(action) is { } mount)
+						_unitViews[action.ActorId].AnimateShotRecoil(
+							mount, TrailColorFor(action.ActorId),
+							_clipContext.Pace / _clipContext.PlaybackSpeed);
+					if (action is not (HeadingTurnAction or RollAction)
+						&& !ReplayClipContext.PlaysDuringMovement(action))
+						_clipContext.PreviousMovementBeat = action;
 					_actionWorkMs += Stopwatch.GetElapsedTime(entryStart).TotalMilliseconds;
 					_actionCount++;
 					if (playback.Pauses)
@@ -333,7 +385,8 @@ public partial class TurnReplayPlayer : Node3D
 			}
 		}
 
-		Finish();
+		if (!WaitForFiringRecovery())
+			Finish();
 	}
 
 	private void EmitTurnFlowIndexChanged()
@@ -401,8 +454,8 @@ public partial class TurnReplayPlayer : Node3D
 		if (!_clipContext.UnitViews.TryGetValue(heal.TargetId, out var view))
 			return false;
 
-		view.AnimateShields(state);
-		view.PlayHealPopup(heal.ShieldRestored, heal.HullRestored);
+		view.AnimateShields(state, _clipContext.PlaybackSpeed);
+		view.PlayHealPopup(heal.ShieldRestored, heal.HullRestored, _clipContext.PlaybackSpeed);
 		_clipContext.ReportInterest?.Invoke(new CameraInterest(
 			UnitInterestPoints(_clipContext.ReplayState, heal.SourceId, heal.TargetId),
 			CameraImportance.Combat));
@@ -426,7 +479,7 @@ public partial class TurnReplayPlayer : Node3D
 			&& _clipContext.UnitViews.TryGetValue(drone.SourceId, out var source)
 				? source.GlobalPosition + Vector3.Up * 0.4f
 				: null;
-		var duration = view.AnimateProtectionDrone(state, origin);
+		var duration = view.AnimateProtectionDrone(state, origin, _clipContext.PlaybackSpeed);
 		if (duration <= 0)
 			return false;
 		_clipContext.ReportInterest?.Invoke(new CameraInterest(
@@ -447,7 +500,7 @@ public partial class TurnReplayPlayer : Node3D
 		if (!_clipContext.UnitViews.TryGetValue(shields.TargetId, out var view))
 			return false;
 
-		var duration = view.AnimateShields(state);
+		var duration = view.AnimateShields(state, _clipContext.PlaybackSpeed);
 		if (duration <= 0 || IsOwnManeuver(shields.TargetId))
 			return false;
 		_clipContext.ReportInterest?.Invoke(new CameraInterest(
@@ -496,23 +549,27 @@ public partial class TurnReplayPlayer : Node3D
 			ClearReplayMovementTrail(impact.TargetId);
 
 		if (state.IsAlive)
-			view.AnimateShields(state);
+			view.AnimateShields(state, _clipContext.PlaybackSpeed);
 		else
 			view.ShowPendingDeath(state);
 		view.PlayImpactSparks(
 			impact.ShieldDamage,
 			impact.HullDamage,
 			lightning: impact.Cause == EImpactCause.LightningCannonBurst,
-			impact.Face);
-		view.PlayDamagePopup(impact.ShieldDamage, impact.HullDamage);
+			impact.Face,
+			_clipContext.PlaybackSpeed);
+		view.PlayDamagePopup(impact.ShieldDamage, impact.HullDamage, _clipContext.PlaybackSpeed);
 
 		var died = !state.IsAlive;
 		if (died)
-			view.PlayDeathExplosion();
+			view.PlayDeathExplosion(_clipContext.PlaybackSpeed);
 
-		var pause = _clipContext.Seconds(died
-			? ReplayTiming.ImpactPauseSeconds + ReplayTiming.DeathExplosionSeconds
-			: ReplayTiming.ImpactPauseSeconds);
+		var firingElapsed = _firingBeatStarted is { } started
+			? Stopwatch.GetElapsedTime(started).TotalSeconds * _firingBeatSpeed
+			: 0;
+		var pause = ReplayTiming.AtSpeed(
+			ReplayTiming.ImpactPause(impact, _currentAction, firingElapsed, _clipContext.Pace),
+			_clipContext.PlaybackSpeed);
 
 		ContinueAfter(pause, () =>
 		{
@@ -560,7 +617,7 @@ public partial class TurnReplayPlayer : Node3D
 				drop.Item,
 				camera,
 				startDelaySeconds: CoreDropEffect.BattleStartDelaySeconds,
-				pace: _clipContext.Pace,
+				pace: _clipContext.Pace / _clipContext.PlaybackSpeed,
 				playSound: ItemDropSoundEnabled);
 		}
 	}

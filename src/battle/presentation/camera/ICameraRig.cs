@@ -7,6 +7,7 @@ public interface ICameraRig
 {
 	Vector3 Pivot { get; }
 	OrbitPose CurrentPose { get; }
+	(Rect2 Area, Vector2 ViewportSize) FramingArea { get; }
 	bool IsAutomationActive { get; }
 	Vector3? AutomationTarget { get; }
 

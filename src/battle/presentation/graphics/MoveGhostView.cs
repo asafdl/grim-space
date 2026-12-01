@@ -20,6 +20,7 @@ public sealed partial class MoveGhostView : Node3D
 	private readonly List<(EType Type, UnitView View)> _activePathViews = [];
 	private readonly Dictionary<EType, Queue<UnitView>> _freePathViews = [];
 	private Camera3D _camera = null!;
+	private CanvasLayer _orientationLayer = null!;
 	private MoveOrientationOverlay _orientationOverlay = null!;
 	private MultiMeshInstance3D _axisGuides = null!;
 
@@ -30,12 +31,12 @@ public sealed partial class MoveGhostView : Node3D
 
 	public override void _Ready()
 	{
-		var layer = new CanvasLayer { Layer = 20 };
+		_orientationLayer = new CanvasLayer { Layer = 20 };
 		_orientationOverlay = new MoveOrientationOverlay { Name = "OrientationOverlay" };
 		_orientationOverlay.Configure(_camera);
 		RollButton = _orientationOverlay.RollButton;
-		layer.AddChild(_orientationOverlay);
-		AddChild(layer);
+		_orientationLayer.AddChild(_orientationOverlay);
+		AddChild(_orientationLayer);
 		_axisGuides = CreateAxisGuides();
 		AddChild(_axisGuides);
 	}
@@ -83,6 +84,9 @@ public sealed partial class MoveGhostView : Node3D
 
 	public void SetHoldProgress(Coord? heading, float progress) =>
 		_orientationOverlay.SetHoldProgress(heading, progress);
+
+	public void SetSimulationVisualsEnabled(bool enabled) =>
+		_orientationLayer.Visible = enabled;
 
 	public void NudgeHeadingAttention() =>
 		_orientationOverlay.NudgeAttention();

@@ -21,7 +21,8 @@ public sealed class DetonateActionClip : IReplayClip
 
 		var duration = context.HazardBursts.PlayVoidBomb(
 			actor.Position,
-			blastRadius);
+			blastRadius,
+			context.PlaybackSpeed);
 
 		var deaths = VoidBombDetonationShake.CountDeaths(
 			detonate.ActorId,

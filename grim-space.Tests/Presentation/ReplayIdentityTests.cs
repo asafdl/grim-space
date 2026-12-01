@@ -4,6 +4,7 @@ using GrimSpace.Battle.Effects;
 using GrimSpace.Battle.Presentation;
 using GrimSpace.Battle.Presentation.Graphics;
 using GrimSpace.Battle.Presentation.Replay;
+using GrimSpace.Battle.Spatial;
 using GrimSpace.Battle.Units;
 using GrimSpace.Battle.World;
 using GrimSpace.Core.Actions;
@@ -18,6 +19,116 @@ namespace GrimSpace.Tests.Presentation;
 [BattleTestSuite]
 public sealed class ReplayIdentityTests
 {
+	[Theory]
+	[InlineData(0.5, 1.9)]
+	[InlineData(1.0, 0.95)]
+	public void RamPlaybackDurationTracksItsAnimationSpeed(double speed, double expected)
+	{
+		Assert.Equal(expected, ReplayTiming.AtSpeed(RamChargeEffect.DurationSeconds, speed), 6);
+	}
+
+	[Theory]
+	[InlineData(0)]
+	[InlineData(-1)]
+	public void ReplaySpeedMustBePositive(double speed)
+	{
+		Assert.Throws<ArgumentOutOfRangeException>(() => ReplayTiming.AtSpeed(1, speed));
+	}
+
+	[Theory]
+	[InlineData(ESpatialOrientation.Forward)]
+	[InlineData(ESpatialOrientation.Retro)]
+	[InlineData(ESpatialOrientation.Port)]
+	[InlineData(ESpatialOrientation.Starboard)]
+	[InlineData(ESpatialOrientation.Dorsal)]
+	[InlineData(ESpatialOrientation.Ventral)]
+	public void InstantShotRecoilUsesTheInstalledMount(ESpatialOrientation mount)
+	{
+		IAction[] shots =
+		[
+			new StingAction("source", mount),
+			new HighVelocityRodAction("source", mount),
+			new LightningCannonAction("source", mount),
+		];
+		foreach (var shot in shots)
+			Assert.Equal(mount, ReplayClipContext.ShotRecoilMount(shot));
+	}
+
+	[Fact]
+	public void RecoilExcludesGoopAndLaunchedUnits()
+	{
+		IAction[] actions =
+		[
+			new GoopGunAction("source", ESpatialOrientation.Forward, "goop"),
+			new ScrapDroneSwarmAction("source", ESpatialOrientation.Starboard),
+			new VoidBombAction("source", ESpatialOrientation.Retro, "bomb"),
+		];
+		foreach (var action in actions)
+			Assert.Null(ReplayClipContext.ShotRecoilMount(action));
+	}
+
+	[Theory]
+	[InlineData(ESpatialOrientation.Forward)]
+	[InlineData(ESpatialOrientation.Retro)]
+	[InlineData(ESpatialOrientation.Port)]
+	[InlineData(ESpatialOrientation.Starboard)]
+	[InlineData(ESpatialOrientation.Dorsal)]
+	[InlineData(ESpatialOrientation.Ventral)]
+	public void BrakingFramePointsRetroIntoRecoilEvenForARolledShip(ESpatialOrientation mount)
+	{
+		var original = new BodyFrame(Coord.Zero, new Coord(1, 0, 0),
+			new Coord(0, 0, -1), Coord.Zero - Coord.Up);
+		var braking = UnitFaceLocalGeometry.BrakingFrame(mount);
+		Coord ToWorld(Coord local) =>
+			original.Starboard * local.X + original.Dorsal * local.Y + original.Fore * local.Z;
+
+		Assert.Equal(Coord.Zero - original.Step(mount), ToWorld(Coord.Zero - braking.Fore));
+		Assert.Equal(1, Coord.Dot(braking.Fore, braking.Fore));
+		Assert.Equal(1, Coord.Dot(braking.Dorsal, braking.Dorsal));
+		Assert.Equal(1, Coord.Dot(braking.Starboard, braking.Starboard));
+		Assert.Equal(0, Coord.Dot(braking.Fore, braking.Dorsal));
+		Assert.Equal(Coord.Cross(braking.Dorsal, braking.Fore), braking.Starboard);
+		if (mount is ESpatialOrientation.Dorsal or ESpatialOrientation.Ventral)
+			Assert.Equal(mount == ESpatialOrientation.Dorsal ? Coord.Zero - original.Fore : original.Fore,
+				ToWorld(braking.Dorsal));
+		else
+			Assert.Equal(original.Dorsal, ToWorld(braking.Dorsal));
+	}
+
+	[Theory]
+	[InlineData(0.05, 1, 0.25)]
+	[InlineData(0.05, 1.6, 0.25)]
+	[InlineData(0.30, 1, 0)]
+	[InlineData(0.80, 1.6, 0)]
+	public void ShotRecoveryCompletesOneFiringBeatWithoutAddingToLongWeaponAnimations(
+		double elapsed, double pace, double expected)
+	{
+		var shot = new StingAction("source", ESpatialOrientation.Forward);
+		var impact = new ImpactFacts("source", "target", EImpactCause.Sting,
+			ESpatialOrientation.Forward, 1, 0, 10, 10);
+
+		Assert.Equal(expected, ReplayTiming.ImpactPause(impact, shot, elapsed, pace), 6);
+		Assert.Equal(expected, ReplayTiming.RemainingFiringBeat(elapsed), 6);
+	}
+
+	[Fact]
+	public void FiringRecoveryPreservesLethalAndUnrelatedImpactPauses()
+	{
+		var shot = new StingAction("source", ESpatialOrientation.Forward);
+		var impact = new ImpactFacts("source", "target", EImpactCause.Sting,
+			ESpatialOrientation.Forward, 0, 10, 0, 10);
+		const double pace = 1.6;
+
+		Assert.Equal((ReplayTiming.ImpactPauseSeconds + ReplayTiming.DeathExplosionSeconds) * pace,
+			ReplayTiming.ImpactPause(impact, shot, 0.05, pace), 6);
+		var hazard = impact with { Cause = EImpactCause.RamImpact, HullDamage = 1 };
+		Assert.Equal(ReplayTiming.ImpactPauseSeconds * pace,
+			ReplayTiming.ImpactPause(hazard, shot, 0.05, pace), 6);
+		var otherSource = hazard with { Cause = EImpactCause.Sting, SourceId = "other" };
+		Assert.Equal(ReplayTiming.ImpactPauseSeconds * pace,
+			ReplayTiming.ImpactPause(otherSource, shot, 0.05, pace), 6);
+	}
+
 	[Theory]
 	[InlineData(0, false, 0, false)]
 	[InlineData(0, true, 0, false)]

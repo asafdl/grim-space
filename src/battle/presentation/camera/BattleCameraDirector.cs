@@ -26,6 +26,10 @@ public sealed class BattleCameraDirector
 	private bool _barkFocus;
 	private Vector3? _preBarkPivot;
 	private bool _enemyHold;
+	private bool _overviewApplied;
+	private IReadOnlyList<Vector3>? _overviewPoints;
+	private IReadOnlyList<Vector3>? _overviewPriorityPoints;
+	private (Rect2 Area, Vector2 ViewportSize) _overviewFramingArea;
 	private OrbitPose? _preOverviewPose;
 	private bool _manualAfterOverview;
 	private bool _manualDuringPlayback;
@@ -115,9 +119,15 @@ public sealed class BattleCameraDirector
 			return null;
 
 		_enemyHold = true;
-		var target = _rig.CalculateOverview(points, priorityPoints ?? points);
+		_overviewPoints = points.ToArray();
+		_overviewPriorityPoints = (priorityPoints ?? points).ToArray();
+		_overviewFramingArea = _rig.FramingArea;
+		var target = _rig.CalculateOverview(_overviewPoints, _overviewPriorityPoints);
 		if (target is not { } pose)
+		{
+			_overviewApplied = true;
 			return null;
+		}
 
 		var duration = CameraTransition.Duration(_rig.CurrentPose, pose);
 		var shouldTween = tween && duration >= OverviewTransitionThreshold;
@@ -128,6 +138,7 @@ public sealed class BattleCameraDirector
 		{
 			if (generation != _overviewGeneration || _mode != CameraMode.Playback)
 				return;
+			_overviewApplied = true;
 			if (!_manualAfterOverview)
 				_preOverviewPose ??= _rig.CurrentPose;
 			if (shouldTween)
@@ -231,8 +242,24 @@ public sealed class BattleCameraDirector
 		if (_mode == CameraMode.Returning && !_rig.IsAutomationActive)
 			_mode = CameraMode.Manual;
 
-		if (_mode != CameraMode.Playback || _enemyHold)
+		if (_mode != CameraMode.Playback)
 			return;
+
+		if (_enemyHold)
+		{
+			if (!_overviewApplied || _manualAfterOverview || _overviewPoints is null || _overviewPriorityPoints is null)
+				return;
+			var framingArea = _rig.FramingArea;
+			if (framingArea == _overviewFramingArea)
+				return;
+			_overviewFramingArea = framingArea;
+			if (_rig.CalculateOverview(_overviewPoints, _overviewPriorityPoints) is { } pose)
+			{
+				_preOverviewPose ??= _rig.CurrentPose;
+				_rig.TweenFocusOn(pose.Pivot, pose.Distance, pose.Yaw, pose.Pitch, CombatInterestTween);
+			}
+			return;
+		}
 
 		if (_manualInputGraceRemaining > 0f)
 		{
@@ -282,6 +309,9 @@ public sealed class BattleCameraDirector
 	private void ClearEnemyFraming()
 	{
 		_enemyHold = false;
+		_overviewApplied = false;
+		_overviewPoints = null;
+		_overviewPriorityPoints = null;
 		_overviewTweenStarted = false;
 		EnemyOverviewNeedsFullTransition = false;
 	}

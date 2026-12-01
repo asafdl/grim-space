@@ -17,8 +17,9 @@ public sealed class ScrapDroneSwarmActionClip : IReplayClip
 			context.HazardBursts,
 			swarm,
 			context.ReplayState,
-			context.UnitViews);
+			context.UnitViews,
+			context.PlaybackSpeed);
 
-		return ClipPlayback.Pause(effect.ImpactSeconds);
+		return ClipPlayback.Pause(ReplayTiming.AtSpeed(effect.ImpactSeconds, context.PlaybackSpeed));
 	}
 }

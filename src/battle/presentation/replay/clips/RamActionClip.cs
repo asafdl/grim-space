@@ -19,7 +19,9 @@ public sealed class RamActionClip : IReplayClip
 
 		var impact = area.Cells.First();
 		state.Position = impact - state.Fore;
-		context.UnitViews[ram.ActorId].AnimateRam(state);
-		return ClipPlayback.Pause(RamChargeEffect.DurationSeconds);
+		var speed = context.PlaybackSpeed;
+		var duration = ReplayTiming.AtSpeed(RamChargeEffect.DurationSeconds, speed);
+		context.UnitViews[ram.ActorId].AnimateRam(state, speed);
+		return ClipPlayback.Pause(duration);
 	}
 }

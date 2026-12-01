@@ -10,6 +10,7 @@ public partial class Controller : Camera3D, ICameraRig
 	public event Action? ManualInputStarted;
 	public StringName HeldGestureModifierAction { get; set; } = "";
 	public Func<Vector3, IReadOnlyList<Vector3>, int>? OverviewOcclusion { get; set; }
+	public Func<IReadOnlyList<Rect2>>? CameraObstructions { get; set; }
 
 	private static readonly OrbitLimits Limits = new(
 		MinDistance: 8f,
@@ -39,9 +40,20 @@ public partial class Controller : Camera3D, ICameraRig
 	private Vector3 _impactShakeLocalOffset;
 	private Vector3? _automationTarget;
 	private Vector2 _cursorRestore;
+	private Rect2 _cachedViewport;
+	private Rect2 _cachedFramingArea;
+	private IReadOnlyList<Rect2>? _cachedObstructions;
 
 	public Vector3 Pivot => _pose.Pivot;
 	public OrbitPose CurrentPose => _pose;
+	public (Rect2 Area, Vector2 ViewportSize) FramingArea
+	{
+		get
+		{
+			var viewport = GetViewport().GetVisibleRect();
+			return (GetFramingArea(viewport), viewport.Size);
+		}
+	}
 	public float Distance => _pose.Distance;
 	public float Yaw => _pose.Yaw;
 	public float Pitch => _pose.Pitch;
@@ -110,7 +122,15 @@ public partial class Controller : Camera3D, ICameraRig
 		if (AreVisibleWithCurrentTransform(points, margin))
 			return false;
 
-		targetPivot = CapPivotShift(ComputeCentroid(points));
+		var viewport = GetViewport().GetVisibleRect();
+		var safeRect = SafeScreenRect(viewport, margin);
+		var screenOffset = (safeRect.GetCenter() - viewport.GetCenter()) / viewport.Size;
+		var verticalHalfSize = _pose.Distance * MathF.Tan(Mathf.DegToRad(Fov) * 0.5f);
+		var basis = new Basis(_rotation);
+		var target = ComputeCentroid(points)
+			- basis.X * (screenOffset.X * 2f * verticalHalfSize * viewport.Size.X / viewport.Size.Y)
+			+ basis.Y * (screenOffset.Y * 2f * verticalHalfSize);
+		targetPivot = CapPivotShift(target);
 		return (_pose.Pivot - targetPivot).LengthSquared() > PivotEpsilon * PivotEpsilon;
 	}
 
@@ -151,11 +171,20 @@ public partial class Controller : Camera3D, ICameraRig
 		if (_trailerActive)
 			return null;
 
-		var viewport = GetViewport().GetVisibleRect().Size;
-		if (viewport.X <= 0f || viewport.Y <= 0f)
+		var viewport = GetViewport().GetVisibleRect();
+		if (viewport.Size.X <= 0f || viewport.Size.Y <= 0f)
 			throw new InvalidOperationException("Cannot frame battle overview with an empty viewport.");
+		Rect2? usableScreen = null;
+		if (CameraObstructions is not null)
+		{
+			var safeRect = GetFramingArea(viewport);
+			usableScreen = new Rect2(
+				(safeRect.Position - viewport.Position) / viewport.Size,
+				safeRect.Size / viewport.Size);
+		}
 		var target = BattleCameraPoses.Overview(
-			points, _pose, Fov, viewport.X / viewport.Y, Limits, priorityPoints, OverviewOcclusion);
+			points, _pose, Fov, viewport.Size.X / viewport.Size.Y, Limits, priorityPoints, OverviewOcclusion,
+			usableScreen);
 		if (_pose.Pivot.DistanceSquaredTo(target.Pivot) <= PivotEpsilon * PivotEpsilon
 			&& Mathf.Abs(_pose.Distance - target.Distance) <= PivotEpsilon
 			&& Mathf.Abs(Mathf.AngleDifference(_pose.Yaw, target.Yaw)) <= 0.001f
@@ -691,11 +720,7 @@ public partial class Controller : Camera3D, ICameraRig
 				"Viewport margin must be below 0.5.");
 
 		var viewportRect = GetViewport().GetVisibleRect();
-		var inset = viewportRect.Size * margin;
-
-		var safeRect = new Rect2(
-			viewportRect.Position + inset,
-			viewportRect.Size - inset * 2f);
+		var safeRect = SafeScreenRect(viewportRect, margin);
 
 		foreach (var worldPoint in points)
 		{
@@ -709,6 +734,28 @@ public partial class Controller : Camera3D, ICameraRig
 		}
 
 		return true;
+	}
+
+	private Rect2 SafeScreenRect(Rect2 viewport, float margin)
+	{
+		var available = GetFramingArea(viewport);
+		var inset = available.Size * margin;
+		return new Rect2(available.Position + inset, available.Size - inset * 2f);
+	}
+
+	private Rect2 GetFramingArea(Rect2 viewport)
+	{
+		if (CameraObstructions is null)
+			return viewport;
+		var obstructions = CameraObstructions();
+		if (_cachedObstructions is null || _cachedViewport != viewport
+			|| !_cachedObstructions.SequenceEqual(obstructions))
+		{
+			_cachedFramingArea = BattleCameraPoses.UnobstructedScreen(viewport, obstructions);
+			_cachedViewport = viewport;
+			_cachedObstructions = obstructions.ToArray();
+		}
+		return _cachedFramingArea;
 	}
 
 	private Vector3 ComputeCentroid(IReadOnlyList<Vector3> points)

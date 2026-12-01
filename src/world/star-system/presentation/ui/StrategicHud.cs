@@ -75,6 +75,7 @@ public partial class StrategicHud : CanvasLayer
 		_contractStateSubscription =
 			_orchestrator.Subscribe<Record<ContractStateChanged>>(OnContractStateChanged);
 		_objectivesHud.DismissRequested += OnObjectiveDismissRequested;
+		_playerFleetHud.FleetInventoryRequested += OnFleetInventoryRequested;
 		_playerFleetHud.PilotSheetRequested += OnPilotSheetRequested;
 		_pilotSheet.SkillLearnRequested += OnPilotSkillLearnRequested;
 		_pilotSheet.DismissRequested += OnPilotDismissRequested;
@@ -99,6 +100,7 @@ public partial class StrategicHud : CanvasLayer
 	public override void _ExitTree()
 	{
 		_objectivesHud.DismissRequested -= OnObjectiveDismissRequested;
+		_playerFleetHud.FleetInventoryRequested -= OnFleetInventoryRequested;
 		_playerFleetHud.PilotSheetRequested -= OnPilotSheetRequested;
 		_pilotSheet.SkillLearnRequested -= OnPilotSkillLearnRequested;
 		_pilotSheet.DismissRequested -= OnPilotDismissRequested;
@@ -141,7 +143,29 @@ public partial class StrategicHud : CanvasLayer
 
 	public bool TryHandleInput(InputEvent @event)
 	{
+		if (@event.IsActionPressed("map_fleet_management", false, true))
+		{
+			if (_pilotSheet.IsOpen)
+				return false;
+
+			OnFleetInventoryRequested();
+			return true;
+		}
+
 		return _pilotSheet.TryHandleInput(@event);
+	}
+
+	private void OnFleetInventoryRequested()
+	{
+		var run = Session.Instance.Run;
+		var pilot = run.PilotRegistry.All.FirstOrDefault();
+		if (pilot is null)
+		{
+			GD.PushWarning("Unable to open fleet inventory with an empty pilot roster.");
+			return;
+		}
+
+		_pilotSheet.Open(run, pilot.Id, showInventory: true);
 	}
 
 	private void OnPilotSheetRequested(string pilotId) =>

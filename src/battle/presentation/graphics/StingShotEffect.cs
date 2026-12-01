@@ -11,10 +11,11 @@ public partial class StingShotEffect : Node3D
 	private Sprite3D _caption = null!;
 	private Tween? _animation;
 
-	public void Play()
+	public void Play(double speed = 1)
 	{
 		_animation?.Kill();
 		_animation = CreateTween();
+		_animation.SetSpeedScale((float)speed);
 		_animation.TweenInterval(ImpactSeconds);
 		_animation.TweenProperty(_material, "albedo_color", new Color("#f1763400"), FadeSeconds);
 		_animation.Parallel().TweenProperty(_caption, "modulate", Colors.Transparent, FadeSeconds);

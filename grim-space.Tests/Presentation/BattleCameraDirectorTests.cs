@@ -142,6 +142,56 @@ public sealed class BattleCameraDirectorTests
 	}
 
 	[Fact]
+	public void EnemyOverview_ReframesWhenTheHudChangesWithoutFollowingShipMovement()
+	{
+		var rig = new Rig { HasOverview = true, FramingArea = (new Rect2(0, 0, 100, 100), new Vector2(100, 100)) };
+		var director = new BattleCameraDirector(rig);
+		director.BeginPlayback();
+		director.PrepareEnemyOverview([Vector3.Zero])!.Invoke();
+		rig.FramingArea = (new Rect2(0, 0, 70, 100), new Vector2(100, 100));
+
+		director.Tick(0.1f, new Vector3(100, 0, 0));
+		director.Tick(0.1f, new Vector3(200, 0, 0));
+
+		Assert.Equal(2, rig.OverviewCalls);
+		Assert.NotNull(rig.TweenedFocus);
+	}
+
+	[Fact]
+	public void EnemyOverview_DoesNotReframeAfterManualInput()
+	{
+		var rig = new Rig { HasOverview = true, FramingArea = (new Rect2(0, 0, 100, 100), new Vector2(100, 100)) };
+		var director = new BattleCameraDirector(rig);
+		director.BeginPlayback();
+		director.PrepareEnemyOverview([Vector3.Zero])!.Invoke();
+		director.OnManualInputStarted();
+		rig.FramingArea = (new Rect2(0, 0, 70, 100), new Vector2(100, 100));
+
+		director.Tick(0.1f, Vector3.Zero);
+
+		Assert.Equal(1, rig.OverviewCalls);
+		Assert.Null(rig.TweenedFocus);
+	}
+
+	[Fact]
+	public void EnemyOverview_RespondsToHudChangesWhenTheInitialViewNeededNoMove()
+	{
+		var rig = new Rig { FramingArea = (new Rect2(0, 0, 100, 100), new Vector2(100, 100)) };
+		var director = new BattleCameraDirector(rig);
+		director.BeginPlayback();
+		Assert.Null(director.PrepareEnemyOverview([Vector3.Zero]));
+		rig.HasOverview = true;
+		rig.FramingArea = (new Rect2(0, 0, 70, 100), new Vector2(100, 100));
+
+		director.Tick(0.1f, Vector3.Zero);
+
+		Assert.NotNull(rig.TweenedFocus);
+		director.PrepareReturnControl();
+		director.CompleteReturnControl(Vector3.Right);
+		Assert.NotNull(rig.SnappedPose);
+	}
+
+	[Fact]
 	public void EnemyOverview_CanTweenToOverviewInsteadOfCutting()
 	{
 		var rig = new Rig { HasOverview = true };
@@ -427,6 +477,7 @@ public sealed class BattleCameraDirectorTests
 	private sealed class Rig : ICameraRig
 	{
 		public Vector3 Pivot { get; set; }
+		public (Rect2 Area, Vector2 ViewportSize) FramingArea { get; set; }
 		public bool IsAutomationActive { get; set; }
 		public Vector3? AutomationTarget { get; set; }
 		public bool OnScreen { get; set; } = true;

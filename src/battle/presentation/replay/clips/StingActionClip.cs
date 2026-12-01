@@ -23,7 +23,7 @@ public sealed class StingActionClip : IReplayClip
 		var end = area.Cells.MaxBy(cell => state.Position.ManhattanDistanceTo(cell));
 		var direction = end - state.Position;
 		var up = Coord.Dot(direction, state.Dorsal) != 0 ? state.Fore : state.Dorsal;
-		context.HazardBursts.PlayStingShot(state.Position, end, up);
-		return ClipPlayback.Pause(StingShotEffect.ImpactSeconds);
+		context.HazardBursts.PlayStingShot(state.Position, end, up, context.PlaybackSpeed);
+		return ClipPlayback.Pause(ReplayTiming.AtSpeed(StingShotEffect.ImpactSeconds, context.PlaybackSpeed));
 	}
 }

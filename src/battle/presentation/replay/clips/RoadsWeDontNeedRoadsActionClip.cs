@@ -21,7 +21,8 @@ public sealed class RoadsWeDontNeedRoadsActionClip : IReplayClip
 			throw new InvalidOperationException("Jump replay spec missing.");
 		state.Position = moved.To;
 		state.MountRuntimeFor(installed.Mount).CooldownRemaining = spec.CooldownTurns;
-		context.UnitViews[jump.ActorId].AnimateTeleport(state);
-		return ClipPlayback.Pause(PixelTeleportEffect.DurationSeconds);
+		var speed = context.PlaybackSpeed;
+		context.UnitViews[jump.ActorId].AnimateTeleport(state, speed);
+		return ClipPlayback.Pause(ReplayTiming.AtSpeed(PixelTeleportEffect.DurationSeconds, speed));
 	}
 }

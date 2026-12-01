@@ -23,8 +23,9 @@ public partial class GoopSprayEffect : Node3D
 	private static StandardMaterial3D? _material;
 	private Tween? _flight;
 	private Tween? _captionAnimation;
+	private double _speed = 1;
 
-	public static void Play(Node host, Vector3 sourceWorldPosition, Vector3 targetWorldPosition, ulong seed)
+	public static void Play(Node host, Vector3 sourceWorldPosition, Vector3 targetWorldPosition, ulong seed, double speed = 1)
 	{
 		ArgumentNullException.ThrowIfNull(host);
 		var travel = targetWorldPosition - sourceWorldPosition;
@@ -38,7 +39,7 @@ public partial class GoopSprayEffect : Node3D
 			up = Vector3.Right - direction * direction.Dot(Vector3.Right);
 		up = up.Normalized();
 		var arcHeight = Mathf.Min(distance * 0.09f, 0.65f);
-		var effect = new GoopSprayEffect { Name = "GoopSprayEffect" };
+		var effect = new GoopSprayEffect { Name = "GoopSprayEffect", _speed = speed };
 		host.AddChild(effect);
 		effect.TopLevel = true;
 		effect.GlobalPosition = sourceWorldPosition;
@@ -61,6 +62,7 @@ public partial class GoopSprayEffect : Node3D
 		}
 		var variation = (seed % 17) / 16f;
 		effect._flight = effect.CreateTween();
+		effect._flight.SetSpeedScale((float)speed);
 		effect._flight.TweenMethod(Callable.From<float>(progress =>
 		{
 			effect.GlobalPosition = sourceWorldPosition + travel * progress
@@ -100,6 +102,7 @@ public partial class GoopSprayEffect : Node3D
 		caption.GlobalTransform = new Transform3D(Basis.Identity.Scaled(Vector3.One * 0.75f),
 			target + Vector3.Up * 3.5f);
 		_captionAnimation = caption.CreateTween();
+		_captionAnimation.SetSpeedScale((float)_speed);
 		_captionAnimation.TweenProperty(caption, "scale", Vector3.One, 0.08)
 			.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
 		_captionAnimation.TweenProperty(caption, "modulate", Colors.Transparent, CaptionSeconds - 0.08);

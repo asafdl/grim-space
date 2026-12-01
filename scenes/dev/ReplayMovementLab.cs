@@ -25,7 +25,12 @@ public partial class ReplayMovementLab : Node3D
 		string Name, Vector3[] Route, Basis[]? Headings = null,
 		int[]? FireAt = null, float Segment = SegmentSeconds);
 	private Scenario[] _scenarios = [];
-	private int _scenario = 1;
+	private int _scenario = 6;
+	private bool IsPacingComparison => _scenario == 6;
+	private float FiringPause => IsPacingComparison && _cinematic ? 0.3f : ImpactPauseSeconds;
+	private float PlaybackDuration => IsPacingComparison
+		? Enumerable.Range(0, Route.Length - 1).Sum(PacingSegmentSeconds) + FireAt.Length * FiringPause
+		: (Route.Length - 1) * Current.Segment + (_cinematic ? 0 : FireAt.Length * ImpactPauseSeconds);
 	private Scenario Current => _scenarios[_scenario];
 	private Vector3[] Route => Current.Route;
 	private int[] FireAt => Current.FireAt ?? [];
@@ -39,6 +44,7 @@ public partial class ReplayMovementLab : Node3D
 	private float _elapsed;
 	private bool _cinematic = true;
 	private bool _finished;
+	private string _pacingPhase = "";
 
 	public override void _Ready()
 	{
@@ -96,8 +102,7 @@ public partial class ReplayMovementLab : Node3D
 	public override void _Process(double delta)
 	{
 		_elapsed += (float)delta;
-		var duration = (Route.Length - 1) * Current.Segment
-			+ (_cinematic ? 0 : FireAt.Length * ImpactPauseSeconds);
+		var duration = PlaybackDuration;
 		if (_elapsed >= duration + HoldSeconds)
 		{
 			Restart();
@@ -105,13 +110,15 @@ public partial class ReplayMovementLab : Node3D
 		}
 
 		var progress = Progress();
-		var lead = _cinematic ? StingLeadSeconds / Current.Segment : 0f;
+		_ship.Position = Sample(progress);
+		var lead = _cinematic && !IsPacingComparison ? StingLeadSeconds / Current.Segment : 0f;
 		if (_shotsFired < FireAt.Length && progress >= FireAt[_shotsFired] - lead)
 		{
 			_shotsFired++;
 			Fire();
 		}
-		_ship.Position = Sample(progress);
+		if (IsPacingComparison)
+			UpdateLabel();
 		var before = Sample(Mathf.Max(0, progress - 0.02f));
 		var after = Sample(Mathf.Min(Route.Length - 1, progress + 0.02f));
 		var steeringBefore = _cinematic ? Sample(Mathf.Max(0, progress - 0.35f)) : before;
@@ -154,7 +161,7 @@ public partial class ReplayMovementLab : Node3D
 			return;
 		if (key.Keycode == Key.Space)
 			_cinematic = !_cinematic;
-		else if (key.Keycode >= Key.Key1 && key.Keycode <= Key.Key6)
+		else if (key.Keycode >= Key.Key1 && key.Keycode <= Key.Key7)
 		{
 			_scenario = (int)key.Keycode - (int)Key.Key1;
 			BuildRoute();
@@ -171,6 +178,7 @@ public partial class ReplayMovementLab : Node3D
 		_elapsed = 0;
 		_finished = false;
 		_shotsFired = 0;
+		_pacingPhase = "APPROACH";
 		_bursts.Clear();
 		_ship.ClearMovementTrail();
 		_ship.Position = Route[0];
@@ -178,15 +186,67 @@ public partial class ReplayMovementLab : Node3D
 			?? Basis.LookingAt(-(Route[1] - Route[0]).Normalized(), Vector3.Up);
 		_ship.Basis = _flightBasis;
 		_ship.SetMovementTrailEmitting(true);
-		_label.Text = "Movement replay lab | 1-6: scenario | Space: treatment | R: restart\n"
+		UpdateLabel();
+	}
+
+	private void UpdateLabel()
+	{
+		_label.Text = "Movement replay lab | 1-7: scenario | Space: treatment | R: restart\n"
 			+ $"{_scenario + 1}. {_scenarios[_scenario].Name} | "
-			+ (_cinematic ? "CINEMATIC" : "DISCRETE")
-			+ "\nFaint lines mark recorded movement; ship facing is independent in scenarios 3-5.";
+			+ (IsPacingComparison
+				? (_cinematic ? "VARIABLE PACING" : "UNIFORM PACING")
+				: (_cinematic ? "CINEMATIC" : "DISCRETE"))
+			+ (IsPacingComparison
+				? $"\n{_pacingPhase} | Firing pause: {FiringPause:0.00}s | Same route, shot and final pose."
+				: "\nFaint lines mark recorded movement; ship facing is independent in scenarios 3-5.");
+	}
+
+	private float PacingSegmentSeconds(int segment) =>
+		!_cinematic ? Current.Segment
+			: FireAt.Contains(segment + 1) || FireAt.Contains(segment) ? 0.36f : 0.18f;
+
+	private float PacingProgress()
+	{
+		var remaining = _elapsed;
+		for (var segment = 0; segment < Route.Length - 1; segment++)
+		{
+			var seconds = PacingSegmentSeconds(segment);
+			if (remaining < seconds)
+			{
+				var weight = remaining / seconds;
+				_pacingPhase = segment < FireAt[0] ? "APPROACH" : "DEPARTURE";
+				if (_cinematic)
+				{
+					// Match cruise speed at the outer edge, but settle to rest at the shot.
+					if (FireAt.Contains(segment + 1))
+					{
+						weight = 2f * weight - weight * weight;
+						_pacingPhase = "SETTLE TO FIRE";
+					}
+					else if (FireAt.Contains(segment))
+						weight *= weight;
+				}
+				return segment + weight;
+			}
+			remaining -= seconds;
+			if (!FireAt.Contains(segment + 1))
+				continue;
+			if (remaining < FiringPause)
+			{
+				_pacingPhase = "FIRING BEAT";
+				return segment + 1;
+			}
+			remaining -= FiringPause;
+		}
+		_pacingPhase = "COMPLETE";
+		return Route.Length - 1;
 	}
 
 	// Discrete treatment holds at each firing cell for the battle impact pause.
 	private float Progress()
 	{
+		if (IsPacingComparison)
+			return PacingProgress();
 		var moving = _elapsed;
 		if (!_cinematic)
 		{
@@ -320,6 +380,11 @@ public partial class ReplayMovementLab : Node3D
 					new(2, 0, 2), new(4, 0, 2), new(6, 0, 2)],
 				[forward, forward, forward, forward, forward, forward, forward],
 				[2, 4], FiringSegmentSeconds),
+			new("Approach / fire / depart timing",
+				[new(-6, 0, 2), new(-4, 0, 2), new(-2, 0, 2), new(0, 0, 2),
+					new(2, 0, 2), new(4, 0, 2), new(6, 0, 2)],
+				[forward, forward, forward, forward, forward, forward, forward],
+				[3], 0.32f),
 		];
 	}
 }

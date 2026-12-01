@@ -28,7 +28,8 @@ public partial class VoidBombEffect : Node3D
 	public static double Play(
 		Node parent,
 		Vector3 worldPosition,
-		float worldRadius)
+		float worldRadius,
+		double speed = 1)
 	{
 		_scene ??= GD.Load<PackedScene>(ScenePath);
 
@@ -75,8 +76,8 @@ public partial class VoidBombEffect : Node3D
 		effect.GlobalPosition = worldPosition;
 		effect.Scale = Vector3.One *
 			(Mathf.Max(worldRadius, 0.01f) / AuthoredRadius);
-		AddOriginFlash(effect);
-		AnimateText(effect, text);
+		AddOriginFlash(effect, speed);
+		AnimateText(effect, text, speed);
 		PresentationSfx.PlayWorldOneShot(
 			effect,
 			Vector3.Zero,
@@ -87,12 +88,12 @@ public partial class VoidBombEffect : Node3D
 		player.Play(
 			animationName,
 			customBlend: 0,
-			customSpeed: AnimationSpeed);
+			customSpeed: AnimationSpeed * (float)speed);
 		player.Advance(0);
 
 		effect.Visible = true;
 
-		return animation.Length / AnimationSpeed;
+		return animation.Length / (AnimationSpeed * speed);
 	}
 
 	private static MeshInstance3D AddText(VoidBombEffect effect)
@@ -141,12 +142,14 @@ public partial class VoidBombEffect : Node3D
 
 	private static void AnimateText(
 		VoidBombEffect effect,
-		MeshInstance3D text)
+		MeshInstance3D text,
+		double speed)
 	{
 		var fullScale = text.Scale;
 		text.Scale = fullScale * 0.85f;
 
 		var tween = effect.CreateTween();
+		tween.SetSpeedScale((float)speed);
 		tween.TweenInterval(TextAppearDelay);
 		tween.TweenProperty(
 			text,
@@ -169,7 +172,7 @@ public partial class VoidBombEffect : Node3D
 			TextFadeOutDuration);
 	}
 
-	private static void AddOriginFlash(VoidBombEffect effect)
+	private static void AddOriginFlash(VoidBombEffect effect, double speed)
 	{
 		var material = new StandardMaterial3D
 		{
@@ -199,6 +202,7 @@ public partial class VoidBombEffect : Node3D
 		effect.AddChild(flash);
 
 		var tween = effect.CreateTween();
+		tween.SetSpeedScale((float)speed);
 		tween.SetParallel();
 		tween.TweenProperty(
 			flash,

@@ -21,7 +21,7 @@ public sealed class HighVelocityRodActionClip : IReplayClip
 		if (area.Cells.Count == 0)
 			return ClipPlayback.Instant;
 		var end = area.Cells.MaxBy(cell => state.Position.ManhattanDistanceTo(cell));
-		context.HazardBursts.PlayRodShot(state.Position, end, state.Fore);
-		return ClipPlayback.Pause(HighVelocityRodEffect.ImpactSeconds);
+		context.HazardBursts.PlayRodShot(state.Position, end, state.Fore, context.PlaybackSpeed);
+		return ClipPlayback.Pause(ReplayTiming.AtSpeed(HighVelocityRodEffect.ImpactSeconds, context.PlaybackSpeed));
 	}
 }

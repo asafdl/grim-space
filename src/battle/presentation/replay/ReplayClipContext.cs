@@ -44,11 +44,42 @@ public sealed class ReplayClipContext(
 	public Action<string>? RemoveGoop { get; } = removeGoop;
 	public ESpatialOrientation? PendingVoidBombMountedOn { get; set; }
 	public double Pace { get; set; } = 1;
+	public double PlaybackSpeed { get; set; } = 1;
 
-	public double Seconds(double seconds) => seconds * Pace;
+	public double Seconds(double seconds) => ReplayTiming.AtSpeed(seconds * Pace, PlaybackSpeed);
 
 	public IReadOnlyList<IAction> FollowingActions { internal get; set; } = [];
 	public IReadOnlyList<IRecord> FollowingRecords { get; set; } = [];
+	internal IAction? PreviousMovementBeat { get; set; }
+
+	internal static bool IsFiringAction(IAction action) =>
+		action is StingAction or HighVelocityRodAction or GoopGunAction
+			or LightningCannonAction or ScrapDroneSwarmAction or VoidBombAction;
+
+	internal static ESpatialOrientation? ShotRecoilMount(IAction action) => action switch
+	{
+		StingAction sting => sting.MountedOn,
+		HighVelocityRodAction rod => rod.MountedOn,
+		LightningCannonAction lightning => lightning.MountedOn,
+		_ => null,
+	};
+
+	internal (double Seconds, Tween.EaseType? Ease) MovementTiming(string actorId)
+	{
+		var following = FollowingActions
+			.SkipWhile(action => action.ActorId == actorId
+				&& (action is HeadingTurnAction or RollAction || PlaysDuringMovement(action)))
+			.FirstOrDefault();
+		var braking = following is not null && following.ActorId == actorId && IsFiringAction(following);
+		var accelerating = PreviousMovementBeat is { } previous
+			&& previous.ActorId == actorId && IsFiringAction(previous);
+		var seconds = Seconds(ReplayTiming.CruiseMoveStepSeconds);
+		if (!braking && !accelerating)
+			return (seconds, null);
+
+		return (seconds * 2, braking && accelerating ? Tween.EaseType.InOut
+			: braking ? Tween.EaseType.Out : Tween.EaseType.In);
+	}
 
 	internal static IReadOnlyList<IAction> FollowingMovementActions(
 		IEnumerable<ITimelineEntry> entries, string actorId)

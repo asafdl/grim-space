@@ -219,6 +219,30 @@ public static class GameSettings
 		return config!.GetValue("gameplay", "show_action_log", false).AsBool();
 	}
 
+	public static bool ReadBattleReplayFastForward()
+	{
+		var config = new ConfigFile();
+		var error = config.Load(SettingsPath);
+		if (error == Error.FileNotFound)
+			return false;
+		if (error != Error.Ok)
+		{
+			GD.PushError($"Could not load battle replay speed: {error}");
+			return false;
+		}
+		return config.GetValue("gameplay", "battle_replay_fast_forward", false).AsBool();
+	}
+
+	public static Error SaveBattleReplayFastForward(bool enabled)
+	{
+		var config = new ConfigFile();
+		var error = config.Load(SettingsPath);
+		if (error != Error.Ok && error != Error.FileNotFound)
+			return error;
+		config.SetValue("gameplay", "battle_replay_fast_forward", enabled);
+		return config.Save(SettingsPath);
+	}
+
 	public static bool ReadBattleCameraRecenterAfterMovement()
 	{
 		if (!TryLoad(out var config))

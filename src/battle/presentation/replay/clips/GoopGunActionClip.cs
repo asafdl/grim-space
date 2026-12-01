@@ -34,9 +34,10 @@ public sealed class GoopGunActionClip : IReplayClip
 			context.HazardBursts,
 			source,
 			target,
-			SeedFor(goopGun.GoopHazardId));
+			SeedFor(goopGun.GoopHazardId),
+			context.PlaybackSpeed);
 
-		var pause = GoopSprayEffect.ImpactSeconds;
+		var pause = ReplayTiming.AtSpeed(GoopSprayEffect.ImpactSeconds, context.PlaybackSpeed);
 		if (context.FollowingMoved(goopGun.ActorId) is { } moved && moved.From != moved.To)
 		{
 			state.Position = moved.To;
