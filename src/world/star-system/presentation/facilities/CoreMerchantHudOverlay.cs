@@ -8,7 +8,6 @@ using GrimSpace.Pilots;
 using GrimSpace.Presentation;
 using GrimSpace.World.StarSystem.Merchants;
 using GrimSpace.World.StarSystem.Presentation.Ui;
-using GrimSpace.World.StarSystem.Resources;
 using DisplayItem = GrimSpace.Presentation.CoreItemPresentation.Item;
 
 namespace GrimSpace.World.StarSystem.Presentation.Facilities;
@@ -35,7 +34,6 @@ public sealed partial class CoreMerchantHudOverlay : Control
     private GridContainer _fleetGrid = null!;
     private int _fleetSlotCount;
     private Label _feedback = null!;
-    private Label _balances = null!;
 
     public event Action<CoreMerchantStock.Offering>? PurchaseRequested;
     public event Func<string, string, CoreSlot, string?, bool>? InstallRequested;
@@ -84,10 +82,6 @@ public sealed partial class CoreMerchantHudOverlay : Control
             RefreshSlot(index, merchant: false);
         for (var index = 0; index < FleetInventoryHudOverlay.MinimumStashSlots; index++)
             RefreshSlot(index, merchant: true);
-        var resources = run.StarSystem.Map.PlayerResources;
-        _balances.Text =
-            $"Credits: {resources.GetBalance(ResourceId.Credits)}   Alloy: {resources.GetBalance(ResourceId.ScrapAlloy)}   " +
-            $"Industrial cores: {resources.GetBalance(ResourceId.IndustrialCore)}   Stash: {stash.Count}/{Inventory.MaxStashCores}";
         _fullInventory?.Sync(run);
     }
 
@@ -122,13 +116,6 @@ public sealed partial class CoreMerchantHudOverlay : Control
         shell.SetFooterCenterContent(CreateViewToggle("←", "Expand fleet", ShowFullInventory));
         _feedback = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         var body = new VBoxContainer();
-        _balances = new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        };
-        HudStyles.ApplyTextRole(_balances, HudTextRole.Metadata);
-        body.AddChild(_balances);
         body.AddChild(panels);
         body.AddChild(_feedback);
         shell.SetBody(body);
