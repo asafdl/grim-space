@@ -27,7 +27,34 @@ public sealed class ActionLogTests
 
 		var lines = ActionLog.Format(history, id => $"enemy {id}");
 
-		AssertEntries(lines, "Move · 3 steps|enemy repurposed-miner-a");
+		AssertEntries(lines, "Move · 3 steps|enemy repurposed-miner-a|fwd 3");
+	}
+
+	[Fact]
+	public void AggregatesStepsAcrossTheirOwnMoveAndHeatRecords()
+	{
+		ITimelineEntry[] history =
+		[
+			new MoveStepAction("fighter-a"),
+			new Record<MovedFacts>(new("fighter-a", Coord.Zero, Coord.Forward)),
+			new MoveStepAction("fighter-a", ESpatialOrientation.Dorsal),
+			new Record<MovedFacts>(new("fighter-a", Coord.Forward, Coord.Forward + Coord.Up)),
+			new Record<HeatChangedFacts>(new("fighter-a", 10, false, false)),
+			new MoveStepAction("fighter-a", ESpatialOrientation.Ventral),
+			new Record<MovedFacts>(new("fighter-a", Coord.Forward + Coord.Up, Coord.Forward)),
+			new MoveStepAction("fighter-a"),
+			new Record<MovedFacts>(new("fighter-a", Coord.Forward, Coord.Forward * 2)),
+			new MoveStepAction("fighter-a"),
+			new Record<MovedFacts>(new("fighter-b", Coord.Zero, Coord.Forward)),
+			new MoveStepAction("fighter-a"),
+		];
+
+		var lines = ActionLog.Format(history, id => id);
+
+		AssertEntries(
+			lines,
+			"Move · 5 steps|fighter-a|fwd → up → down → fwd 2",
+			"Move · 1 step|fighter-a|fwd");
 	}
 
 	[Fact]
@@ -43,7 +70,7 @@ public sealed class ActionLogTests
 
 		var lines = ActionLog.Format(history, id => $"enemy {id}");
 
-		AssertEntries(lines, "Move · 2 steps|enemy repurposed-miner-a");
+		AssertEntries(lines, "Move · 2 steps|enemy repurposed-miner-a|yaw R → fwd → roll CW → fwd");
 	}
 
 	[Fact]
@@ -57,7 +84,7 @@ public sealed class ActionLogTests
 
 		var lines = ActionLog.Format(history, id => id);
 
-		AssertEntries(lines, "Maneuver|fighter-a");
+		AssertEntries(lines, "Maneuver|fighter-a|yaw R → roll CW");
 	}
 
 	[Fact]
@@ -117,6 +144,26 @@ public sealed class ActionLogTests
 	}
 
 	[Fact]
+	public void FormatsGoopGunBetweenMoves()
+	{
+		ITimelineEntry[] history =
+		[
+			new MoveStepAction("gooper"),
+			new GoopGunAction("gooper", ESpatialOrientation.Forward, "goop-1"),
+			new Record<MovedFacts>(new("gooper", Coord.Forward, Coord.Zero)),
+			new MoveStepAction("gooper", ESpatialOrientation.Dorsal),
+		];
+
+		var lines = ActionLog.Format(history, id => id);
+
+		AssertEntries(
+			lines,
+			"Move · 1 step|gooper|fwd",
+			"Goop Gun|gooper|forward mount",
+			"Move · 1 step|gooper|up");
+	}
+
+	[Fact]
 	public void SkipsSystemNoise()
 	{
 		ITimelineEntry[] history =
@@ -150,8 +197,8 @@ public sealed class ActionLogTests
 
 		AssertEntries(
 			lines,
-			"Move · 1 step|fighter-a",
-			"Move · 2 steps|repurposed-miner-b");
+			"Move · 1 step|fighter-a|fwd",
+			"Move · 2 steps|repurposed-miner-b|fwd 2");
 	}
 
 	[Fact]
@@ -169,7 +216,7 @@ public sealed class ActionLogTests
 
 		var lines = ActionLog.Format(history, id => id);
 
-		AssertEntries(lines, "Move · 4 steps|fighter-a");
+		AssertEntries(lines, "Move · 4 steps|fighter-a|fwd → yaw R → fwd → roll CW → fwd 2");
 	}
 
 	[Fact]
@@ -195,9 +242,9 @@ public sealed class ActionLogTests
 
 		AssertEntries(
 			lines,
-			"Move · 2 steps|fighter-a",
+			"Move · 2 steps|fighter-a|fwd 2",
 			"Impact · Scrap Drone Swarm|hazard → fighter-a|forward · 1 shield",
-			"Move · 1 step|fighter-a");
+			"Move · 1 step|fighter-a|fwd");
 	}
 
 	private static void AssertEntries(

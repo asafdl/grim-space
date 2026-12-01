@@ -11,6 +11,7 @@ public partial class MovementTrailView : Node3D
 	private readonly List<TrailEmitter> _emitters = [];
 	private readonly RandomNumberGenerator _random = new();
 	private bool _emitting;
+	private float _bridgeLimit;
 
 	public override void _Ready() => _random.Randomize();
 
@@ -75,6 +76,7 @@ public partial class MovementTrailView : Node3D
 			emitter.Particles.QueueFree();
 		_emitters.Clear();
 		_emitting = false;
+		_bridgeLimit = bounds.Size.Length();
 
 		var center = bounds.GetCenter();
 		var aft = bounds.Position.Z + bounds.Size.Z * 0.18f;
@@ -99,9 +101,13 @@ public partial class MovementTrailView : Node3D
 		if (!emitting)
 			return;
 
+		// Rotating in place moves the aft anchors without emitting; bridge that gap so the trail stays
+		// one stroke. Anything farther than the hull could swing is a jump and starts a new stroke.
 		foreach (var emitter in _emitters)
 		{
-			emitter.PreviousPosition = emitter.Particles.GlobalPosition;
+			var current = emitter.Particles.GlobalPosition;
+			if (!emitter.HasPreviousPosition || emitter.PreviousPosition.DistanceTo(current) > _bridgeLimit)
+				emitter.PreviousPosition = current;
 			emitter.HasPreviousPosition = true;
 		}
 	}

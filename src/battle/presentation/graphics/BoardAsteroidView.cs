@@ -9,6 +9,8 @@ public partial class BoardAsteroidView : Node3D
 {
 	private const string PackPath = "res://assets/models/asteroids/asteroids_pack_metallic_version.glb";
 	private const string MetallicPackPath = "res://assets/models/asteroids/wandering_asteroids_of_andromeda.glb";
+	private const string BillboardPath = "res://assets/models/asteroids/asteroid_billboard_{0}.png";
+	private const int BillboardVariants = 6;
 	private const float CellFit = 0.96f;
 	private const float OccludedTransparency = 0.72f;
 	private const float TransparencyChangePerSecond = 4f;
@@ -50,10 +52,15 @@ public partial class BoardAsteroidView : Node3D
 		}
 	}
 
-	public void BuildDecorations(Camera3D camera, BoundedGrid grid, int seed)
+	public void BuildDecorations(Camera3D camera, BoundedGrid grid, int seed, bool denseField = false)
 	{
 		_camera = camera;
 		EnsureLoaded();
+		if (denseField)
+		{
+			BuildDenseField(grid, seed);
+			return;
+		}
 		var rng = new Random(seed);
 		for (var i = 0; i < 48; i++)
 		{
@@ -76,6 +83,139 @@ public partial class BoardAsteroidView : Node3D
 			var visual = CreateAsteroid($"DecorativeAsteroid{i}", center, cells);
 			_asteroidVisuals.Add(visual);
 			AddChild(visual);
+		}
+	}
+
+	private void BuildDenseField(BoundedGrid grid, int seed)
+	{
+		var rng = new RandomNumberGenerator { Seed = (ulong)(uint)seed ^ 0xA57E201DUL };
+		var center = WorldMapping.GridCenter(grid);
+		var radius = new Vector3(grid.Width, grid.Height, grid.Depth).Length()
+			* WorldMapping.CellSize * 0.5f;
+		var beltBasis = Basis.FromEuler(new Vector3(0.35f, 0.2f, -0.2f));
+		var groups = new Dictionary<Mesh, List<(Transform3D Transform, Color Color)>>();
+		var billboards = new List<(Transform3D Transform, Color Color)>[BillboardVariants];
+		for (var i = 0; i < billboards.Length; i++)
+			billboards[i] = [];
+		var layers = new[]
+		{
+			(Clusters: 16, Rocks: 6, MinDistance: 2.4f, MaxDistance: 3.8f, MinSize: 0.14f, MaxSize: 0.38f),
+			(Clusters: 36, Rocks: 12, MinDistance: 4f, MaxDistance: 7f, MinSize: 0.08f, MaxSize: 0.24f),
+			(Clusters: 96, Rocks: 24, MinDistance: 8f, MaxDistance: 14f, MinSize: 0.06f, MaxSize: 0.22f),
+		};
+		for (var layerIndex = 0; layerIndex < layers.Length; layerIndex++)
+		{
+			var layer = layers[layerIndex];
+			var tint = new Color(
+				1f - layerIndex * 0.18f,
+				1f - layerIndex * 0.12f,
+				1f - layerIndex * 0.06f);
+			for (var cluster = 0; cluster < layer.Clusters; cluster++)
+			{
+				var angle = (cluster + rng.RandfRange(-0.4f, 0.4f)) * Mathf.Tau / layer.Clusters;
+				var distance = radius * rng.RandfRange(layer.MinDistance, layer.MaxDistance);
+				var clusterCenter = beltBasis * new Vector3(
+					Mathf.Cos(angle) * distance,
+					rng.RandfRange(-1.5f, 1.5f) * distance,
+					Mathf.Sin(angle) * distance);
+				for (var index = 0; index < layer.Rocks; index++)
+				{
+					var variantIndex = (int)(rng.Randi() % _rocks!.Length);
+					var variant = _rocks[variantIndex];
+					var extent = Mathf.Max(
+						variant.Bounds.Size.X, Mathf.Max(variant.Bounds.Size.Y, variant.Bounds.Size.Z));
+					var diameter = radius * rng.RandfRange(layer.MinSize, layer.MaxSize);
+					var scale = diameter / Mathf.Max(extent, 0.001f);
+					var basis = new Basis(new Quaternion(
+						SpaceBackdrop.RandomUnit(rng), rng.RandfRange(0f, Mathf.Tau)))
+						.Scaled(Vector3.One * scale);
+					var position = center + clusterCenter
+						+ SpaceBackdrop.RandomUnit(rng) * distance * rng.RandfRange(0.03f, 0.3f);
+					if (layerIndex == layers.Length - 1)
+					{
+						var billboardBasis = Basis.Identity.Scaled(Vector3.One * diameter * (2.4f / 1.7f));
+						billboards[variantIndex % BillboardVariants].Add((
+							new Transform3D(billboardBasis, position), tint));
+						continue;
+					}
+					if (!groups.TryGetValue(variant.Mesh, out var instances))
+					{
+						instances = [];
+						groups.Add(variant.Mesh, instances);
+					}
+					instances.Add((
+						new Transform3D(basis, position - basis * variant.Bounds.GetCenter()),
+						tint));
+				}
+			}
+		}
+
+		foreach (var (mesh, instances) in groups)
+		{
+			var material = CreateRockMaterial(mesh, new Color(0.34f, 0.42f, 0.52f), rng, metallic: false);
+			material.VertexColorUseAsAlbedo = true;
+			material.EmissionEnabled = true;
+			material.Emission = new Color(0.025f, 0.045f, 0.065f);
+			var multiMesh = new MultiMesh
+			{
+				TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+				UseColors = true,
+				Mesh = mesh,
+				InstanceCount = instances.Count,
+			};
+			for (var index = 0; index < instances.Count; index++)
+			{
+				multiMesh.SetInstanceTransform(index, instances[index].Transform);
+				multiMesh.SetInstanceColor(index, instances[index].Color);
+			}
+			AddChild(new MultiMeshInstance3D
+			{
+				Name = $"AsteroidFieldBatch{GetChildCount()}",
+				Multimesh = multiMesh,
+				MaterialOverride = material,
+				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+			});
+		}
+
+		for (var variant = 0; variant < billboards.Length; variant++)
+		{
+			var instances = billboards[variant];
+			if (instances.Count == 0)
+				continue;
+			var path = string.Format(BillboardPath, variant);
+			var texture = GD.Load<Texture2D>(path)
+				?? throw new InvalidOperationException($"Could not load asteroid billboard '{path}'.");
+			var material = new StandardMaterial3D
+			{
+				AlbedoTexture = texture,
+				AlbedoColor = new Color(0.62f, 0.5f, 0.52f),
+				VertexColorUseAsAlbedo = true,
+				ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
+				AlphaScissorThreshold = 0.2f,
+				BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+				BillboardKeepScale = true,
+				TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
+			};
+			var multiMesh = new MultiMesh
+			{
+				TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+				UseColors = true,
+				Mesh = new QuadMesh(),
+				InstanceCount = instances.Count,
+			};
+			for (var index = 0; index < instances.Count; index++)
+			{
+				multiMesh.SetInstanceTransform(index, instances[index].Transform);
+				multiMesh.SetInstanceColor(index, instances[index].Color);
+			}
+			AddChild(new MultiMeshInstance3D
+			{
+				Name = $"AsteroidBillboardBatch{variant}",
+				Multimesh = multiMesh,
+				MaterialOverride = material,
+				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+			});
 		}
 	}
 

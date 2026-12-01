@@ -149,7 +149,7 @@ public partial class BattleController : Node3D
 		else
 		{
 			var seed = Random.Shared.Next();
-			var devEncounter = DevEncounter ?? BattleEncounter.DevDefault(seed);
+			var devEncounter = DevEncounter ?? BattleEncounter.DevDefault(seed, asteroidTerrain: true);
 			foreach (var pilot in devEncounter.DevPilots)
 				_encounterPilots[pilot.Id] = pilot;
 
@@ -222,7 +222,10 @@ public partial class BattleController : Node3D
 			openingPose.Pitch);
 		_simulationBackdrop = new SimulationBackdropView { Name = "BattleBackdrop" };
 		AddChild(_simulationBackdrop);
-		_simulationBackdrop.Build(layout.Grid, backdropSeed, _camera, decorativeAsteroids: true);
+		_simulationBackdrop.Build(
+			layout.Grid, backdropSeed, _camera,
+			decorativeAsteroids: true,
+			denseAsteroidField: !_strategicBattle);
 		var chamberRadius = layout.Grid.Width * WorldMapping.CellSize * 0.5f;
 		RedDwarfSun.Configure(
 			GetNode<DirectionalLight3D>("DirectionalLight3D"),

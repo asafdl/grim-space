@@ -11,7 +11,12 @@ public sealed partial class SimulationBackdropView : Node3D
 	public ShaderMaterial TintMaterial { get; private set; } = null!;
 	public WorldEnvironment WorldEnvironment { get; private set; } = null!;
 
-	public void Build(BoundedGrid grid, int seed, Camera3D camera, bool decorativeAsteroids = false)
+	public void Build(
+		BoundedGrid grid,
+		int seed,
+		Camera3D camera,
+		bool decorativeAsteroids = false,
+		bool denseAsteroidField = false)
 	{
 		_backdropViewport = new SubViewport
 		{
@@ -31,7 +36,7 @@ public sealed partial class SimulationBackdropView : Node3D
 		{
 			var asteroids = new BoardAsteroidView { Name = "DecorativeAsteroids" };
 			_backdropViewport.AddChild(asteroids);
-			asteroids.BuildDecorations(_backdropCamera, grid, seed);
+			asteroids.BuildDecorations(_backdropCamera, grid, seed, denseField: denseAsteroidField);
 		}
 		var backdropLight = new DirectionalLight3D();
 		_backdropViewport.AddChild(backdropLight);

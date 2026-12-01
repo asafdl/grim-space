@@ -252,11 +252,8 @@ public partial class TurnReplayPlayer : Node3D
 					}
 					BeginPhase(ReplayActorPhase.Classify(action.ActorId, _participants));
 					ReportActionInterest(action);
-					_clipContext.FollowingActions = _history
-						.Skip(_entryIndex)
-						.TakeWhile(entry => entry is IAction)
-						.Cast<IAction>()
-						.ToArray();
+					_clipContext.FollowingActions = ReplayClipContext.FollowingMovementActions(
+						_history.Skip(_entryIndex), action.ActorId);
 					_clipContext.FollowingRecords = _history
 						.Skip(_entryIndex)
 						.TakeWhile(entry => entry is IRecord)

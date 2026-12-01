@@ -23,9 +23,11 @@ public partial class HazardBurstView : Node3D
 			sting.Cancel();
 	}
 
-	public void PlayStingShot(Coord origin, Coord destination, Coord dorsal)
+	public void PlayStingShot(Coord origin, Coord destination, Coord dorsal) =>
+		PlayStingShot(WorldMapping.ToWorld(origin), destination, dorsal);
+
+	public void PlayStingShot(Vector3 start, Coord destination, Coord dorsal)
 	{
-		var start = WorldMapping.ToWorld(origin);
 		var end = WorldMapping.ToWorld(destination);
 		if (start == end)
 			return;

@@ -45,7 +45,7 @@ public sealed class BattleEncounter
 		EType.IndustrialGooper,
 	];
 
-	public static BattleEncounter DevDefault(int seed = 42)
+	public static BattleEncounter DevDefault(int seed = 42, bool asteroidTerrain = false)
 	{
 		var playerAnchor = new BattleSpawn
 		{
@@ -72,7 +72,9 @@ public sealed class BattleEncounter
 		var playerSpawns = DevClassFormation(seed, playerSide: true, playerAnchor, DevPlayerChassis, pilots);
 		var enemySpawns = DevClassFormation(seed, playerSide: false, enemyAnchor, DevEnemyChassis);
 		var spawns = playerSpawns.Concat(enemySpawns).ToArray();
-		var hazards = HazardPlacement.Generate(seed, DefaultGridSize, spawns);
+		var hazards = HazardPlacement.Generate(
+			seed, DefaultGridSize, spawns,
+			fixedAsteroids: asteroidTerrain ? CreateDevAsteroidTerrain() : null);
 
 		return new BattleEncounter
 		{
@@ -84,6 +86,43 @@ public sealed class BattleEncounter
 			Objective = EObjective.EliminateOpponents,
 			WorldHazards = hazards,
 		};
+	}
+
+	private static IReadOnlyList<BattleHazardSpawn> CreateDevAsteroidTerrain()
+	{
+		return
+		[
+			Rock(new Coord(0, 0, 0), new Coord(9, 7, 8)),
+			Rock(new Coord(10, 1, 11), new Coord(18, 7, 19)),
+			Rock(new Coord(7, 13, 1), new Coord(14, 19, 9)),
+			Rock(new Coord(8, 13, 12), new Coord(18, 18, 19)),
+			Rock(new Coord(0, 0, 11), new Coord(6, 6, 17)),
+			Rock(new Coord(12, 0, 1), new Coord(19, 6, 8)),
+			Rock(new Coord(0, 14, 0), new Coord(5, 19, 6)),
+			Rock(new Coord(0, 14, 14), new Coord(5, 19, 19)),
+			Rock(new Coord(16, 13, 0), new Coord(19, 18, 5)),
+			Rock(new Coord(7, 8, 0), new Coord(12, 12, 5)),
+			Rock(new Coord(7, 8, 15), new Coord(12, 12, 19)),
+			Rock(new Coord(8, 8, 6), new Coord(11, 12, 8)),
+			Rock(new Coord(16, 14, 7), new Coord(19, 19, 11)),
+		];
+
+		static BattleHazardSpawn Rock(Coord min, Coord max)
+		{
+			var cells = new HashSet<Coord>();
+			for (var x = min.X; x <= max.X; x++)
+			for (var y = min.Y; y <= max.Y; y++)
+			for (var z = min.Z; z <= max.Z; z++)
+				cells.Add(new Coord(x, y, z));
+			return new BattleHazardSpawn
+			{
+				Origin = new Coord(
+					(min.X + max.X) / 2,
+					(min.Y + max.Y) / 2,
+					(min.Z + max.Z) / 2),
+				Cells = cells,
+			};
+		}
 	}
 
 	private static BattleSpawn[] DevClassFormation(

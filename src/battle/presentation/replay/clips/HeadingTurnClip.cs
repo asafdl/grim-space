@@ -17,10 +17,7 @@ public sealed class HeadingTurnClip : IReplayClip
 
 		var state = context.ReplayState.StateOf(heading.ActorId);
 		var seconds = context.Seconds(ReplayTiming.OrientationSeconds);
-		context.UnitViews[heading.ActorId].AnimateOrientationTo(
-			state,
-			seconds,
-			emitTrail: false);
+		context.UnitViews[heading.ActorId].AnimateOrientationTo(state, seconds);
 		return ClipPlayback.Pause(seconds);
 	}
 }

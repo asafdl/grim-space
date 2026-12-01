@@ -19,7 +19,8 @@ public sealed class MoveStepClip : IReplayClip
 		context.UnitViews[move.ActorId].AnimatePoseTo(
 			state,
 			seconds,
-			context.NextMovePosition(move.ActorId));
+			context.NextMoveState(move.ActorId),
+			ReplayClipContext.ReversalPeak(state, move, context.FollowingActions));
 		if (state.IsAlive)
 			context.UnitViews[move.ActorId].PlayMovementSound(seconds);
 		return ClipPlayback.Pause(seconds);

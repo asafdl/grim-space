@@ -99,6 +99,89 @@ public sealed class AsteroidFieldGeneratorTests
 	}
 
 	[Fact]
+	public void DevAsteroidTerrain_ProducesSubstantialBlockingRocksWithoutOverlappingSpawnsOrHazards()
+	{
+		for (var seed = 0; seed < 16; seed++)
+		{
+			var encounter = BattleEncounter.DevDefault(seed, asteroidTerrain: true);
+			var asteroids = encounter.WorldHazards
+				.Where(hazard => hazard.Kind == EBattleHazardKind.Asteroid).ToArray();
+			Assert.Equal(13, asteroids.Length);
+			Assert.InRange(asteroids.Sum(asteroid => asteroid.Cells.Count), 4000, 4800);
+			Assert.Contains(asteroids, asteroid => asteroid.Cells.Any(cell => cell.Y == 10 && cell.Z < 10));
+			Assert.Contains(asteroids, asteroid => asteroid.Cells.Any(cell => cell.Y == 10 && cell.Z > 10));
+			var occupied = new HashSet<Coord>();
+			foreach (var asteroid in asteroids)
+			{
+				var dimensions = new[]
+				{
+					asteroid.Cells.Max(cell => cell.X) - asteroid.Cells.Min(cell => cell.X) + 1,
+					asteroid.Cells.Max(cell => cell.Y) - asteroid.Cells.Min(cell => cell.Y) + 1,
+					asteroid.Cells.Max(cell => cell.Z) - asteroid.Cells.Min(cell => cell.Z) + 1,
+				};
+				Assert.True(dimensions.Max() <= dimensions.Min() * 2,
+					"Terrain asteroids should be chunky boulders, not thin wall slabs.");
+				var nonUnit = asteroid.CreateNonUnit(BattleTestFixture.Grid(BattleEncounter.DefaultGridSize));
+				Assert.True(asteroid.Cells.SetEquals(nonUnit.MovementBlockingCells));
+				Assert.True(asteroid.Cells.SetEquals(nonUnit.AbilityBlockingCells));
+				Assert.All(asteroid.Cells, cell =>
+				{
+					Assert.True(occupied.Add(cell));
+					Assert.All(encounter.Spawns, spawn =>
+						Assert.True(cell.ChebyshevDistanceTo(spawn.Position) > 2));
+				});
+			}
+			Assert.All(encounter.WorldHazards.Where(hazard => hazard.Kind != EBattleHazardKind.Asteroid),
+				hazard => Assert.DoesNotContain(hazard.Cells, occupied.Contains));
+		}
+	}
+
+	[Fact]
+	public void DevAsteroidTerrain_KeepsTheFreeVolumeConnectedAndProvidesRoomToManeuverAtSpawns()
+	{
+		var encounter = BattleEncounter.DevDefault(42, asteroidTerrain: true);
+		var grid = BattleTestFixture.Grid(BattleEncounter.DefaultGridSize);
+		var occupied = encounter.WorldHazards
+			.Where(hazard => hazard.Kind == EBattleHazardKind.Asteroid)
+			.SelectMany(hazard => hazard.Cells).ToHashSet();
+		var reached = new HashSet<Coord> { encounter.Spawns[0].Position };
+		var pending = new Queue<Coord>(reached);
+		Coord[] directions =
+		[
+			new(1, 0, 0), new(-1, 0, 0),
+			new(0, 1, 0), new(0, -1, 0),
+			new(0, 0, 1), new(0, 0, -1),
+		];
+		while (pending.TryDequeue(out var cell))
+		{
+			foreach (var direction in directions)
+			{
+				var next = cell + direction;
+				if (grid.IsInBounds(next) && !occupied.Contains(next) && reached.Add(next))
+					pending.Enqueue(next);
+			}
+		}
+
+		Assert.Equal(grid.Width * grid.Height * grid.Depth - occupied.Count, reached.Count);
+		Assert.All(encounter.Spawns, spawn =>
+			Assert.All(directions, direction => Assert.Contains(spawn.Position + direction, reached)));
+		Assert.All(Enumerable.Range(4, 12), x => Assert.Contains(new Coord(x, 10, 10), reached));
+	}
+
+	[Fact]
+	public void DevAsteroidTerrain_UsesTheSameRockLayoutAcrossSeeds()
+	{
+		var first = BattleEncounter.DevDefault(0, asteroidTerrain: true).WorldHazards
+			.Where(hazard => hazard.Kind == EBattleHazardKind.Asteroid)
+			.SelectMany(hazard => hazard.Cells).ToHashSet();
+		var second = BattleEncounter.DevDefault(17, asteroidTerrain: true).WorldHazards
+			.Where(hazard => hazard.Kind == EBattleHazardKind.Asteroid)
+			.SelectMany(hazard => hazard.Cells).ToHashSet();
+
+		Assert.True(first.SetEquals(second));
+	}
+
+	[Fact]
 	public void Generate_SameSeedProducesSameVolumes()
 	{
 		var config = new AsteroidFieldConfig

@@ -14,6 +14,8 @@ public sealed class OverchargeEnginesActionClip : IReplayClip
 			return ClipPlayback.Instant;
 
 		view.AnimateEngineOvercharge();
-		return ClipPlayback.Pause(UnitView.EngineOverchargeSeconds);
+		return context.ContinuesMoving(action.ActorId)
+			? ClipPlayback.Instant
+			: ClipPlayback.Pause(UnitView.EngineOverchargeSeconds);
 	}
 }

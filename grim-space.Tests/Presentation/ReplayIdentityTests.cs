@@ -11,6 +11,7 @@ using GrimSpace.Math.Grid;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
 using GrimSpace.Units.Loadouts.Abilities;
+using Godot;
 
 namespace GrimSpace.Tests.Presentation;
 
@@ -255,6 +256,100 @@ public sealed class ReplayIdentityTests
 		replayState.ApplyMove(new MoveStepAction(state.Id, ESpatialOrientation.Port));
 
 		Assert.Equal(new Coord(1, 3, 4), replayState.StateOf(state.Id).Position);
+	}
+
+	[Fact]
+	public void MovementLookaheadCrossesOwnMoveAndHeatRecordsButStopsAtImpact()
+	{
+		const string actor = "fighter";
+		var up = new MoveStepAction(actor, ESpatialOrientation.Dorsal);
+		var down = new MoveStepAction(actor, ESpatialOrientation.Ventral);
+		ITimelineEntry[] entries =
+		[
+			new Record<HeatChangedFacts>(new(actor, 10, false, false)),
+			new Record<MovedFacts>(new(actor, Coord.Zero, Coord.Forward)),
+			up,
+			new Record<MovedFacts>(new(actor, Coord.Forward, Coord.Forward + Coord.Up)),
+			down,
+			new Record<ImpactFacts>(new(actor, "target", default, default, 0, 1, 0, 10)),
+			new MoveStepAction(actor),
+		];
+
+		Assert.Equal([up, down], ReplayClipContext.FollowingMovementActions(entries, actor));
+		Assert.Empty(ReplayClipContext.FollowingMovementActions(
+			[new Record<MovedFacts>(new("other", Coord.Zero, Coord.Forward)), up], actor));
+		Assert.Empty(ReplayClipContext.FollowingMovementActions(
+			[new MoveStepAction("other"), up], actor));
+	}
+
+	[Fact]
+	public void SelfCastAbilitiesKeepMovementFlowingButAttacksDoNot()
+	{
+		var state = State.FromShipInstance(ShipInstance.FromCatalog("fighter", EType.Fighter), Coord.Zero);
+		var context = new ReplayClipContext(
+			new ReplayState(new Dictionary<string, State> { [state.Id] = state }),
+			new Dictionary<string, UnitView>(), null!, _ => default,
+			new Dictionary<string, State>(), (_, _) => { }, _ => { });
+		var next = new MoveStepAction(state.Id);
+
+		context.FollowingActions = ReplayClipContext.FollowingMovementActions(
+		[
+			new HeatVentsAction(state.Id),
+			new Record<ShieldsChangedFacts>(ShieldsChangedFacts.Capture(state)),
+			new Record<HeatChangedFacts>(new(state.Id, 0, false, false)),
+			new OverchargeEnginesAction(state.Id),
+			next,
+		], state.Id);
+		Assert.True(context.ContinuesMoving(state.Id));
+		Assert.Equal(state.Position + state.Fore, context.NextMoveState(state.Id)?.Position);
+
+		context.FollowingActions = [new StingAction(state.Id, ESpatialOrientation.Retro), next];
+		Assert.False(context.ContinuesMoving(state.Id));
+		Assert.Null(context.NextMoveState(state.Id));
+	}
+
+	[Theory]
+	[InlineData(ESpatialOrientation.Dorsal, ESpatialOrientation.Ventral, true)]
+	[InlineData(ESpatialOrientation.Ventral, ESpatialOrientation.Dorsal, true)]
+	[InlineData(ESpatialOrientation.Dorsal, ESpatialOrientation.Dorsal, false)]
+	[InlineData(ESpatialOrientation.Port, ESpatialOrientation.Starboard, false)]
+	public void ReversalArchRequiresOppositeVerticalMovesBetweenForwardMoves(
+		ESpatialOrientation first, ESpatialOrientation second, bool expected)
+	{
+		var state = State.FromShipInstance(
+			ShipInstance.FromCatalog("fighter", EType.Fighter), new Coord(2, 3, 4));
+		var move = new MoveStepAction(state.Id);
+		IAction[] following =
+		[
+			new MoveStepAction(state.Id, first),
+			new MoveStepAction(state.Id, second),
+			new MoveStepAction(state.Id),
+		];
+
+		var peak = ReplayClipContext.ReversalPeak(state, move, following);
+
+		Assert.Equal(expected, peak.HasValue);
+		if (expected)
+			Assert.Equal(state.Position + (first == ESpatialOrientation.Dorsal ? state.Dorsal : -state.Dorsal), peak);
+		Assert.Null(ReplayClipContext.ReversalPeak(state, move, following[..2]));
+		Assert.Null(ReplayClipContext.ReversalPeak(state,
+			new MoveStepAction(state.Id, ESpatialOrientation.Port), following));
+	}
+
+	[Fact]
+	public void RoundedReplayArchKeepsEndpointsAndRoundsThePeak()
+	{
+		Vector3[] points = [new(0, 0, 0), new(1, 0, 0), new(2, 2, 0), new(3, 0, 0), new(4, 0, 0)];
+
+		Assert.Equal(points[0], UnitView.SampleRoundedReplayPath(points, 0f, 0.25f));
+		Assert.Equal(points[^1], UnitView.SampleRoundedReplayPath(points, 4f, 0.25f));
+		Assert.Equal(new Vector3(2f, 1.75f, 0f), UnitView.SampleRoundedReplayPath(points, 2f, 0.25f));
+		foreach (var bend in new[] { 0.75f, 1.25f, 1.75f, 2.25f, 2.75f, 3.25f })
+		{
+			var before = UnitView.SampleRoundedReplayPath(points, bend - 0.0001f, 0.25f);
+			var after = UnitView.SampleRoundedReplayPath(points, bend + 0.0001f, 0.25f);
+			Assert.InRange(before.DistanceTo(after), 0f, 0.001f);
+		}
 	}
 
 	[Fact]

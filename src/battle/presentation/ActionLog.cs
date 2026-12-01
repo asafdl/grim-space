@@ -6,7 +6,9 @@ using GrimSpace.Battle.Effects;
 using GrimSpace.Battle.Units;
 using GrimSpace.Battle.World;
 using GrimSpace.Core.Actions;
+using GrimSpace.Math.Grid;
 using GrimSpace.Units.Enums;
+using GrimSpace.Units.Maneuvering;
 
 namespace GrimSpace.Battle.Presentation;
 
@@ -33,17 +35,25 @@ public static class ActionLog
 		while (i < history.Count)
 		{
 			var entry = history[i];
-			if (entry is MoveStepAction or HeadingTurnAction or RollAction)
+			if (ManeuverToken(entry) is not null)
 			{
 				var actorId = ((IAction)entry).ActorId;
 				var steps = 0;
-				while (i < history.Count
-					&& history[i] is IAction next
-					&& next.ActorId == actorId
-					&& next is MoveStepAction or HeadingTurnAction or RollAction)
+				var route = new List<(string Token, int Count)>();
+				while (i < history.Count)
 				{
-					if (next is MoveStepAction)
-						steps++;
+					if (history[i] is IAction next && next.ActorId == actorId
+						&& ManeuverToken(next) is { } token)
+					{
+						if (next is MoveStepAction or VoidBombMoveStepAction)
+							steps++;
+						if (route.Count > 0 && route[^1].Token == token)
+							route[^1] = (token, route[^1].Count + 1);
+						else
+							route.Add((token, 1));
+					}
+					else if (!IsOwnMoveRecord(history[i], actorId))
+						break;
 					i++;
 				}
 
@@ -51,23 +61,9 @@ public static class ActionLog
 					steps > 0
 						? $"Move · {steps} {(steps == 1 ? "step" : "steps")}"
 						: "Maneuver",
-					displayName(actorId));
-				continue;
-			}
-
-			if (entry is VoidBombMoveStepAction)
-			{
-				var actorId = ((IAction)entry).ActorId;
-				var steps = 0;
-				while (i < history.Count
-					&& history[i] is VoidBombMoveStepAction next
-					&& next.ActorId == actorId)
-				{
-					steps++;
-					i++;
-				}
-
-				Emit($"Move · {steps} {(steps == 1 ? "step" : "steps")}", displayName(actorId));
+					displayName(actorId),
+					string.Join(" → ", route.Select(part =>
+						part.Count == 1 ? part.Token : $"{part.Token} {part.Count}")));
 				continue;
 			}
 
@@ -146,6 +142,38 @@ public static class ActionLog
 			ETeam.Player => "player",
 			ETeam.Enemy => "enemy",
 			_ => team.ToString().ToLowerInvariant(),
+		};
+
+	private static bool IsOwnMoveRecord(ITimelineEntry entry, string actorId) =>
+		entry is Record<MovedFacts> { Value.ActorId: var moved } && moved == actorId
+		|| entry is Record<HeatChangedFacts> { Value.ActorId: var heated } && heated == actorId;
+
+	private static string? ManeuverToken(ITimelineEntry entry) =>
+		entry switch
+		{
+			MoveStepAction a => StepToken(a.Direction),
+			VoidBombMoveStepAction a => StepToken(a.Direction),
+			HeadingTurnAction a => a.Turn switch
+			{
+				EHeadingTurn.YawLeft => "yaw L",
+				EHeadingTurn.YawRight => "yaw R",
+				EHeadingTurn.Yaw180 => "yaw 180",
+				EHeadingTurn.PitchUp => "pitch up",
+				_ => "pitch down",
+			},
+			RollAction a => a.Direction == ERollDirection.Clockwise ? "roll CW" : "roll CCW",
+			_ => null,
+		};
+
+	private static string StepToken(ESpatialOrientation direction) =>
+		direction switch
+		{
+			ESpatialOrientation.Forward => "fwd",
+			ESpatialOrientation.Retro => "back",
+			ESpatialOrientation.Dorsal => "up",
+			ESpatialOrientation.Ventral => "down",
+			ESpatialOrientation.Port => "left",
+			_ => "right",
 		};
 
 	private static bool TryWeapon(
@@ -273,6 +301,9 @@ public static class ActionLog
 				[displayName(reset.ActorId), $"{FormatEnum(reset.Mount.Kind)} · Kill credited"]),
 			VoidBombAction a => new Entry(
 				"Launch void bomb",
+				[displayName(a.ActorId), $"{FormatEnum(a.MountedOn)} mount"]),
+			GoopGunAction a => new Entry(
+				"Goop Gun",
 				[displayName(a.ActorId), $"{FormatEnum(a.MountedOn)} mount"]),
 			HeadingTurnAction a => new Entry(
 				$"Turn · {FormatEnum(a.Turn)}",

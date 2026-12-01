@@ -4,7 +4,7 @@ namespace GrimSpace.Battle.Encounter.Generation;
 
 /// <summary>
 /// Entry point for encounter hazards: runs tactical placement passes around the engagement,
-/// then fills the arena with atmospheric asteroids that avoid every claimed cell.
+/// then fills the arena with asteroids, or places hazards around a supplied asteroid layout.
 /// </summary>
 public static class HazardPlacement
 {
@@ -21,7 +21,8 @@ public static class HazardPlacement
 	public static IReadOnlyList<BattleHazardSpawn> Generate(
 		int seed,
 		int gridSize,
-		IReadOnlyList<BattleSpawn> spawns)
+		IReadOnlyList<BattleSpawn> spawns,
+		IReadOnlyList<BattleHazardSpawn>? fixedAsteroids = null)
 	{
 		var context = new HazardPlacementContext
 		{
@@ -29,8 +30,16 @@ public static class HazardPlacement
 			GridSize = gridSize,
 			Spawns = spawns,
 		};
+		if (fixedAsteroids is not null)
+		{
+			foreach (var asteroid in fixedAsteroids)
+				context.Claim(asteroid);
+		}
 		foreach (var pass in Passes)
 			pass.Place(context);
+
+		if (fixedAsteroids is not null)
+			return context.Placed;
 
 		var reserved = AsteroidFieldReservations.PlayerCorridors(spawns);
 		reserved.UnionWith(context.ClaimedCells);

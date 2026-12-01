@@ -17,7 +17,7 @@ public sealed class VoidBombMoveStepClip : IReplayClip
 		context.UnitViews[move.ActorId].AnimateMoveTo(
 			state,
 			seconds,
-			context.NextMovePosition(move.ActorId));
+			context.NextMoveState(move.ActorId));
 		return ClipPlayback.Pause(seconds);
 	}
 }

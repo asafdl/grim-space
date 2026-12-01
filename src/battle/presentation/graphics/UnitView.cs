@@ -36,6 +36,7 @@ public partial class UnitView : Node3D
 	private Node3D _idleRoot = null!;
 	private double _idleCycleTime;
 	private double _idleRollTime = -1;
+	private float _replayLean;
 	private bool _replayActive;
 	private readonly List<MeshInstance3D> _replayBorders = [];
 	private ShaderMaterial? _replayBorderMaterial;
@@ -58,7 +59,8 @@ public partial class UnitView : Node3D
 	private ShaderMaterial? _ghostMaterial;
 	private readonly Dictionary<GeometryInstance3D, ShaderMaterial> _moveGhostMaterials = [];
 	private MovementTrailView? _movementTrail;
-	private Vector3? _movementTangent;
+	private (Vector3 From, Vector3 Corner, Vector3 To)? _replayCorner;
+	private (Vector3[] Points, int Step, Basis Heading)? _replayArch;
 	private FlameHaloView? _flameHalo;
 	private ProtectionDroneView? _protectionDrone;
 	private RamChargeEffect? _ramCharge;
@@ -89,7 +91,7 @@ public partial class UnitView : Node3D
 
 		var idle = CanAnimateIdle;
 		var hover = Vector3.Zero;
-		var angle = 0f;
+		var angle = _replayLean;
 		if (idle)
 		{
 			_idleCycleTime += delta;
@@ -269,7 +271,9 @@ public partial class UnitView : Node3D
 		StopRamAnimation();
 		_poseTween?.Kill();
 		_poseTween = null;
-		_movementTangent = null;
+		_replayCorner = null;
+		_replayArch = null;
+		_replayLean = 0f;
 		SetMovementTrailEmitting(false);
 		VisualState = visualState;
 		if (visualState != UnitVisualState.Live)
@@ -309,7 +313,9 @@ public partial class UnitView : Node3D
 		StopShieldAnimation();
 		_poseTween?.Kill();
 		_poseTween = null;
-		_movementTangent = null;
+		_replayCorner = null;
+		_replayArch = null;
+		_replayLean = 0f;
 		SetMovementTrailEmitting(false);
 		VisualState = UnitVisualState.Hidden;
 		_idleRoot.Transform = Transform3D.Identity;
@@ -452,25 +458,34 @@ public partial class UnitView : Node3D
 		return selected ? marker.Lerp(_bindColor, 0.18f) : marker;
 	}
 
-	public void AnimateMoveTo(State state, double duration, Coord? nextPosition = null)
+	public void AnimateMoveTo(State state, double duration, State? next = null)
 	{
-		AnimateMovementTo(state, duration, nextPosition, rotate: false);
+		AnimateMovementTo(state, duration, next, rotate: false);
 	}
 
-	public void AnimatePoseTo(State state, double duration, Coord? nextPosition = null)
+	public void AnimatePoseTo(State state, double duration, State? next = null, Coord? reversalPeak = null)
 	{
-		AnimateMovementTo(state, duration, nextPosition, rotate: true);
+		AnimateMovementTo(state, duration, next, rotate: true, reversalPeak);
 	}
 
+	/// <summary>
+	/// Replay movement cuts each grid corner with an arc between adjacent segment midpoints, so a
+	/// chain of steps reads as continuous flight. Steps that continue into another move end partway
+	/// around the next corner; the final step always lands on the authoritative cell and pose.
+	/// </summary>
 	private void AnimateMovementTo(
 		State state,
 		double duration,
-		Coord? nextPosition,
-		bool rotate)
+		State? next,
+		bool rotate,
+		Coord? reversalPeak = null)
 	{
 		_poseTween?.Kill();
 		if (!state.IsAlive)
 		{
+			_replayCorner = null;
+			_replayArch = null;
+			_replayLean = 0f;
 			SetMovementTrailEmitting(false);
 			return;
 		}
@@ -480,14 +495,82 @@ public partial class UnitView : Node3D
 		UpdateHeatIndicator(state);
 		ApplyVisualState();
 		SetMovementTrailEmitting(true);
+		if (_replayArch is { Step: >= 4 } completedArch)
+		{
+			Position = completedArch.Points[^1];
+			Basis = completedArch.Heading;
+			_replayArch = null;
+		}
 		var startPosition = Position;
 		var targetPosition = WorldMapping.ToWorld(state.Position);
-		var chord = targetPosition - startPosition;
-		var startTangent = _movementTangent ?? chord * 0.65f;
-		var endTangent = MovementEndTangent(chord, targetPosition, nextPosition);
-		_movementTangent = nextPosition is null ? null : endTangent;
+		if (rotate && _replayArch is null && reversalPeak is { } peak)
+		{
+			var heading = BasisFrom(state);
+			var end = WorldMapping.ToWorld(state.Position + state.Fore);
+			_replayArch = ([
+				startPosition,
+				startPosition.Lerp(targetPosition, 0.5f),
+				WorldMapping.ToWorld(peak),
+				targetPosition.Lerp(end, 0.5f),
+				end,
+			], 0, heading);
+		}
+		if (rotate && _replayArch is { } arch)
+		{
+			_replayCorner = null;
+			_replayLean = 0f;
+			_replayArch = (arch.Points, arch.Step + 1, arch.Heading);
+			var archStartRotation = NormalizeRotationQuaternion(Basis.GetRotationQuaternion());
+			_poseTween = CreateTween();
+			_poseTween.TweenMethod(Callable.From<float>(weight =>
+			{
+				if (!IsInstanceValid(this))
+					return;
+
+				var progress = arch.Step + weight;
+				Position = SampleRoundedReplayPath(arch.Points, progress, 0.25f);
+				var before = SampleRoundedReplayPath(arch.Points, Mathf.Max(0f, progress - 0.35f), 0.25f);
+				var after = SampleRoundedReplayPath(arch.Points, Mathf.Min(4f, progress + 0.35f), 0.25f);
+				var direction = (after - before).Normalized();
+				if (direction.LengthSquared() > Mathf.Epsilon)
+				{
+					var target = new Basis(new Quaternion(arch.Heading.Z, direction)) * arch.Heading;
+					Basis = new Basis(archStartRotation.Slerp(target.GetRotationQuaternion(), weight).Normalized());
+				}
+			}), 0f, 1f, duration).SetTrans(Tween.TransitionType.Linear);
+			_poseTween.Chain().TweenCallback(Callable.From(() =>
+			{
+				if (arch.Step == 3)
+				{
+					_replayArch = null;
+					ApplyPose(state);
+					_idleRoot.Transform = Transform3D.Identity;
+				}
+				else
+					ApplyShields(state);
+				SetMovementTrailEmitting(false);
+				_poseTween = null;
+			}));
+			return;
+		}
+		var entering = _replayCorner is { } previous && previous.To.IsEqualApprox(targetPosition)
+			? previous
+			: ((Vector3 From, Vector3 Corner, Vector3 To)?)null;
+		var origin = entering?.Corner ?? startPosition;
+		var midpoint = origin.Lerp(targetPosition, 0.5f);
+		(Vector3 From, Vector3 Corner, Vector3 To)? leaving = next is null
+			? null
+			: (origin, targetPosition, WorldMapping.ToWorld(next.Position));
+		_replayCorner = leaving;
 		var startRotation = NormalizeRotationQuaternion(Basis.GetRotationQuaternion());
 		var targetRotation = NormalizeRotationQuaternion(BasisFrom(state).GetRotationQuaternion());
+		if (next is not null)
+			targetRotation = targetRotation.Slerp(
+				NormalizeRotationQuaternion(BasisFrom(next).GetRotationQuaternion()), 0.5f).Normalized();
+		var startLean = _replayLean;
+		var endLean = rotate && leaving is { } turn
+			? ReplayCornerLean(turn.From, turn.Corner, turn.To, new Basis(targetRotation).Y)
+			: 0f;
 		_poseTween = CreateTween();
 		_poseTween.TweenMethod(
 			Callable.From<float>(weight =>
@@ -495,9 +578,14 @@ public partial class UnitView : Node3D
 				if (!IsInstanceValid(this))
 					return;
 
-				Position = Hermite(startPosition, targetPosition, startTangent, endTangent, weight);
+				Position = weight < 0.5f
+					? entering is { } corner ? CornerArc(corner, weight + 0.5f) : startPosition.Lerp(midpoint, weight * 2f)
+					: leaving is { } exit ? CornerArc(exit, weight - 0.5f) : midpoint.Lerp(targetPosition, weight * 2f - 1f);
 				if (rotate)
 					Basis = new Basis(startRotation.Slerp(targetRotation, weight).Normalized());
+				_replayLean = weight < 0.5f
+					? startLean * Mathf.Cos(weight * Mathf.Pi)
+					: endLean * Mathf.Sin((weight - 0.5f) * Mathf.Pi);
 			}),
 			0f,
 			1f,
@@ -505,15 +593,55 @@ public partial class UnitView : Node3D
 			.SetTrans(Tween.TransitionType.Linear);
 		_poseTween.Chain().TweenCallback(Callable.From(() =>
 		{
-			ApplyPose(state);
+			if (next is null)
+			{
+				ApplyPose(state);
+				_replayLean = 0f;
+				_idleRoot.Transform = Transform3D.Identity;
+			}
+			else
+				ApplyShields(state);
 			SetMovementTrailEmitting(false);
 			_poseTween = null;
 		}));
 	}
 
-	public void AnimateOrientationTo(State state, double duration, bool emitTrail = true)
+	private static Vector3 CornerArc((Vector3 From, Vector3 Corner, Vector3 To) corner, float weight)
+	{
+		var entry = corner.From.Lerp(corner.Corner, 0.5f);
+		var exit = corner.Corner.Lerp(corner.To, 0.5f);
+		return entry.Lerp(corner.Corner, weight).Lerp(corner.Corner.Lerp(exit, weight), weight);
+	}
+
+	internal static Vector3 SampleRoundedReplayPath(IReadOnlyList<Vector3> points, float progress, float rounding)
+	{
+		var index = Mathf.Min((int)progress, points.Count - 2);
+		var bend = Mathf.RoundToInt(progress);
+		if (bend > 0 && bend < points.Count - 1 && Mathf.Abs(progress - bend) < rounding)
+		{
+			var weight = (progress - bend + rounding) / (2f * rounding);
+			var entry = points[bend - 1].Lerp(points[bend], 1f - rounding);
+			var exit = points[bend].Lerp(points[bend + 1], rounding);
+			return entry.Lerp(points[bend], weight).Lerp(points[bend].Lerp(exit, weight), weight);
+		}
+
+		return points[index].Lerp(points[index + 1], Mathf.Clamp(progress - index, 0f, 1f));
+	}
+
+	internal static float ReplayCornerLean(Vector3 from, Vector3 corner, Vector3 to, Vector3 up)
+	{
+		var incoming = (corner - from).Normalized();
+		var outgoing = (to - corner).Normalized();
+		return -incoming.Cross(outgoing).Dot(up) * 0.3f;
+	}
+
+	public void AnimateOrientationTo(State state, double duration)
 	{
 		_poseTween?.Kill();
+		_replayLean = 0f;
+		_replayCorner = null;
+		_replayArch = null;
+		_idleRoot.Transform = Transform3D.Identity;
 		SetMovementTrailEmitting(false);
 		if (!state.IsAlive)
 			return;
@@ -522,7 +650,6 @@ public partial class UnitView : Node3D
 		Visible = true;
 		UpdateHeatIndicator(state);
 		ApplyVisualState();
-		SetMovementTrailEmitting(emitTrail);
 		var startQuat = NormalizeRotationQuaternion(Basis.GetRotationQuaternion());
 		var endQuat = NormalizeRotationQuaternion(BasisFrom(state).GetRotationQuaternion());
 		_poseTween = CreateTween();
@@ -1046,7 +1173,10 @@ public partial class UnitView : Node3D
 		_poseTween?.Kill();
 		_shakeTween?.Kill();
 		_visualRoot.Position = Vector3.Zero;
-		_movementTangent = null;
+		_replayCorner = null;
+		_replayArch = null;
+		_replayLean = 0f;
+		_idleRoot.Transform = Transform3D.Identity;
 		SetMovementTrailEmitting(false);
 		var charge = new RamChargeEffect { Name = "RamCharge" };
 		_visualRoot.AddChild(charge);

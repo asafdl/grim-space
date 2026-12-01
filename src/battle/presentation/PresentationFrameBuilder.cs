@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using GrimSpace.Battle.Actions;
+using GrimSpace.Battle.Debug;
 using GrimSpace.Battle.Presentation.Domains.Move;
 using GrimSpace.Battle.Runtime;
 using GrimSpace.Battle.Presentation.Interaction;
@@ -51,7 +52,9 @@ public sealed class PresentationFrameBuilder
 			_lastLoggedTurn = turnNumber;
 		}
 		_battleTimelineEntries.AddRange(history);
-		_actionLogEntries.AddRange(ActionLog.Format(history, id => ActionLog.DisplayName(units, id)));
+		var entries = ActionLog.Format(history, id => ActionLog.DisplayName(units, id));
+		_actionLogEntries.AddRange(entries);
+		StateLog.LogActionLog(turnNumber, entries);
 	}
 
 	public PresentationFrame BuildFrame(
