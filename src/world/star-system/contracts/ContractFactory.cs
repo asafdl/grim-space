@@ -440,11 +440,20 @@ public static class ContractFactory
 			return true;
 		}
 
-		if (RollBlackMarketSpaceMeeting(map.Seed, contractId, args.SpaceMeetingChance)
-			&& TryCreateBlackMarketSpaceMeeting(map, contractId, out var meeting))
+		if (RollBlackMarketSpaceMeeting(map.Seed, contractId, args.SpaceMeetingChance))
 		{
-			destination = meeting;
-			return true;
+			if (TryCreateBlackMarketSpaceMeeting(map, contractId, out var meeting))
+			{
+				destination = meeting;
+				return true;
+			}
+
+			// Chance 1.0 means "always a space meeting" — do not silently transmute into a facility lead.
+			if (args.SpaceMeetingChance >= 1.0)
+			{
+				destination = default!;
+				return false;
+			}
 		}
 
 		var candidates = map.PointsOfInterest
@@ -526,25 +535,38 @@ public static class ContractFactory
 		string contractId,
 		out BlackMarketSpaceMeetingDestination meeting)
 	{
+		const int PlacementAttempts = 8;
 		var meetingId = $"{contractId}.meeting";
-		var pickerArgs = new AreaPickerArgs(
-			MapLandmarkQueries.AllIds(map),
-			DeterministicPickMix: (long)StableSeedMixer.From(map.Seed)
-				.Add(meetingId)
-				.Add("area")
-				.Value);
-		var seeds = CreateSpawnSeeds(map.Seed, contractId, meetingId, 1);
-		if (!AreaPicker.TryPickWithFallback(map, pickerArgs, seeds, out var searchArea))
+		var landmarkIds = MapLandmarkQueries.AllIds(map);
+		for (var attempt = 0; attempt < PlacementAttempts; attempt++)
 		{
-			meeting = null!;
-			return false;
+			var pickMix = StableSeedMixer.From(map.Seed).Add(meetingId).Add("area");
+			if (attempt > 0)
+				pickMix = pickMix.Add(attempt);
+
+			var pickerArgs = new AreaPickerArgs(
+				landmarkIds,
+				DeterministicPickMix: (long)pickMix.Value);
+			var seeds = attempt == 0
+				? CreateSpawnSeeds(map.Seed, contractId, meetingId, 1)
+				: [StableSeedMixer.From(map.Seed)
+					.Add(contractId)
+					.Add(meetingId)
+					.Add(0)
+					.Add(attempt)
+					.Value];
+			if (!AreaPicker.TryPickWithFallback(map, pickerArgs, seeds, out var searchArea))
+				continue;
+
+			meeting = new BlackMarketSpaceMeetingDestination(
+				meetingId,
+				"Black-market dealer",
+				searchArea);
+			return true;
 		}
 
-		meeting = new BlackMarketSpaceMeetingDestination(
-			meetingId,
-			"Black-market dealer",
-			searchArea);
-		return true;
+		meeting = null!;
+		return false;
 	}
 
 	private static bool HasEligibleLeadOperator(Facility facility) =>
