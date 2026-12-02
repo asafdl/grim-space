@@ -558,6 +558,28 @@ public partial class BattleController : Node3D
 
 	private void WireTranslator()
 	{
+		var moveConfirmationSounds = Enumerable.Range(1, 8)
+			.Select(index =>
+			{
+				var path = $"res://assets/sfx/ui/simulation_move_confirm_0{index}.wav";
+				return GD.Load<AudioStream>(path)
+					?? throw new InvalidOperationException($"Could not load movement confirmation SFX '{path}'.");
+			})
+			.ToArray();
+		var moveConfirmationSound = new AudioStreamPlayer { Bus = AudioBuses.Sfx };
+		AddChild(moveConfirmationSound);
+
+		var weaponConfirmationSounds = Enumerable.Range(1, 4)
+			.Select(index =>
+			{
+				var path = $"res://assets/sfx/ui/simulation_weapon_confirm_0{index}.wav";
+				return GD.Load<AudioStream>(path)
+					?? throw new InvalidOperationException($"Could not load weapon confirmation SFX '{path}'.");
+			})
+			.ToArray();
+		var weaponConfirmationSound = new AudioStreamPlayer { Bus = AudioBuses.Sfx };
+		AddChild(weaponConfirmationSound);
+
 		_translator.ModeRequested += OnModeRequested;
 		_translator.MoveHoverChanged += OnMoveHoverChanged;
 		_translator.MoveIsolationRequested += candidates =>
@@ -586,6 +608,8 @@ public partial class BattleController : Node3D
 		_translator.MoveSelectionCompleted += () =>
 		{
 			_frames.Interaction.CompleteMoveSelection();
+			moveConfirmationSound.Stream = moveConfirmationSounds[Random.Shared.Next(moveConfirmationSounds.Length)];
+			moveConfirmationSound.Play();
 			RefreshPresentation();
 		};
 		_translator.AbilityHoverChanged += OnAbilityHoverChanged;
@@ -601,7 +625,16 @@ public partial class BattleController : Node3D
 		_translator.UndoShortcutRequested += OnUndoShortcutRequested;
 		_translator.EndTurnRequested += OnEndTurn;
 		_translator.ActionFailed += OnActionFailed;
-		_translator.AbilityConfirmed += OnAbilityConfirmed;
+		_translator.AbilityConfirmed += choice =>
+		{
+			OnAbilityConfirmed(choice);
+			if (choice.Action is LightningCannonAction or ScrapDroneSwarmAction or GoopGunAction
+				or VoidBombAction or RamAction or HighVelocityRodAction or StingAction)
+			{
+				weaponConfirmationSound.Stream = weaponConfirmationSounds[Random.Shared.Next(weaponConfirmationSounds.Length)];
+				weaponConfirmationSound.Play();
+			}
+		};
 		_translator.RestartRequested += ResetBattle;
 		_translator.RetireRequested += () => _battle.Retire();
 	}

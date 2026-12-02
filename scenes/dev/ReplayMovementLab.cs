@@ -1,7 +1,10 @@
 using Godot;
+using GrimSpace.Battle.Actions;
+using GrimSpace.Battle.Presentation;
 using GrimSpace.Battle.Presentation.Graphics;
 using GrimSpace.Battle.Presentation.Replay;
 using GrimSpace.Battle.Units;
+using GrimSpace.Core.Actions;
 using GrimSpace.Math.Grid;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
@@ -24,9 +27,10 @@ public partial class ReplayMovementLab : Node3D
 	private static readonly Vector3 TargetPosition = new(0, 0, -4);
 	private sealed record Scenario(
 		string Name, Vector3[] Route, Basis[]? Headings = null,
-		int[]? FireAt = null, float Segment = SegmentSeconds);
+		int[]? FireAt = null, float Segment = SegmentSeconds,
+		State[]? ReplayStates = null, MoveStepAction[]? ReplayMoves = null);
 	private Scenario[] _scenarios = [];
-	private int _scenario = 6;
+	private int _scenario = 7;
 	private bool IsPacingComparison => _scenario == 6;
 	private float FiringPause => IsPacingComparison && _cinematic ? 0.3f : ImpactPauseSeconds;
 	private float PlaybackDuration => IsPacingComparison
@@ -48,6 +52,7 @@ public partial class ReplayMovementLab : Node3D
 	private bool _simulationTrails;
 	private bool _finished;
 	private string _pacingPhase = "";
+	private int _replayStep;
 
 	public override void _Ready()
 	{
@@ -113,6 +118,11 @@ public partial class ReplayMovementLab : Node3D
 		}
 
 		var progress = Progress();
+		if (Current.ReplayMoves is not null)
+		{
+			PlayReplaySteps(progress);
+			return;
+		}
 		_ship.Position = Sample(progress);
 		var lead = _cinematic && !IsPacingComparison ? StingLeadSeconds / Current.Segment : 0f;
 		if (_shotsFired < FireAt.Length && progress >= FireAt[_shotsFired] - lead)
@@ -170,7 +180,7 @@ public partial class ReplayMovementLab : Node3D
 			GetViewport().SetInputAsHandled();
 			return;
 		}
-		if (key.Keycode == Key.Space)
+		if (key.Keycode == Key.Space && Current.ReplayMoves is null)
 			_cinematic = !_cinematic;
 		else if (key.Keycode == Key.F)
 		{
@@ -180,6 +190,12 @@ public partial class ReplayMovementLab : Node3D
 		else if (key.Keycode >= Key.Key1 && key.Keycode <= Key.Key7)
 		{
 			_scenario = (int)key.Keycode - (int)Key.Key1;
+			BuildRoute();
+		}
+		else if (key.Keycode is Key.Left or Key.Right)
+		{
+			var delta = key.Keycode == Key.Right ? 1 : -1;
+			_scenario = (_scenario + delta + _scenarios.Length) % _scenarios.Length;
 			BuildRoute();
 		}
 		else if (key.Keycode != Key.R)
@@ -197,6 +213,16 @@ public partial class ReplayMovementLab : Node3D
 		_pacingPhase = "APPROACH";
 		_bursts.Clear();
 		_ship.ClearMovementTrail();
+		_replayStep = 0;
+		if (Current.ReplayStates is { } states)
+		{
+			_ship.Sync(states[0]);
+			PlayReplaySteps(0);
+			UpdateLabel();
+			return;
+		}
+		_ship.Sync(State.FromShipInstance(
+			ShipCatalog.CreateInstance("movement-lab-fighter", EType.Fighter), Coord.Zero));
 		_ship.Position = Route[0];
 		_flightBasis = _scenarios[_scenario].Headings?[0]
 			?? Basis.LookingAt(-(Route[1] - Route[0]).Normalized(), Vector3.Up);
@@ -207,17 +233,37 @@ public partial class ReplayMovementLab : Node3D
 
 	private void UpdateLabel()
 	{
-		_label.Text = "Movement replay lab | 1-7: scenario | Space: treatment | F: trail fade | S: sim trails | R: restart\n"
+		_label.Text = "Movement replay lab | Left/Right: scenario | 1-7: original scenarios | Space: treatment | F: trail fade | S: sim trails | R: restart\n"
 			+ $"{_scenario + 1}. {_scenarios[_scenario].Name} | "
-			+ (IsPacingComparison
+			+ (Current.ReplayMoves is not null
+				? "BATTLE REPLAY (slowed)"
+				: IsPacingComparison
 				? (_cinematic ? "VARIABLE PACING" : "UNIFORM PACING")
 				: (_cinematic ? "CINEMATIC" : "DISCRETE"))
-			+ (IsPacingComparison
+			+ (Current.ReplayMoves is not null
+				? "\nActual battle movement animation; faint lines mark recorded cells."
+				: IsPacingComparison
 				? $"\n{_pacingPhase} | Firing pause: {FiringPause:0.00}s | Same route, shot and final pose."
 				: "\nFaint lines mark recorded movement; ship facing is independent in scenarios 3-5.")
 			+ (!_fadingTrails ? "\nTrail: persistent"
 				: _simulationTrails ? "\nTrail: SIMULATION - full retained route"
 				: "\nTrail: REPLAY - full fade over 2s");
+	}
+
+	private void PlayReplaySteps(float progress)
+	{
+		var moves = Current.ReplayMoves!;
+		var states = Current.ReplayStates!;
+		while (_replayStep < moves.Length && progress >= _replayStep)
+		{
+			var step = _replayStep++;
+			var following = moves.Skip(step + 1).Cast<IAction>().ToArray();
+			_ship.AnimatePoseTo(
+				states[step + 1],
+				Current.Segment,
+				step + 2 < states.Length ? states[step + 2] : null,
+				ReplayClipContext.ReversalPeak(states[step + 1], moves[step], following));
+		}
 	}
 
 	private float PacingSegmentSeconds(int segment) =>
@@ -410,6 +456,40 @@ public partial class ReplayMovementLab : Node3D
 					new(2, 0, 2), new(4, 0, 2), new(6, 0, 2)],
 				[forward, forward, forward, forward, forward, forward, forward],
 				[3], 0.32f),
+			ReplayScenario("Forward / up / down / forward",
+				ESpatialOrientation.Forward, ESpatialOrientation.Dorsal,
+				ESpatialOrientation.Ventral, ESpatialOrientation.Forward),
+			ReplayScenario("Forward / down / up / forward",
+				ESpatialOrientation.Forward, ESpatialOrientation.Ventral,
+				ESpatialOrientation.Dorsal, ESpatialOrientation.Forward),
+			ReplayScenario("Forward / port / starboard / forward",
+				ESpatialOrientation.Forward, ESpatialOrientation.Port,
+				ESpatialOrientation.Starboard, ESpatialOrientation.Forward),
+			ReplayScenario("Forward / starboard / port / forward",
+				ESpatialOrientation.Forward, ESpatialOrientation.Starboard,
+				ESpatialOrientation.Port, ESpatialOrientation.Forward),
+			ReplayScenario("Forward / port / forward",
+				ESpatialOrientation.Forward, ESpatialOrientation.Port, ESpatialOrientation.Forward),
+			ReplayScenario("Forward / up / forward",
+				ESpatialOrientation.Forward, ESpatialOrientation.Dorsal, ESpatialOrientation.Forward),
 		];
+	}
+
+	private static Scenario ReplayScenario(string name, params ESpatialOrientation[] directions)
+	{
+		var start = State.FromShipInstance(
+			ShipCatalog.CreateInstance("movement-lab-fighter", EType.Fighter),
+			new Coord(-2, 0, 0), new Coord(1, 0, 0), Coord.Up);
+		var replay = new ReplayState(new Dictionary<string, State> { [start.Id] = start });
+		var moves = directions.Select(direction => new MoveStepAction(start.Id, direction)).ToArray();
+		var states = new List<State> { start };
+		foreach (var move in moves)
+		{
+			replay.ApplyMove(move);
+			states.Add(replay.StateOf(start.Id).Clone());
+		}
+
+		return new Scenario(name, states.Select(state => WorldMapping.ToWorld(state.Position)).ToArray(),
+			ReplayStates: states.ToArray(), ReplayMoves: moves);
 	}
 }
