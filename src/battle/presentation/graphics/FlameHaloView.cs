@@ -17,6 +17,9 @@ public sealed partial class FlameHaloView : Node3D
 	private static readonly Color OverheatFlame = HudTooltipIconCatalog.Resolve("Overheat").Color;
 	private static Texture2D[]? _frames;
 
+	internal static IEnumerable<string> FramePaths =>
+		Enumerable.Range(1, FrameCount).Select(index => $"res://assets/vfx/flame_halo/flame_{index:00}.png");
+
 	private Node3D _flameRoot = null!;
 	private Sprite3D _flame = null!;
 	private Sprite3D _core = null!;
@@ -244,14 +247,7 @@ public sealed partial class FlameHaloView : Node3D
 
 	private static Texture2D[] LoadFrames()
 	{
-		var frames = new Texture2D[FrameCount];
-		for (var index = 0; index < frames.Length; index++)
-		{
-			var path = $"res://assets/vfx/flame_halo/flame_{index + 1:00}.png";
-			frames[index] = GD.Load<Texture2D>(path)
-				?? throw new InvalidOperationException($"Could not load flame animation frame '{path}'.");
-		}
-
-		return frames;
+		return FramePaths.Select(path => GD.Load<Texture2D>(path)
+			?? throw new InvalidOperationException($"Could not load flame animation frame '{path}'.")).ToArray();
 	}
 }

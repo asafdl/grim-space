@@ -46,11 +46,13 @@ internal static class OneShotParticles
 	private static PackedScene[]? _wreckageModels;
 	private static readonly string[] HullFragmentPaths =
 	[
-		"res://assets/models/wreck_debris_pack/bent_armor.glb",
-		"res://assets/models/wreck_debris_pack/engine_fragment.glb",
-		"res://assets/models/wreck_debris_pack/hull_panel.glb",
+		"res://assets/vfx/hull_fragment_bent_armor.tscn",
+		"res://assets/vfx/hull_fragment_engine_fragment.tscn",
+		"res://assets/vfx/hull_fragment_hull_panel.tscn",
 	];
 	private static PackedScene[]? _hullFragmentModels;
+	internal static IEnumerable<string> HitResourcePaths =>
+		[HitSparksPath, HullHitSparksPath, ..HullFragmentPaths];
 	private const double HullFragmentLifetime = 1.5;
 	private static readonly Color FragmentHeatColor = new(1f, 0.24f, 0.015f);
 
@@ -80,30 +82,13 @@ internal static class OneShotParticles
 
 		for (var i = 0; i < fragmentCount; i++)
 		{
-			var pivot = new Node3D { Name = $"Fragment_{i}" };
-			burst.AddChild(pivot);
-			var model = _hullFragmentModels[(int)(GD.Randi() % (uint)_hullFragmentModels.Length)]
+			var pivot = _hullFragmentModels[(int)(GD.Randi() % (uint)_hullFragmentModels.Length)]
 				.Instantiate<Node3D>();
-			pivot.AddChild(model);
-			var meshes = model.FindChildren("*", "MeshInstance3D", true, false)
-				.OfType<MeshInstance3D>().Prepend(model as MeshInstance3D).OfType<MeshInstance3D>().ToArray();
-			Aabb? bounds = null;
-			foreach (var mesh in meshes)
-			{
-				var geometry = mesh.Mesh
-					?? throw new InvalidOperationException($"Hull fragment '{mesh.Name}' has no mesh.");
-				var transform = pivot.GlobalTransform.AffineInverse() * mesh.GlobalTransform;
-				var partBounds = transform * geometry.GetAabb();
-				bounds = bounds is { } existing ? existing.Merge(partBounds) : partBounds;
-			}
-			var modelBounds = bounds
-				?? throw new InvalidOperationException($"Hull fragment '{model.Name}' has no meshes.");
-			var longestSide = Mathf.Max(modelBounds.Size.X, Mathf.Max(modelBounds.Size.Y, modelBounds.Size.Z));
-			if (longestSide <= 0f)
-				throw new InvalidOperationException("Hull fragment mesh has no extent.");
+			pivot.Name = $"Fragment_{i}";
+			burst.AddChild(pivot);
+			var mesh = pivot.GetNode<Node3D>("Model").GetChild<MeshInstance3D>(0);
 			var size = Mathf.Clamp(hullSize * 0.065f, 0.045f, 0.11f) * RandomRange(0.7f, 1.3f);
-			pivot.Scale = Vector3.One * (size / longestSide);
-			model.Position -= modelBounds.GetCenter();
+			pivot.Scale = Vector3.One * size;
 			pivot.Rotation = new Vector3(
 				RandomRange(-Mathf.Pi, Mathf.Pi),
 				RandomRange(-Mathf.Pi, Mathf.Pi),
@@ -111,31 +96,21 @@ internal static class OneShotParticles
 
 			var heat = burst.CreateTween().SetParallel();
 			heat.SetSpeedScale((float)speed);
-			foreach (var mesh in meshes)
+			var geometry = mesh.Mesh
+				?? throw new InvalidOperationException($"Hull fragment '{mesh.Name}' has no mesh.");
+			for (var surface = 0; surface < geometry.GetSurfaceCount(); surface++)
 			{
-				PresentationLayers.MarkWorld(mesh);
-				mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-				var geometry = mesh.Mesh
-					?? throw new InvalidOperationException($"Hull fragment '{mesh.Name}' has no mesh.");
-				for (var surface = 0; surface < geometry.GetSurfaceCount(); surface++)
-				{
-					var source = mesh.GetActiveMaterial(surface) as BaseMaterial3D
-						?? throw new InvalidOperationException(
-							$"Hull fragment '{mesh.Name}' surface {surface} has no 3D material.");
-					var material = (BaseMaterial3D)source.Duplicate();
-					material.EmissionEnabled = true;
-					material.Emission = FragmentHeatColor;
-					material.EmissionTexture = null;
-					material.EmissionEnergyMultiplier = 3.5f;
-					material.AlbedoColor = FragmentHeatColor;
-					mesh.SetSurfaceOverrideMaterial(surface, material);
-					heat.TweenProperty(material, "albedo_color", source.AlbedoColor, 0.72)
-						.SetDelay(0.1);
-					heat.TweenProperty(material, "emission_energy_multiplier", 0f, 0.72)
-						.SetDelay(0.1)
-						.SetTrans(Tween.TransitionType.Quad)
-						.SetEase(Tween.EaseType.In);
-				}
+				var material = mesh.GetActiveMaterial(surface) as BaseMaterial3D
+					?? throw new InvalidOperationException(
+						$"Hull fragment '{mesh.Name}' surface {surface} has no 3D material.");
+				var coldColor = material.AlbedoColor;
+				material.AlbedoColor = FragmentHeatColor;
+				heat.TweenProperty(material, "albedo_color", coldColor, 0.72)
+					.SetDelay(0.1);
+				heat.TweenProperty(material, "emission_energy_multiplier", 0f, 0.72)
+					.SetDelay(0.1)
+					.SetTrans(Tween.TransitionType.Quad)
+					.SetEase(Tween.EaseType.In);
 			}
 
 			var direction = new Vector3(RandomRange(-0.55f, 0.55f), 1f, RandomRange(-0.55f, 0.55f))
@@ -145,9 +120,8 @@ internal static class OneShotParticles
 			motion.SetSpeedScale((float)speed);
 			motion.TweenProperty(pivot, "position", direction * RandomRange(1.4f, 2.8f), HullFragmentLifetime);
 			motion.TweenProperty(pivot, "rotation", pivot.Rotation + spin, HullFragmentLifetime);
-			foreach (var mesh in meshes)
-				motion.TweenProperty(mesh, "transparency", 1f, 0.65)
-					.SetDelay(HullFragmentLifetime - 0.65);
+			motion.TweenProperty(mesh, "transparency", 1f, 0.65)
+				.SetDelay(HullFragmentLifetime - 0.65);
 		}
 
 		var cleanup = burst.CreateTween();

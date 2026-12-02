@@ -6,11 +6,11 @@ namespace GrimSpace.Battle.Presentation.Graphics;
 
 public static class ShipMesh
 {
-	private const string FighterPath = "res://assets/models/ships/spaceship.glb";
+	internal const string FighterPath = "res://assets/models/ships/spaceship.glb";
 	private const float FighterLength = 0.9f;
 	private const float RogueLength = FighterLength * 0.6f;
 	private const float BuzzLength = FighterLength * 0.6f;
-	private const string RoguePath = "res://assets/models/ships/spaceship-rouge.glb";
+	internal const string RoguePath = "res://assets/models/ships/spaceship-rouge.glb";
 	private const string BuzzPath = "res://assets/models/ships/spaceship_cl505_by_jungle_jim.glb";
 	private static PackedScene? _fighterModel;
 	private static PackedScene? _rogueModel;

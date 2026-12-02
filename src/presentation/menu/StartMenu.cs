@@ -1,5 +1,6 @@
 using Godot;
 using GrimSpace.Application;
+using GrimSpace.Core.Log;
 
 namespace GrimSpace.Presentation.Menu;
 
@@ -29,6 +30,9 @@ public partial class StartMenu : Control
 	private Button _newGameButton = null!;
 	private Button _continueButton = null!;
 	private AudioStreamPlayer _menuHoverSfx = null!;
+	private MenuBattleBackdrop _backdrop = null!;
+	private bool _startingRun;
+	private bool _backgroundFailed;
 
 	public override void _Ready()
 	{
@@ -42,6 +46,12 @@ public partial class StartMenu : Control
 		_loadingOverlay = GetNode<Control>("%LoadingOverlay");
 		_loadingGear = GetNode<Control>("%LoadingGear");
 		_loadingLabel = GetNode<Label>("%LoadingLabel");
+		SetLoadingMessage();
+		_backdrop = GetNode<MenuBattleBackdrop>("BattleBackdrop");
+		_backdrop.InitialBackdropRendered += OnInitialBackdropRendered;
+		_backdrop.BattlePlaybackRendered += PrepareFirstScene;
+		_backdrop.PreparationFailed += OnPreparationFailed;
+		_loadingOverlay.Visible = !_backdrop.IsInitialBackdropReady;
 
 		_newGameButton = GetNode<Button>("%NewGame");
 		_continueButton = GetNode<Button>("%Continue");
@@ -68,7 +78,30 @@ public partial class StartMenu : Control
 		discord.MouseDefaultCursorShape = CursorShape.PointingHand;
 		discord.Pressed += OnDiscordPressed;
 
-		CallDeferred(MethodName.PrepareFirstScene);
+		GameLog.Log($"[Menu startup] controls wired: engine elapsed {Time.GetTicksUsec() / 1000.0:F1} ms.");
+	}
+
+	public override void _ExitTree()
+	{
+		if (_backdrop is not null)
+		{
+			_backdrop.InitialBackdropRendered -= OnInitialBackdropRendered;
+			_backdrop.BattlePlaybackRendered -= PrepareFirstScene;
+			_backdrop.PreparationFailed -= OnPreparationFailed;
+		}
+	}
+
+	private void OnInitialBackdropRendered()
+	{
+		if (!_startingRun && !_backgroundFailed)
+			_loadingOverlay.Hide();
+	}
+
+	private void OnPreparationFailed()
+	{
+		_backgroundFailed = true;
+		if (!_startingRun)
+			RestoreMenuLoadingState();
 	}
 
 	private void PlayMenuHoverSfx(Button button)
@@ -88,8 +121,11 @@ public partial class StartMenu : Control
 
 	private async void OnNewGame()
 	{
+		_startingRun = true;
 		_newGameButton.Disabled = true;
 		_menuColumn.Hide();
+		_loadingOverlay.MouseFilter = MouseFilterEnum.Stop;
+		_loadingGear.Show();
 		_loadingOverlay.Show();
 		SetLoadingMessage();
 		SetProcess(true);
@@ -101,16 +137,19 @@ public partial class StartMenu : Control
 		{
 			GD.PrintErr($"Failed to start map: {ex}");
 			_newGameButton.Disabled = false;
-			_loadingOverlay.Hide();
+			RestoreMenuLoadingState();
 			_menuColumn.Show();
 		}
 	}
 
 	private async void OnContinue()
 	{
+		_startingRun = true;
 		_continueButton.Disabled = true;
 		_newGameButton.Disabled = true;
 		_menuColumn.Hide();
+		_loadingOverlay.MouseFilter = MouseFilterEnum.Stop;
+		_loadingGear.Show();
 		_loadingOverlay.Show();
 		SetLoadingMessage();
 		SetProcess(true);
@@ -123,14 +162,26 @@ public partial class StartMenu : Control
 
 		_newGameButton.Disabled = false;
 		_continueButton.Disabled = !Session.Instance.HasSaveGame;
-		_loadingOverlay.Hide();
+		RestoreMenuLoadingState();
 		_menuColumn.Show();
 		GD.PrintErr($"Failed to load save game: {result}");
 	}
 
+	private void RestoreMenuLoadingState()
+	{
+		_startingRun = false;
+		_loadingOverlay.MouseFilter = MouseFilterEnum.Ignore;
+		_loadingOverlay.Visible = _backgroundFailed || !_backdrop.IsInitialBackdropReady;
+		_loadingGear.Visible = !_backgroundFailed;
+		if (_backgroundFailed)
+			_loadingLabel.Text = "Menu background unavailable.";
+		else
+			SetLoadingMessage();
+	}
+
 	public override void _Process(double _delta)
 	{
-		if (!_loadingOverlay.Visible)
+		if (!_loadingOverlay.Visible || (_backgroundFailed && !_startingRun))
 			return;
 
 		_loadingGear.Rotation += Mathf.DegToRad(90f) * (float)_delta;

@@ -14,6 +14,7 @@ namespace GrimSpace.Battle.Presentation.Graphics;
 
 public partial class UnitView : Node3D
 {
+	internal const string RamBillboardTexturePath = "res://assets/vfx/ram_baam.png";
 	public const double ShieldChangeSeconds = 0.52;
 	private const double ShieldGlowRiseSeconds = 0.12;
 	private static readonly FontFile DamagePopupFont = GD.Load<FontFile>(
@@ -1307,12 +1308,11 @@ public partial class UnitView : Node3D
 
 	private void PlayRamBillboard()
 	{
-		const string path = "res://assets/vfx/ram_baam.png";
 		var sprite = new Sprite3D
 		{
 			Name = "RamBaam",
-			Texture = GD.Load<Texture2D>(path)
-				?? throw new InvalidOperationException($"Could not load Ram artwork '{path}'."),
+			Texture = GD.Load<Texture2D>(RamBillboardTexturePath)
+				?? throw new InvalidOperationException($"Could not load Ram artwork '{RamBillboardTexturePath}'."),
 			Position = new Vector3(_hullBounds.GetCenter().X, _hullBounds.End.Y + 0.85f,
 				_hullBounds.GetCenter().Z),
 			PixelSize = 2.4f / 714f,

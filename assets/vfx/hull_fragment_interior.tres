@@ -1,0 +1,11 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://cvf4n35t1t850"]
+
+[resource]
+resource_local_to_scene = true
+resource_name = "Dark interior"
+albedo_color = Color(0.2827793, 0.3133042, 0.33183005, 1)
+metallic = 0.25
+roughness = 0.9
+emission_enabled = true
+emission = Color(1, 0.24, 0.015, 1)
+emission_energy_multiplier = 3.5

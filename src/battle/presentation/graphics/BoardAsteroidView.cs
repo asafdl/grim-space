@@ -7,8 +7,8 @@ namespace GrimSpace.Battle.Presentation.Graphics;
 
 public partial class BoardAsteroidView : Node3D
 {
-	private const string PackPath = "res://assets/models/asteroids/asteroids_pack_metallic_version.glb";
-	private const string MetallicPackPath = "res://assets/models/asteroids/wandering_asteroids_of_andromeda.glb";
+	internal const string PackPath = "res://assets/models/asteroids/asteroids_pack_metallic_version.glb";
+	internal const string MetallicPackPath = "res://assets/models/asteroids/wandering_asteroids_of_andromeda.glb";
 	private const string BillboardPath = "res://assets/models/asteroids/asteroid_billboard_{0}.png";
 	private const int BillboardVariants = 6;
 	private const float CellFit = 0.96f;

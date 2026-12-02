@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3 uid="uid://51ni110l576v"]
+
+[ext_resource type="ArrayMesh" path="res://assets/vfx/hull_fragment_hull_panel.res" id="1_mesh"]
+
+[node name="HullFragment" type="Node3D" unique_id=2025783968]
+
+[node name="Model" type="Node3D" parent="." unique_id=2121518746]
+transform = Transform3D(0.46728975, 0, 0, 0, 0.46728975, 0, 0, 0, 0.46728975, 0.023364522, 0.0072429883, -0.018691571)
+
+[node name="hull_panel" type="MeshInstance3D" parent="Model" unique_id=1654092429]
+cast_shadow = 0
+mesh = ExtResource("1_mesh")

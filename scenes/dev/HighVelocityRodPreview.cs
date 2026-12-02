@@ -30,7 +30,8 @@ public partial class HighVelocityRodPreview : Node3D
 		});
 		_camera = new Camera3D { Current = true, Projection = Camera3D.ProjectionType.Orthogonal, Size = 6 };
 		AddChild(_camera);
-		_rod = new HighVelocityRodEffect { Position = Vector3.Right * 1.3f };
+		_rod = HighVelocityRodEffect.Create();
+		_rod.Position = Vector3.Right * 1.3f;
 		AddChild(_rod);
 		var layer = new CanvasLayer();
 		AddChild(layer);

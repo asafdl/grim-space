@@ -1,0 +1,22 @@
+[gd_scene load_steps=4 format=3 uid="uid://d2drkwas5yyh2"]
+
+[ext_resource type="Script" uid="uid://d15r0tn3ydenh" path="res://src/battle/presentation/graphics/LightningCannonEffect.cs" id="1_ov2av"]
+[ext_resource type="ArrayMesh" path="res://assets/vfx/lightning_bolts.res" id="2_bolts"]
+[ext_resource type="ArrayMesh" path="res://assets/vfx/lightning_text.res" id="3_text"]
+
+[node name="LightningCannonEffect" type="Node3D" unique_id=2012298548]
+script = ExtResource("1_ov2av")
+BoltBounds = AABB(-13.196695, -1.4982343, -2.3683968, 13.207557, 4.1886606, 4.7208686)
+
+[node name="Model" type="Node3D" parent="." unique_id=1594276812]
+
+[node name="LightningBolts" type="MeshInstance3D" parent="Model" unique_id=699025395]
+cast_shadow = 0
+mesh = ExtResource("2_bolts")
+instance_shader_parameters/reveal_cutoff = 0.010861397
+
+[node name="ZapText" type="MeshInstance3D" parent="Model" unique_id=1029684279]
+position = Vector3(-6.5812182, 4.630313, 0)
+transparency = 1.0
+cast_shadow = 0
+mesh = ExtResource("3_text")

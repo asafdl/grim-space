@@ -1,0 +1,31 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/battle/presentation/graphics/HighVelocityRodEffect.cs" id="1_script"]
+[ext_resource type="ArrayMesh" path="res://assets/vfx/high_velocity_rod_dark.res" id="2_dark"]
+[ext_resource type="ArrayMesh" path="res://assets/vfx/high_velocity_rod_light.res" id="3_light"]
+[ext_resource type="ArrayMesh" path="res://assets/vfx/high_velocity_rod_flare.res" id="4_flare"]
+[ext_resource type="Texture2D" path="res://assets/vfx/high_velocity_rod_ping_bright.res" id="5_ping"]
+
+[node name="HighVelocityRodEffect" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="DarkStrokes" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("2_dark")
+
+[node name="LightStrokes" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("3_light")
+
+[node name="Flare" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("4_flare")
+
+[node name="RodPing" type="Sprite3D" parent="."]
+top_level = true
+scale = Vector3(0.75, 0.75, 0.75)
+visible = false
+pixel_size = 0.0030821918
+billboard = 1
+texture_filter = 3
+texture = ExtResource("5_ping")

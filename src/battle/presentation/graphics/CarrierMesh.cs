@@ -4,7 +4,7 @@ namespace GrimSpace.Battle.Presentation.Graphics;
 
 public static class CarrierMesh
 {
-	private const string ModelPath = "res://assets/models/ships/cool_spaceship_with_logo.glb";
+	internal const string ModelPath = "res://assets/models/ships/cool_spaceship_with_logo.glb";
 	private const float Length = 2.5f;
 	private static Mesh[]? _parts;
 	private static Aabb _bounds;

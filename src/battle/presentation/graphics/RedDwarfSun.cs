@@ -5,8 +5,8 @@ namespace GrimSpace.Battle.Presentation.Graphics;
 
 public static class RedDwarfSun
 {
-	private const string SurfaceTexturePath = "res://assets/textures/2k_sun.jpg";
-	private const string SurfaceShaderPath =
+	internal const string SurfaceTexturePath = "res://assets/textures/2k_sun.jpg";
+	internal const string SurfaceShaderPath =
 		"res://assets/shaders/battle_red_dwarf.gdshader";
 	public const float DistanceScale = 10f;
 	public const float RadiusScale = 0.72f;

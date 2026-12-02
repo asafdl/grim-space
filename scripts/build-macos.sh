@@ -28,6 +28,7 @@ echo "Building C# project..."
 dotnet build --configuration Release
 
 echo "Exporting macOS release to $OUTPUT..."
-"$GODOT" --headless --path "$ROOT" --export-release "macOS" "$OUTPUT"
+# Shader baking requires GPU access, which --headless disables.
+"$GODOT" --path "$ROOT" --export-release "macOS" "$OUTPUT"
 
 echo "Done: $OUTPUT"

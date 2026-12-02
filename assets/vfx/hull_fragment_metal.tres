@@ -1,0 +1,11 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://j1vy0ah0tlh6"]
+
+[resource]
+resource_local_to_scene = true
+resource_name = "Exposed metal"
+albedo_color = Color(0.6651851, 0.6872172, 0.6799757, 1)
+metallic = 0.75
+roughness = 0.48
+emission_enabled = true
+emission = Color(1, 0.24, 0.015, 1)
+emission_energy_multiplier = 3.5

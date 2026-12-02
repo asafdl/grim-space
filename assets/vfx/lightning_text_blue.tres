@@ -1,0 +1,11 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "Stroke_1"
+cull_mode = 2
+albedo_color = Color(0.1626228, 0.43956962, 1, 1)
+roughness = 0.8
+emission_enabled = true
+emission = Color(0.1626228, 0.43956962, 1, 1)
+billboard_mode = 1
+billboard_keep_scale = true

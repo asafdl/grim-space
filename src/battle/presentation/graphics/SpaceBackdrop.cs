@@ -5,7 +5,7 @@ namespace GrimSpace.Battle.Presentation.Graphics;
 
 public sealed partial class SpaceBackdrop : Node3D
 {
-	private const string StarsTexturePath = "res://assets/textures/8k_stars.jpg";
+	internal const string StarsTexturePath = "res://assets/textures/8k_stars.jpg";
 	private const string PlanetTexturePath = "res://assets/textures/2k_venus_surface.jpg";
 	private const float PlanetDistanceScale = 2.65f;
 	private const float PlanetRadiusScale = 0.22f;

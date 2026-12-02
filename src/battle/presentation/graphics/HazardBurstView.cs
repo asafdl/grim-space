@@ -51,12 +51,9 @@ public partial class HazardBurstView : Node3D
 			return;
 		var direction = (end - start).Normalized();
 		var up = new Vector3(dorsal.X, dorsal.Y, dorsal.Z);
-		var rod = new HighVelocityRodEffect
-		{
-			ShaftLength = start.DistanceTo(end),
-			Position = start,
-			Basis = new Basis(-direction, up, (-direction).Cross(up)),
-		};
+		var rod = HighVelocityRodEffect.Create(start.DistanceTo(end));
+		rod.Position = start;
+		rod.Basis = new Basis(-direction, up, (-direction).Cross(up));
 		AddChild(rod);
 		rod.Play(speed);
 	}

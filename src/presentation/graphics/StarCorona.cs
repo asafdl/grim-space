@@ -6,7 +6,7 @@ namespace GrimSpace.Presentation.Graphics;
 /// <summary>Reusable visual-only corona. Add beside an opaque sun sphere.</summary>
 public static class StarCorona
 {
-	private const string ShaderPath = "res://assets/shaders/star_corona.gdshader";
+	internal const string ShaderPath = "res://assets/shaders/star_corona.gdshader";
 
 	public static MeshInstance3D Create(
 		float sunRadius,

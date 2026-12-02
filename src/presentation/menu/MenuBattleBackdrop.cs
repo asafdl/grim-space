@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using Godot;
 using GrimSpace.Application;
 using GrimSpace.Battle;
@@ -10,7 +11,9 @@ using GrimSpace.Battle.Presentation.Graphics;
 using GrimSpace.Battle.Presentation.Replay;
 using GrimSpace.Battle.World;
 using GrimSpace.Core.Actions;
+using GrimSpace.Core.Log;
 using GrimSpace.Math.Grid;
+using GrimSpace.Presentation.Graphics;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
 using GrimSpace.Units.Maneuvering;
@@ -47,6 +50,8 @@ public partial class MenuBattleBackdrop : Node3D
 	private const string Gooper = "menu-gooper";
 	private const string Stalker = "menu-stalker";
 	private const string Hostile = "menu-hostile";
+	private const string SmokeShaderPath = "res://assets/shaders/menu_smoke.gdshader";
+	private const ulong PreparationFrameBudgetUsec = 4_000;
 
 	// Long flights would otherwise push ships into Overdrive and turn the hits into kills.
 	private static readonly EChassisBuffOffer[] HeatHeadroom =
@@ -115,28 +120,70 @@ public partial class MenuBattleBackdrop : Node3D
 
 	private readonly List<TurnReplay> _beats = [];
 	private readonly List<TurnReplayPlayer> _players = [];
+	private readonly List<Resource> _preloadedAssets = [];
 	private Dictionary<string, ETeam> _teams = null!;
 	private BattleView _battleView = null!;
 	private int _beatIndex;
 	private int _playersRunning;
 	private Camera3D _camera = null!;
 	private ShaderMaterial _edgeFade = null!;
+	private DirectionalLight3D _sunLight = null!;
 	private Vector3 _sunPosition;
 	private SceneTreeTimer? _beatTimer;
 	private Action? _onBeatTimeout;
+	private ulong _startupStageAt;
+	private ulong _lastStartupDrawAt;
+	private ulong _worstStartupFrameUsec;
+	private int _longStartupFrames;
+	private bool _measuringStartup;
+	private string _startupVisualStage = "menu";
+	private string _submittedStartupStage = "";
+	private string _lastDrawnStartupStage = "";
 
-	// Sky + menu haze first so the UI is usable; ship recording/meshes and the ruined carrier load after.
+	public event Action? InitialBackdropRendered;
+	public event Action? BattlePlaybackRendered;
+	public event Action? PreparationFailed;
+
+	public bool IsInitialBackdropReady { get; private set; }
+
 	public override async void _Ready()
 	{
-		var cover = new ColorRect { Color = Colors.Black, AnchorRight = 1f, AnchorBottom = 1f, MouseFilter = Control.MouseFilterEnum.Ignore };
-		var coverLayer = new CanvasLayer { Name = "Cover", Layer = -1 };
-		coverLayer.AddChild(cover);
-		AddChild(coverLayer);
+		try
+		{
+			await PrepareAsync();
+		}
+		catch (Exception ex)
+		{
+			GameLog.LogException(ex, "Menu background preparation failed.");
+			if (IsInstanceValid(this) && IsInsideTree())
+			{
+				StopStartupMeasurement();
+				PreparationFailed?.Invoke();
+			}
+		}
+	}
+
+	private async Task PrepareAsync()
+	{
+		_startupStageAt = _lastStartupDrawAt = Time.GetTicksUsec();
+		GameLog.Log($"[Menu startup] backdrop ready entered at {_startupStageAt / 1000.0:F1} ms since engine start.");
+		RenderingServer.FramePreDraw += OnStartupFramePreDraw;
+		RenderingServer.FramePostDraw += OnStartupFramePostDraw;
+		_measuringStartup = true;
 		GetTree().NodeAdded += QuietSfx;
-		await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-		if (!IsInsideTree())
+		if (!await WaitForDrawAsync())
 			return;
 
+		var initialAssets = PreloadAssets(InitialAssetPaths());
+		var recordedBattle = Task.Run(RecordBeats);
+		await Task.WhenAll(initialAssets, recordedBattle);
+		if (!initialAssets.Result || !IsInstanceValid(this) || !IsInsideTree())
+			return;
+
+		var (beats, asteroids) = recordedBattle.Result;
+		_beats.AddRange(beats);
+		LogStartupStage("initial resources loaded and replay prepared");
+		var battleAssets = PreloadAssets(BattleAssetPaths());
 		_teams = Script.Ships.ToDictionary(ship => ship.Id, ship => ship.Team);
 		var grid = new Math.Grid.Grid(Script.GridSize, Script.GridSize, Script.GridSize);
 		var center = WorldMapping.GridCenter(grid);
@@ -145,28 +192,84 @@ public partial class MenuBattleBackdrop : Node3D
 		_camera.Position = center + Script.CameraOffset;
 		_camera.LookAt(center + Script.CameraLookOffset);
 
-		AddChild(SpaceBackdrop.CreateWorldEnvironment());
+		var environment = SpaceBackdrop.CreateWorldEnvironment();
+		AddChild(environment);
+		LogStartupStage("star environment created");
 		AddSunSky(center);
+		LogStartupStage("sun created");
 		AddChild(CreateEdgeFade());
 		GetViewport().SizeChanged += UpdateEdgeFade;
 		UpdateEdgeFade();
-		CreateTween().TweenProperty(cover, ColorRect.PropertyName.Modulate.ToString(), Colors.Transparent, 1.2);
+		AddCarrier(center);
+		LogStartupStage("initial composition created");
+		_startupVisualStage = "static backdrop";
 
-		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-		if (!IsInsideTree())
+		if (!await WaitForDrawAsync())
 			return;
 
-		RecordBeats(out var asteroids);
-		AddCarrier(center);
+		IsInitialBackdropReady = true;
+		InitialBackdropRendered?.Invoke();
+		LogStartupStage("static backdrop rendered; menu ready");
+
+		if (!await WaitForDrawAsync())
+			return;
+
+		var battleAssetsLoaded = await battleAssets;
+		if (!battleAssetsLoaded || !IsInstanceValid(this) || !IsInsideTree())
+			return;
+		LogStartupStage("battle resources loaded");
+		_ = PreloadAssets(DeferredAssetPaths());
+
+		var staging = new SubViewport
+		{
+			Name = "BattlePreparation",
+			Size = new Vector2I(128, 128),
+			OwnWorld3D = true,
+			Msaa3D = GetViewport().Msaa3D,
+			ScreenSpaceAA = GetViewport().ScreenSpaceAA,
+			UseTaa = GetViewport().UseTaa,
+			RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
+		};
+		AddChild(staging);
+		staging.AddChild(new WorldEnvironment { Environment = environment.Environment });
+		if (_sunLight.Duplicate() is not DirectionalLight3D light)
+			throw new InvalidOperationException("Could not duplicate menu lighting for battle preparation.");
+		staging.AddChild(light);
+		var preparationCamera = new Camera3D
+		{
+			Position = center + new Vector3(0f, 0f, -Script.BackdropRadius),
+			Fov = 90f,
+			Current = true,
+		};
+		staging.AddChild(preparationCamera);
+		preparationCamera.LookAt(center);
+		LogStartupStage("offscreen viewport created");
 
 		var asteroidView = new BoardAsteroidView { Name = "Asteroids" };
-		asteroidView.Build(_camera, asteroids);
-		AddChild(asteroidView);
+		staging.AddChild(asteroidView);
+		var batchStarted = Time.GetTicksUsec();
+		foreach (var asteroid in asteroids)
+		{
+			asteroidView.Build(_camera, [asteroid]);
+			if (Time.GetTicksUsec() - batchStarted < PreparationFrameBudgetUsec)
+				continue;
+			if (!await WaitForDrawAsync())
+				return;
+			batchStarted = Time.GetTicksUsec();
+		}
+		LogStartupStage("asteroids built");
 
 		_battleView = new BattleView { Name = "BattleView" };
 		_battleView.ShieldTintForActor = id => ShieldFaceMaterials.TeamTint(_teams[id]);
-		AddChild(_battleView);
-		_battleView.BindInitial(_beats[0].StartStates.Select(pair => (pair.Key, pair.Value, ColorFor(pair.Key))));
+		staging.AddChild(_battleView);
+		foreach (var state in _beats[0].StartStates.Values)
+		{
+			_battleView.Ensure(state, ColorFor(state.Id));
+			LogStartupStage($"ship {state.Id} built offscreen");
+			if (!await WaitForDrawAsync())
+				return;
+		}
+		LogStartupStage("ships bound");
 
 		foreach (var _ in Script.Ships)
 		{
@@ -183,14 +286,183 @@ public partial class MenuBattleBackdrop : Node3D
 			player.PlaybackComplete += OnPlayerFinished;
 			AddChild(player);
 			_players.Add(player);
+			if (Time.GetTicksUsec() - batchStarted < PreparationFrameBudgetUsec)
+				continue;
+			if (!await WaitForDrawAsync())
+				return;
+			batchStarted = Time.GetTicksUsec();
 		}
 
-		UpdateEdgeFade();
+		if (!await WaitForDrawAsync())
+			return;
+
+		staging.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+		asteroidView.Reparent(this, keepGlobalTransform: false);
+		_battleView.Reparent(this, keepGlobalTransform: false);
+		staging.QueueFree();
 		PlayBeat(0);
+		LogStartupStage("prepared battle revealed and playback started");
+		_startupVisualStage = "battle playback";
+		if (!await WaitForDrawAsync())
+			return;
+
+		BattlePlaybackRendered?.Invoke();
 	}
+
+	private async Task<bool> WaitForDrawAsync()
+	{
+		var tree = GetTree();
+		await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+		if (!IsInstanceValid(this) || !IsInsideTree())
+			return false;
+
+		await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		return IsInstanceValid(this) && IsInsideTree();
+	}
+
+	private void LogStartupStage(string stage)
+	{
+		var now = Time.GetTicksUsec();
+		GameLog.Log($"[Menu startup] {stage}: {(now - _startupStageAt) / 1000.0:F1} ms; engine elapsed {now / 1000.0:F1} ms.");
+		_startupStageAt = now;
+	}
+
+	private void OnStartupFramePreDraw() =>
+		_submittedStartupStage = _startupVisualStage;
+
+	private void OnStartupFramePostDraw()
+	{
+		var now = Time.GetTicksUsec();
+		var interval = now - _lastStartupDrawAt;
+		_lastStartupDrawAt = now;
+		_worstStartupFrameUsec = System.Math.Max(_worstStartupFrameUsec, interval);
+		if (interval > 50_000)
+		{
+			_longStartupFrames++;
+			GameLog.Log($"[Menu startup] long draw interval: {interval / 1000.0:F1} ms; engine elapsed {now / 1000.0:F1} ms.");
+		}
+
+		if (_submittedStartupStage == _lastDrawnStartupStage)
+			return;
+
+		_lastDrawnStartupStage = _submittedStartupStage;
+		GameLog.Log($"[Menu startup] first draw submitted for {_submittedStartupStage}: engine elapsed {now / 1000.0:F1} ms.");
+		if (!_submittedStartupStage.StartsWith("battle playback", StringComparison.Ordinal))
+			return;
+
+		GameLog.Log($"[Menu startup] through first playback draw: {_longStartupFrames} intervals over 50 ms; worst {_worstStartupFrameUsec / 1000.0:F1} ms.");
+		StopStartupMeasurement();
+	}
+
+	private void StopStartupMeasurement()
+	{
+		if (!_measuringStartup)
+			return;
+
+		_measuringStartup = false;
+		RenderingServer.FramePreDraw -= OnStartupFramePreDraw;
+		RenderingServer.FramePostDraw -= OnStartupFramePostDraw;
+	}
+
+	private Task<bool> PreloadAssets(IEnumerable<string> paths)
+	{
+		var completion = new TaskCompletionSource<bool>();
+		var pending = new List<string>();
+		var failures = new List<string>();
+		foreach (var path in paths.Distinct())
+		{
+			var status = ResourceLoader.LoadThreadedGetStatus(path);
+			var error = status == ResourceLoader.ThreadLoadStatus.InvalidResource
+				? ResourceLoader.LoadThreadedRequest(path, useSubThreads: true)
+				: Error.Ok;
+			if (error == Error.Ok)
+				pending.Add(path);
+			else
+				failures.Add($"'{path}': {error}");
+		}
+
+		// Drain requests even if the menu exits before loading finishes.
+		var tree = GetTree();
+		tree.ProcessFrame += CollectAssets;
+		void CollectAssets()
+		{
+			for (var i = pending.Count - 1; i >= 0; i--)
+			{
+				var path = pending[i];
+				var status = ResourceLoader.LoadThreadedGetStatus(path);
+				if (status == ResourceLoader.ThreadLoadStatus.InProgress)
+					continue;
+
+				pending.RemoveAt(i);
+				if (status == ResourceLoader.ThreadLoadStatus.Loaded
+					&& ResourceLoader.LoadThreadedGet(path) is { } resource)
+					_preloadedAssets.Add(resource);
+				else
+					failures.Add($"'{path}': {status}");
+			}
+			if (pending.Count == 0)
+			{
+				tree.ProcessFrame -= CollectAssets;
+				if (failures.Count > 0)
+				{
+					GameLog.LogException(new InvalidOperationException(
+						$"Could not preload menu resources: {string.Join("; ", failures)}."),
+						"Menu resource preload failed.");
+					if (IsInstanceValid(this) && IsInsideTree())
+					{
+						StopStartupMeasurement();
+						PreparationFailed?.Invoke();
+					}
+				}
+				completion.SetResult(failures.Count == 0);
+			}
+		}
+		CollectAssets();
+		return completion.Task;
+	}
+
+	private static IEnumerable<string> InitialAssetPaths() =>
+	[
+		SpaceBackdrop.StarsTexturePath,
+		RedDwarfSun.SurfaceTexturePath,
+		RedDwarfSun.SurfaceShaderPath,
+		StarCorona.ShaderPath,
+		SmokeShaderPath,
+		..RuinedCarrierBackdrop.ResourcePaths,
+	];
+
+	private static IEnumerable<string> BattleAssetPaths() =>
+	[
+		ShipMesh.FighterPath,
+		ShipMesh.RoguePath,
+		IndustrialGooperMesh.ModelPath,
+		BoardAsteroidView.PackPath,
+		BoardAsteroidView.MetallicPackPath,
+		ShieldFaceMaterials.ShaderPath,
+		ShieldFaceMaterials.LinkShaderPath,
+		..FlameHaloView.FramePaths,
+		PresentationSfx.ShipMovementPath,
+		PresentationSfx.ShieldChangeHumPath,
+		PresentationSfx.ShieldPowerDownPath,
+	];
+
+	private static IEnumerable<string> DeferredAssetPaths() =>
+	[
+		LightningCannonEffect.ScenePath,
+		HighVelocityRodEffect.ScenePath,
+		UnitView.RamBillboardTexturePath,
+		..OneShotParticles.HitResourcePaths,
+		PresentationSfx.LightningCannonFirePath,
+		PresentationSfx.LightningCannonMountChargePath,
+		PresentationSfx.LightningCannonHitPath,
+		PresentationSfx.RamLaunchPath,
+		PresentationSfx.RamImpactPath,
+		PresentationSfx.HighVelocityRodFirePath,
+	];
 
 	public override void _ExitTree()
 	{
+		StopStartupMeasurement();
 		GetTree().NodeAdded -= QuietSfx;
 		CancelBeatTimer();
 	}
@@ -220,6 +492,7 @@ public partial class MenuBattleBackdrop : Node3D
 	{
 		var yaw = SkyFraming(center);
 		var light = new DirectionalLight3D();
+		_sunLight = light;
 		AddChild(light);
 		RedDwarfSun.Configure(light, center, Script.BackdropRadius);
 		var sun = RedDwarfSun.CreateVisual(center, Script.BackdropRadius);
@@ -246,87 +519,8 @@ public partial class MenuBattleBackdrop : Node3D
 	{
 		_edgeFade = new ShaderMaterial
 		{
-			Shader = new Shader
-			{
-				Code =
-					"""
-					shader_type canvas_item;
-
-					uniform vec2 lane;
-					uniform vec3 sun;
-					uniform float aspect;
-					uniform float patchiness = 1.2;
-					uniform vec3 smoke_color = vec3(0.16, 0.13, 0.17);
-					uniform vec3 haze_dark = vec3(0.05, 0.04, 0.065);
-					uniform vec3 haze_light = vec3(0.29, 0.23, 0.33);
-
-					// sin-based hashes go blocky/flat on many Windows GPUs (NVIDIA sin precision).
-					float hash(vec2 p) {
-						vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-						p3 += dot(p3, p3.yzx + 33.33);
-						return fract((p3.x + p3.y) * p3.z);
-					}
-
-					float noise(vec2 p) {
-						vec2 i = floor(p);
-						vec2 f = fract(p);
-						vec2 u = f * f * (3.0 - 2.0 * f);
-						return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-							mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-					}
-
-					float fbm(vec2 p) {
-						float value = 0.0;
-						float amplitude = 0.5;
-						for (int i = 0; i < 5; i++) {
-							value += amplitude * noise(p);
-							p = p * 2.03 + vec2(17.3, 9.1);
-							amplitude *= 0.5;
-						}
-						return value;
-					}
-
-					void fragment() {
-						vec2 p = UV * vec2(aspect, 1.0) * 1.8;
-						vec2 drift = vec2(TIME * 0.02, -TIME * 0.012);
-						// Broad slow lobes swing the haze edge far in and out; fine warp keeps it ragged.
-						vec2 lobes = vec2(fbm(p * 0.4 + drift * 0.5), fbm(p * 0.4 + vec2(3.7, 8.1) - drift * 0.5)) - 0.5;
-						vec2 warp = vec2(fbm(p + drift), fbm(p + vec2(5.2, 1.3) - drift)) - 0.5;
-						vec2 uv = UV + warp * vec2(0.08, 0.1) + lobes * vec2(0.3, 0.2);
-						// Lean the edge so the haze spills further into the battle along the bottom than the top.
-						uv.x -= (UV.y - 0.5) * 0.36;
-
-						float sun_distance = length((UV - sun.xy) * vec2(aspect, 1.0));
-						float sun_clear = smoothstep(sun.z, sun.z * 1.8, sun_distance);
-						// Haze only behind the menu: battle space runs off the top, bottom and right screen edges.
-						float raw = (1.0 - smoothstep(lane.x, lane.y, uv.x)) * sun_clear;
-						float smoke = fbm(p * 1.6 + drift + fbm(p * 0.7 - TIME * 0.01));
-						float fade = clamp(raw * (1.0 + patchiness) - smoke * patchiness, 0.0, 1.0);
-						fade = fade * fade * (3.0 - 2.0 * fade);
-						float wisp = clamp(smoothstep(0.45, 0.8, fbm(p * 2.4 - vec2(TIME * 0.03, 0.0))) * raw * (1.0 - fade) * 4.0, 0.0, 1.0);
-						float edge_band = smoothstep(0.04, 0.22, raw * (1.0 - raw));
-						float edge_curls = smoothstep(
-							0.48,
-							0.78,
-							fbm(p * vec2(2.7, 1.2) + lobes * 2.0 + drift * 1.4));
-						float curled_wisp = edge_band * edge_curls * (1.0 - fade) * sun_clear;
-
-						// A thin nebula veil over all of space ties the open battle to the haze instead of a black cut-out.
-						float veil_noise = fbm(p * 0.8 + lobes * 2.5 + vec2(TIME * 0.015, 0.0));
-						float veil = smoothstep(0.35, 0.9, veil_noise) * 0.4 * mix(0.4, 1.0, sun_clear);
-						float tendril = smoothstep(0.6, 0.85, fbm(p * vec2(0.8, 2.4) + vec2(TIME * 0.025, 0.0) + lobes * 2.0)) * 0.3 * sun_clear;
-
-						float cloud = smoothstep(0.3, 0.85, fbm(p * 1.1 + drift * 1.5 + warp * 3.0));
-						vec3 haze = mix(haze_dark, haze_light, cloud) + smoke_color * wisp
-							+ vec3(0.32, 0.24, 0.4) * curled_wisp * 0.6;
-						float space_alpha = max(veil, tendril) * (1.0 - fade);
-						float alpha = max(max(max(fade, wisp * 0.55), space_alpha), curled_wisp * 0.28);
-						// Over open space the veil uses the lit haze tone; dark haze at low alpha would vanish against black.
-						vec3 color = mix(haze, haze_light, space_alpha / max(alpha, 0.001) * (1.0 - fade));
-						COLOR = vec4(color, alpha);
-					}
-					""",
-			},
+			Shader = GD.Load<Shader>(SmokeShaderPath)
+				?? throw new InvalidOperationException($"Could not load menu smoke shader '{SmokeShaderPath}'."),
 		};
 		var layer = new CanvasLayer { Name = "EdgeFade", Layer = -2 };
 		layer.AddChild(new ColorRect
@@ -349,22 +543,15 @@ public partial class MenuBattleBackdrop : Node3D
 		_camera.SetFrustum(height, Vector2.Zero, _camera.Near, _camera.Far);
 		float ScreenX(Coord cell) => _camera.UnprojectPosition(WorldMapping.ToWorld(cell)).X / size.X;
 
-		// Before beats are recorded, script spawns + a mid-lane hold keep the haze framed.
-		var spawnXs = _beats.Count > 0
-			? _beats[0].StartStates.Values.Select(state => ScreenX(state.Position))
-			: Script.Ships.Select(ship => ScreenX(ship.Position));
+		var spawnXs = _beats[0].StartStates.Values.Select(state => ScreenX(state.Position));
 		var shift = Script.RightSpawnScreenX - spawnXs.Max();
 		_camera.SetFrustum(height, new Vector2(-shift * height * aspect, 0f), _camera.Near, _camera.Far);
 
-		var leftSpawn = (_beats.Count > 0
-			? _beats[0].StartStates.Values.Select(state => ScreenX(state.Position))
-			: Script.Ships.Select(ship => ScreenX(ship.Position))).Min();
-		var leftHold = _beats.Count > 0
-			? _beats
-				.SelectMany(beat => beat.EndStates.Values)
-				.Where(state => state.Position.X > 0 && state.Position.X < Script.GridSize - 1)
-				.Min(state => ScreenX(state.Position))
-			: ScreenX(new Coord(Script.GridSize / 3, Script.GridSize / 2, Script.GridSize / 2));
+		var leftSpawn = _beats[0].StartStates.Values.Min(state => ScreenX(state.Position));
+		var leftHold = _beats
+			.SelectMany(beat => beat.EndStates.Values)
+			.Where(state => state.Position.X > 0 && state.Position.X < Script.GridSize - 1)
+			.Min(state => ScreenX(state.Position));
 		const float shipMargin = 0.06f;
 		var black = leftSpawn + shipMargin;
 		_edgeFade.SetShaderParameter("lane", new Vector2(black, Mathf.Lerp(black, leftHold, 0.7f)));
@@ -375,7 +562,7 @@ public partial class MenuBattleBackdrop : Node3D
 		_edgeFade.SetShaderParameter("aspect", aspect);
 	}
 
-	private Math.Grid.Grid RecordBeats(out IReadOnlyList<Asteroid> asteroids)
+	private static (List<TurnReplay> Beats, IReadOnlyList<Asteroid> Asteroids) RecordBeats()
 	{
 		var encounter = new BattleEncounter
 		{
@@ -396,7 +583,8 @@ public partial class MenuBattleBackdrop : Node3D
 		};
 		using var battle = BattleOrchestrator.PrepareFromEncounter(encounter, Script.GridSize);
 		var engine = battle.Engine;
-		asteroids = engine.World.Asteroids.ToList();
+		var asteroids = engine.World.Asteroids.ToList();
+		var beats = new List<TurnReplay>();
 
 		foreach (var beat in Script.Beats)
 		{
@@ -414,10 +602,10 @@ public partial class MenuBattleBackdrop : Node3D
 			var end = Snapshot(engine.World);
 			if (end.Values.FirstOrDefault(state => !state.IsAlive) is { } dead)
 				throw new InvalidOperationException($"Menu battle script killed {dead.Id}; every ship must fly off screen.");
-			_beats.Add(new TurnReplay(start, engine.History().Skip(historyStart).ToArray(), end));
+			beats.Add(new TurnReplay(start, engine.History().Skip(historyStart).ToArray(), end));
 		}
 
-		return engine.World.Grid;
+		return (beats, asteroids);
 	}
 
 	private void PlayBeat(int index)

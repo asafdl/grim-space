@@ -1,0 +1,11 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://b3cj1tj3ptib1"]
+
+[resource]
+resource_local_to_scene = true
+resource_name = "Scorched armor"
+albedo_color = Color(0.5370987, 0.57487106, 0.58383155, 1)
+metallic = 0.6
+roughness = 0.72
+emission_enabled = true
+emission = Color(1, 0.24, 0.015, 1)
+emission_energy_multiplier = 3.5

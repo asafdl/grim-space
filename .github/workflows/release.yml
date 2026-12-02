@@ -157,7 +157,12 @@ jobs:
       - name: Export
         run: |
           mkdir -p "$(dirname "${{ matrix.output_path }}")"
-          godot --headless --export-release "${{ matrix.preset }}" "${{ matrix.output_path }}"
+          if [[ "${{ matrix.artifact }}" == "macos" ]]; then
+            # Shader baking requires GPU access, which --headless disables.
+            godot --export-release "${{ matrix.preset }}" "${{ matrix.output_path }}"
+          else
+            godot --headless --export-release "${{ matrix.preset }}" "${{ matrix.output_path }}"
+          fi
 
       - name: Verify macOS export
         if: matrix.artifact == 'macos'

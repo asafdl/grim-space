@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3 uid="uid://dy4oymso11mvu"]
+
+[ext_resource type="ArrayMesh" path="res://assets/vfx/hull_fragment_bent_armor.res" id="1_mesh"]
+
+[node name="HullFragment" type="Node3D" unique_id=1788117312]
+
+[node name="Model" type="Node3D" parent="." unique_id=1090562988]
+transform = Transform3D(0.4830918, 0, 0, 0, 0.4830918, 0, 0, 0, 0.4830918, 0.00724637, -0.0821256, -0.012077283)
+
+[node name="bent_armor" type="MeshInstance3D" parent="Model" unique_id=926582971]
+cast_shadow = 0
+mesh = ExtResource("1_mesh")

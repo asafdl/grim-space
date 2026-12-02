@@ -148,7 +148,6 @@ layout_mode = 1
 
 [node name="LoadingOverlay" type="Control" parent="." unique_id=2126181918]
 unique_name_in_owner = true
-visible = false
 z_index = 20
 layout_mode = 1
 anchors_preset = 15
@@ -156,6 +155,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 
 [node name="LoadingGear" type="TextureRect" parent="LoadingOverlay" unique_id=2072406905]
 unique_name_in_owner = true

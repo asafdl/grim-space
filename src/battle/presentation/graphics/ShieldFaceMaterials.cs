@@ -6,11 +6,13 @@ namespace GrimSpace.Battle.Presentation.Graphics;
 
 internal static class ShieldFaceMaterials
 {
+	internal const string ShaderPath = "res://assets/shaders/shield_energy.gdshader";
+	internal const string LinkShaderPath = "res://assets/shaders/shield_power_link.gdshader";
 	private static Shader? _shader;
 	private static Shader? _linkShader;
-	public static Shader Shader => _shader ??= GD.Load<Shader>("res://assets/shaders/shield_energy.gdshader")
+	public static Shader Shader => _shader ??= GD.Load<Shader>(ShaderPath)
 		?? throw new InvalidOperationException("Could not load the shield energy shader.");
-	public static Shader LinkShader => _linkShader ??= GD.Load<Shader>("res://assets/shaders/shield_power_link.gdshader")
+	public static Shader LinkShader => _linkShader ??= GD.Load<Shader>(LinkShaderPath)
 		?? throw new InvalidOperationException("Could not load the shield power link shader.");
 
 	public static Color TeamTint(ETeam? team) => team switch
