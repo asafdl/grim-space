@@ -137,6 +137,9 @@ public sealed partial class UserIntentTranslator : Node
 		_canIssueActions = canIssueActions;
 		_isInspecting = isInspecting;
 		_mode = mode;
+		if (!enabled || !canIssueActions || isInspecting || mode != EPlayerMode.Move
+			|| reopenMoveCell is null || reopenMoveCell != _reopenMoveCell || movePoseSelectionActive)
+			_reopenHold.Cancel();
 		_reopenMoveCell = reopenMoveCell;
 		_moveOptions = moveOptions;
 		_movePickPreference = movementPickPreference;
@@ -168,12 +171,6 @@ public sealed partial class UserIntentTranslator : Node
 		if (!enabled || mode != EPlayerMode.Move)
 			_moveHoveredCell = null;
 
-		if (!enabled
-			|| !canIssueActions
-			|| mode != EPlayerMode.Move
-			|| reopenMoveCell is null)
-			_reopenHold.Cancel();
-
 		UpdateDisplayedHoverSnapshot();
 		_camera.SetGestureInputBlocked(false);
 	}
@@ -200,7 +197,6 @@ public sealed partial class UserIntentTranslator : Node
 
 		InvalidateHoverSnapshotIfViewportChanged();
 		TickMoveReopenHold(delta);
-
 		if (!_enabled
 			|| !_canIssueActions
 			|| _moveInput.IsPoseSelectionActive
@@ -238,6 +234,9 @@ public sealed partial class UserIntentTranslator : Node
 	{
 		if (!_enabled)
 			return;
+
+		if (@event.IsActionReleased("battle_primary_click"))
+			_reopenHold.Cancel();
 
 		UpdateMovementIsolation();
 		if (_movementIsolationEnabled && @event.IsAction("battle_isolate_movement"))
@@ -618,9 +617,9 @@ public sealed partial class UserIntentTranslator : Node
 				screenPosition,
 				reopenCell))
 		{
-			_reopenHold.Arm(reopenCell);
 			_moveHoveredCell = null;
 			_displayedHoverSnapshot = null;
+			_reopenHold.Arm(reopenCell);
 			return;
 		}
 
@@ -840,8 +839,11 @@ public sealed partial class UserIntentTranslator : Node
 
 		if (!_enabled
 			|| !_canIssueActions
+			|| _isInspecting
 			|| _mode != EPlayerMode.Move
+			|| _moveInput.IsPoseSelectionActive
 			|| _reopenMoveCell is null
+			|| !GetWindow().HasFocus()
 			|| _hud.IsPauseMenuOpen
 			|| IsPointerOverHud()
 			|| _camera.IsManualGestureActive)
@@ -850,12 +852,10 @@ public sealed partial class UserIntentTranslator : Node
 			return;
 		}
 
-		if (!_reopenHold.TryAdvance(
+		if (_reopenHold.TryAdvance(
 			delta,
 			Input.IsActionPressed("battle_primary_click", true),
 			out var activatedCell))
-			return;
-
-		MoveReopenRequested?.Invoke(activatedCell);
+			MoveReopenRequested?.Invoke(activatedCell);
 	}
 }

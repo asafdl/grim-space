@@ -107,7 +107,7 @@ public partial class GridView : Node3D
 			.Append(source)
 			.ToHashSet();
 		_rangeSlot.Apply(
-			endpoints.Count > 0
+			endpoints.Any(endpoint => endpoint != source)
 				? new CellVolumePreview(source, cells)
 				: null,
 			tick);
