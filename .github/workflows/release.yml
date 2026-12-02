@@ -6,7 +6,7 @@ on:
       - master
 
 env:
-  GODOT_VERSION: "4.7.1"
+  GODOT_VERSION: "4.7.2"
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   DOTNET_NOLOGO: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
@@ -137,6 +137,13 @@ jobs:
         if: matrix.artifact == 'windows'
         run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64
 
+      - name: Check macOS build tools
+        if: matrix.artifact == 'macos'
+        run: |
+          xcrun --find codesign
+          xcrun --find clang
+          xcrun --sdk macosx --show-sdk-path
+
       - name: Setup Godot
         uses: chickensoft-games/setup-godot@v2
         with:
@@ -151,6 +158,14 @@ jobs:
         run: |
           mkdir -p "$(dirname "${{ matrix.output_path }}")"
           godot --headless --export-release "${{ matrix.preset }}" "${{ matrix.output_path }}"
+
+      - name: Verify macOS export
+        if: matrix.artifact == 'macos'
+        run: |
+          ditto -x -k "${{ matrix.output_path }}" "$RUNNER_TEMP/macos-export"
+          app="$RUNNER_TEMP/macos-export/grim-space.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          "$app/Contents/MacOS/grim-space" --version
 
       - name: Mark Linux binary executable
         if: matrix.artifact == 'linux'
