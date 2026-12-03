@@ -28,7 +28,6 @@ public sealed class BuzzSpec : ShipSpec
 			var shields = new FaceShieldPoints();
 			shields[ESpatialOrientation.Forward] = 150;
 			shields[ESpatialOrientation.Retro] = 150;
-			shields[ESpatialOrientation.Dorsal] = 150;
 			return shields;
 		}
 	}
@@ -43,12 +42,9 @@ public sealed class BuzzSpec : ShipSpec
 		if (seed is null)
 			return NewDefaultLoadout();
 
-		var faces = Enum.GetValues<ESpatialOrientation>()
-			.Where(face => face != ESpatialOrientation.Retro)
-			.ToArray();
+		var faces = Enum.GetValues<ESpatialOrientation>();
 		new Random(seed.Value).Shuffle(faces);
 		var shields = new FaceShieldPoints();
-		shields[ESpatialOrientation.Retro] = 150;
 		foreach (var face in faces.Take(2))
 			shields[face] = 150;
 

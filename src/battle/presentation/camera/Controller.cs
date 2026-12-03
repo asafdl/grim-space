@@ -544,7 +544,7 @@ public partial class Controller : Camera3D, ICameraRig
 		{
 			case InputEventMouseButton { Pressed: true } orbitStart
 				when orbitStart.IsActionPressed("battle_camera_orbit", false, true):
-				if (IsMouseOverUi() || IsManualGestureActive)
+				if (IsMouseOverUi() || IsManualGestureActive || IsHeldGestureModifierPressed())
 					break;
 				BeginCameraGesture(orbitStart.Position, orbiting: true);
 				NotifyManualInput();
@@ -687,6 +687,12 @@ public partial class Controller : Camera3D, ICameraRig
 	}
 
 	private bool IsMouseOverUi() => GetViewport().GuiGetHoveredControl() is not null;
+
+	/// <summary>
+	/// macOS maps Ctrl+LMB to RMB; while the isolate modifier is held, leave that click for move pick.
+	/// </summary>
+	private bool IsHeldGestureModifierPressed() =>
+		!HeldGestureModifierAction.IsEmpty && Input.IsActionPressed(HeldGestureModifierAction);
 
 	private Vector2 MouseEdgePan()
 	{

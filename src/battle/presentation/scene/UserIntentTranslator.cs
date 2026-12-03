@@ -38,6 +38,7 @@ public sealed partial class UserIntentTranslator : Node
 	private IReadOnlySet<Coord>? _isolatedMoveCells;
 	private bool _isolateHeld;
 	private bool _movementIsolationEnabled;
+	private Vector2? _stickyHoverPointer;
 	private IReadOnlyList<AbilityActivationChoice> _abilityChoices = [];
 	private int? _abilityHoveredIndex;
 	private TargetPickFrame? _targetPick;
@@ -222,6 +223,11 @@ public sealed partial class UserIntentTranslator : Node
 		}
 
 		var pointer = GetViewport().GetMousePosition();
+		if (_stickyHoverPointer is { } sticky
+			&& sticky.DistanceSquaredTo(pointer) < 0.25f)
+			return;
+		_stickyHoverPointer = null;
+
 		var resolved = ResolveMoveCoordinate(pointer, _moveHoveredCell);
 		if (resolved == _moveHoveredCell)
 			return;
@@ -357,8 +363,11 @@ public sealed partial class UserIntentTranslator : Node
 			return;
 
 		if (@event is InputEventMouseButton { Pressed: true } click
-			&& click.IsActionPressed("battle_primary_click", false, true))
+			&& IsPrimarySelectClick(click))
+		{
 			HandleClick(click.Position);
+			GetViewport().SetInputAsHandled();
+		}
 	}
 
 	public void OnEndTurn()
@@ -686,15 +695,33 @@ public sealed partial class UserIntentTranslator : Node
 		var canIsolate = _movementIsolationEnabled && _enabled && _canIssueActions
 			&& _mode == EPlayerMode.Move && !_hud.IsPauseMenuOpen && GetWindow().HasFocus();
 		if ((!held || !canIsolate) && _isolatedMoveCells is not null)
+		{
+			_stickyHoverPointer = GetViewport().GetMousePosition();
 			MoveIsolationRequested?.Invoke(null);
+		}
 		if (held && !_isolateHeld && canIsolate
 			&& !_moveInput.IsPoseSelectionActive && !_camera.IsManualGestureActive && !IsPointerOverHud())
 		{
 			_displayedHoverSnapshot = null;
+			_stickyHoverPointer = null;
 			MoveIsolationRequested?.Invoke(MovementSelection.BuildCandidates(
 				_camera, GetViewport(), GetViewport().GetMousePosition(), _moveOptions));
 		}
 		_isolateHeld = held;
+	}
+
+	/// <summary>
+	/// macOS delivers Ctrl+LMB as RMB; while move isolation is held, treat that as a primary select.
+	/// </summary>
+	private bool IsPrimarySelectClick(InputEventMouseButton click)
+	{
+		if (click.IsActionPressed("battle_primary_click", false, true))
+			return true;
+
+		return _isolatedMoveCells is not null
+			&& _isolateHeld
+			&& click.ButtonIndex == MouseButton.Right
+			&& Input.IsActionPressed("battle_isolate_movement");
 	}
 
 	private void CancelMoveSelection() => MoveSelectionCanceled?.Invoke();
@@ -785,6 +812,7 @@ public sealed partial class UserIntentTranslator : Node
 
 	private void ClearMoveHover()
 	{
+		_stickyHoverPointer = null;
 		if (_moveHoveredCell is null)
 			return;
 

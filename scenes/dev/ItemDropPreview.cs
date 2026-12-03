@@ -95,7 +95,7 @@ public partial class ItemDropPreview : Node3D
 			_destroyed = true;
 			_ship.Visible = false;
 			OneShotParticles.PlayShipDestruction(
-				_stage, Vector3.Zero, 1.1f, boomScale: OneShotParticles.BoomScale / 3f);
+				_stage, Vector3.Zero, 1.1f, boomScale: OneShotParticles.BoomScale);
 		}
 		if (!_destroyed)
 			_ship.RotateY((float)delta * 0.2f);

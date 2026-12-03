@@ -9,7 +9,7 @@ namespace GrimSpace.Tests.Units;
 public sealed class ShipCatalogLoadoutForTierTests
 {
 	[Fact]
-	public void Buzz_T0_SeedsChooseTwoFacesAlongsideRetroAndRemainReproducible()
+	public void Buzz_T0_SeedsChooseTwoRandomFacesAndRemainReproducible()
 	{
 		var patterns = new HashSet<string>();
 		foreach (var seed in Enumerable.Range(0, 100))
@@ -24,9 +24,9 @@ public sealed class ShipCatalogLoadoutForTierTests
 			Assert.Equal(
 				new AbilityMount(EAbilityKind.Sting, ESpatialOrientation.Retro),
 				Assert.Single(loadout.InstalledAbilities).Mount);
-			Assert.Equal(150, loadout.BaseShieldPoints[ESpatialOrientation.Retro]);
-			Assert.Equal(3, shields.Count(points => points == 150));
-			Assert.Equal(3, shields.Count(points => points == 0));
+			Assert.Equal(2, shields.Count(points => points == 150));
+			Assert.Equal(4, shields.Count(points => points == 0));
+			Assert.All(shields, points => Assert.True(points is 0 or 150));
 			AssertLoadoutEquivalent(loadout, repeated);
 			patterns.Add(string.Join(",", shields));
 		}

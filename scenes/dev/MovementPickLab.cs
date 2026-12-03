@@ -39,6 +39,7 @@ public partial class MovementPickLab : Node3D
 	private MoveRouteRibbonView _routeRibbon = null!;
 	private bool _showRouteRibbon = true;
 	private bool _ctrlHeld;
+	private Vector2? _stickyHoverPointer;
 	private MoveCandidateOutlineView _candidateHighlights = null!;
 	private Label _candidateReadout = null!;
 
@@ -131,6 +132,10 @@ public partial class MovementPickLab : Node3D
 
 		var canPick = CanPick();
 		var mouse = GetViewport().GetMousePosition();
+		if (_stickyHoverPointer is { } sticky
+			&& sticky.DistanceSquaredTo(mouse) < 0.25f)
+			return;
+		_stickyHoverPointer = null;
 		var previous = _frames.Interaction.MoveHoveredCell;
 		var hovered = canPick
 			? MovementSelection.PickCoordinate(
@@ -160,10 +165,16 @@ public partial class MovementPickLab : Node3D
 			return;
 		_ctrlHeld = held;
 		if (!held)
+		{
+			_stickyHoverPointer = GetViewport().GetMousePosition();
 			_frames.Interaction.ReleaseMoveIsolation();
+		}
 		else if (CanPick() && _frame.SelectedMove is null)
+		{
+			_stickyHoverPointer = null;
 			_frames.Interaction.IsolateMoveCells(MovementSelection.BuildCandidates(
 				_camera, GetViewport(), GetViewport().GetMousePosition(), _frame.MovePaths));
+		}
 		RefreshFrame();
 	}
 
@@ -184,8 +195,12 @@ public partial class MovementPickLab : Node3D
 			else
 				return;
 		}
-		else if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click
-			&& CanPick())
+		else if (@event is InputEventMouseButton { Pressed: true } click
+			&& CanPick()
+			&& (click.ButtonIndex == MouseButton.Left
+				|| (_ctrlHeld
+					&& click.ButtonIndex == MouseButton.Right
+					&& Input.IsActionPressed("battle_isolate_movement"))))
 		{
 			if (_frame.SelectedMove is { } selected)
 			{

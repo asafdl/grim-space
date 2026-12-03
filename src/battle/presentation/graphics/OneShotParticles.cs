@@ -22,7 +22,7 @@ internal static class OneShotParticles
 	private const double BoomFadeStart = 0.62;
 	private const double BoomFadeSeconds = 0.4;
 	private const float BoomWidthScale = 4.43f;
-	internal const float BoomScale = 3.3f;
+	internal const float BoomScale = 1.1f;
 	private const double WreckageLifetimeSeconds = 8.0;
 	private const double WreckageFadeSeconds = 1.5;
 	private const string HitSparksPath = "res://assets/vfx/hit_sparks.tscn";

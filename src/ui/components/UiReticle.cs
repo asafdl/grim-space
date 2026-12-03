@@ -24,7 +24,10 @@ public sealed partial class UiReticle : TextureRect, IUiSized
 	private const string TexturePath =
 		"res://assets/ui/components/runtime/reticle_hollow_neutral.png";
 	private const float TextureSize = 256f;
-	public const float OuterRingRadiusFactor = 86f / (TextureSize * 0.5f);
+	/// <summary>Art ring radius as a fraction of control half-size (texture is not edge-to-edge).</summary>
+	public const float OuterRingRadiusFactor = 95f / (TextureSize * 0.5f);
+	/// <summary>Art is shifted up in the 256² texture; offset arcs from the geometric center.</summary>
+	public static readonly Vector2 OuterRingCenterOffset = new(1f / TextureSize, -18f / TextureSize);
 
 	public UiReticle(UiReticleVisual visual = UiReticleVisual.Blue)
 	{

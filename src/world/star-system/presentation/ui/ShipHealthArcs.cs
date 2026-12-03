@@ -38,6 +38,8 @@ public sealed partial class ShipHealthArcs : Control
 		var radius = _radiusFactor >= 1f
 			? half - Width / 2f
 			: half * _radiusFactor + Width / 2f;
+		if (_radiusFactor < 1f)
+			center += Size * UiReticle.OuterRingCenterOffset;
 		var sweep = Mathf.Pi - 2f * Gap;
 		var bottom = Mathf.Pi / 2f;
 		Half(center, radius, bottom + Gap, sweep, _shield, ShipBox.ShieldColor);
