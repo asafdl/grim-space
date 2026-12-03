@@ -52,6 +52,7 @@ public partial class MenuBattleBackdrop : Node3D
 	private const string Hostile = "menu-hostile";
 	private const string SmokeShaderPath = "res://assets/shaders/menu_smoke.gdshader";
 	private const ulong PreparationFrameBudgetUsec = 4_000;
+	private const double WarmupPlaybackSpeed = 4;
 
 	// Long flights would otherwise push ships into Overdrive and turn the hits into kills.
 	private static readonly EChassisBuffOffer[] HeatHeadroom =
@@ -131,6 +132,7 @@ public partial class MenuBattleBackdrop : Node3D
 	private Vector3 _sunPosition;
 	private SceneTreeTimer? _beatTimer;
 	private Action? _onBeatTimeout;
+	private TaskCompletionSource? _warmupBeatDone;
 	private ulong _startupStageAt;
 	private ulong _lastStartupDrawAt;
 	private ulong _worstStartupFrameUsec;
@@ -218,7 +220,7 @@ public partial class MenuBattleBackdrop : Node3D
 		if (!battleAssetsLoaded || !IsInstanceValid(this) || !IsInsideTree())
 			return;
 		LogStartupStage("battle resources loaded");
-		_ = PreloadAssets(DeferredAssetPaths());
+		var deferredAssets = PreloadAssets(DeferredAssetPaths());
 
 		var staging = new SubViewport
 		{
@@ -258,6 +260,11 @@ public partial class MenuBattleBackdrop : Node3D
 			batchStarted = Time.GetTicksUsec();
 		}
 		LogStartupStage("asteroids built");
+		if (!await WaitForDrawAsync())
+			return;
+
+		asteroidView.Reparent(this, keepGlobalTransform: false);
+		LogStartupStage("asteroids revealed");
 
 		_battleView = new BattleView { Name = "BattleView" };
 		_battleView.ShieldTintForActor = id => ShieldFaceMaterials.TeamTint(_teams[id]);
@@ -271,6 +278,40 @@ public partial class MenuBattleBackdrop : Node3D
 		}
 		LogStartupStage("ships bound");
 
+		if (!await CreatePlayersAsync(staging))
+			return;
+
+		if (!await deferredAssets || !IsInstanceValid(this) || !IsInsideTree())
+			return;
+		LogStartupStage("deferred resources loaded");
+		if (!await WarmUpBattleAsync())
+			return;
+		LogStartupStage("battle effects and shaders warmed");
+
+		foreach (var player in _players)
+			player.QueueFree();
+		_players.Clear();
+		if (!await CreatePlayersAsync(this))
+			return;
+
+		if (!await WaitForDrawAsync())
+			return;
+
+		staging.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+		_battleView.Reparent(this, keepGlobalTransform: false);
+		staging.QueueFree();
+		PlayBeat(0);
+		LogStartupStage("prepared battle revealed and playback started");
+		_startupVisualStage = "battle playback";
+		if (!await WaitForDrawAsync())
+			return;
+
+		BattlePlaybackRendered?.Invoke();
+	}
+
+	private async Task<bool> CreatePlayersAsync(Node parent)
+	{
+		var batchStarted = Time.GetTicksUsec();
 		foreach (var _ in Script.Ships)
 		{
 			var player = new TurnReplayPlayer { LogTimings = false };
@@ -284,29 +325,38 @@ public partial class MenuBattleBackdrop : Node3D
 				_ => { },
 				_ => { });
 			player.PlaybackComplete += OnPlayerFinished;
-			AddChild(player);
+			parent.AddChild(player);
 			_players.Add(player);
 			if (Time.GetTicksUsec() - batchStarted < PreparationFrameBudgetUsec)
 				continue;
 			if (!await WaitForDrawAsync())
-				return;
+				return false;
 			batchStarted = Time.GetTicksUsec();
 		}
 
-		if (!await WaitForDrawAsync())
-			return;
+		return true;
+	}
 
-		staging.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
-		asteroidView.Reparent(this, keepGlobalTransform: false);
-		_battleView.Reparent(this, keepGlobalTransform: false);
-		staging.QueueFree();
-		PlayBeat(0);
-		LogStartupStage("prepared battle revealed and playback started");
-		_startupVisualStage = "battle playback";
-		if (!await WaitForDrawAsync())
-			return;
+	/// <summary>
+	/// Plays the whole script once, fast, in the undisplayed viewport so every effect, material and
+	/// shader the visible loop uses is already compiled and cached when playback is revealed.
+	/// </summary>
+	private async Task<bool> WarmUpBattleAsync()
+	{
+		foreach (var player in _players)
+			player.PlaybackSpeed = WarmupPlaybackSpeed;
+		for (var index = 0; index < _beats.Count; index++)
+		{
+			var beatDone = new TaskCompletionSource();
+			_warmupBeatDone = beatDone;
+			PlayBeat(index);
+			await beatDone.Task;
+			if (!IsInstanceValid(this) || !IsInsideTree())
+				return false;
+		}
 
-		BattlePlaybackRendered?.Invoke();
+		_warmupBeatDone = null;
+		return true;
 	}
 
 	private async Task<bool> WaitForDrawAsync()
@@ -464,7 +514,11 @@ public partial class MenuBattleBackdrop : Node3D
 	{
 		StopStartupMeasurement();
 		GetTree().NodeAdded -= QuietSfx;
+		GetViewport().SizeChanged -= UpdateEdgeFade;
 		CancelBeatTimer();
+		_warmupBeatDone?.TrySetResult();
+		_warmupBeatDone = null;
+		_preloadedAssets.Clear();
 	}
 
 	// Battle SFX players are created deep inside views; rerouting on tree entry catches them before they Play().
@@ -627,6 +681,11 @@ public partial class MenuBattleBackdrop : Node3D
 	{
 		if (--_playersRunning > 0)
 			return;
+		if (_warmupBeatDone is { } warmupBeatDone)
+		{
+			warmupBeatDone.TrySetResult();
+			return;
+		}
 
 		var pause = Script.Beats[_beatIndex].PauseAfterSeconds;
 		var next = _beatIndex + 1;
