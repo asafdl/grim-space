@@ -1,5 +1,4 @@
 using Godot;
-using GrimSpace.Application;
 using GrimSpace.Components;
 using GrimSpace.Run;
 using GrimSpace.Ui.Components;
@@ -110,8 +109,7 @@ public partial class PlayerFleetHud : MarginContainer
 	{
 		_fleetButton.Disabled = !run.PilotRegistry.All.Any();
 		_fleetButton.Text =
-			$"FLEET · {run.GetFieldedShipIds().Count}/{RunPilotRegistry.MaxPilots}  "
-			+ $"[{GameInputBindings.Label("map_fleet_management")}]";
+			$"FLEET · {run.GetFieldedShipIds().Count}/{RunPilotRegistry.MaxPilots}";
 
 		var rosterPilotIds = new HashSet<string>(StringComparer.Ordinal);
 		var index = 0;
