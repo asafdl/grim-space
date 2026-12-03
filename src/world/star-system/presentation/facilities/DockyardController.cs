@@ -1,4 +1,5 @@
 using Godot;
+using GrimSpace.Application;
 using GrimSpace.Ui.Components;
 using GrimSpace.Math.Grid;
 using GrimSpace.World.StarSystem.Merchants;
@@ -117,7 +118,7 @@ public partial class DockyardController : Control
 	private void ReturnToMap()
 	{
 		MapNavigationContext.ClearActiveOperator();
-		GetTree().ChangeSceneToFile(MapNavigationContext.MapScenePath);
+		Session.Instance.ChangeSceneToFile(MapNavigationContext.MapScenePath);
 	}
 
 	private void UpdateBackButton() =>

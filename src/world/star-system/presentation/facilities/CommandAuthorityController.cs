@@ -1,4 +1,5 @@
 using Godot;
+using GrimSpace.Application;
 using GrimSpace.Ui.Components;
 using GrimSpace.World.StarSystem.Merchants;
 using GrimSpace.World.StarSystem.Poi;
@@ -108,7 +109,7 @@ public partial class CommandAuthorityController : Control
 	private void ReturnToMap()
 	{
 		MapNavigationContext.ClearActiveOperator();
-		GetTree().ChangeSceneToFile(MapNavigationContext.MapScenePath);
+		Session.Instance.ChangeSceneToFile(MapNavigationContext.MapScenePath);
 	}
 
 	private void UpdateBackButton() =>

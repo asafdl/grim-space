@@ -79,7 +79,7 @@ public partial class MapController : Node3D
 	{
 		if (Session.Instance.Run.ActiveBattle is not null)
 		{
-			Callable.From(() => GetTree().ChangeSceneToFile("res://scenes/battle.tscn")).CallDeferred();
+			Callable.From(() => Session.Instance.ChangeSceneToFile("res://scenes/battle.tscn")).CallDeferred();
 			return;
 		}
 
@@ -661,7 +661,7 @@ public partial class MapController : Node3D
 		var result = Session.Instance.TrySaveBeforeLeavingRun();
 		if (result != SaveStorageResult.Success)
 			GD.PrintErr($"Failed to save game before returning to main menu: {result}");
-		GetTree().ChangeSceneToFile("res://scenes/main.tscn");
+		Session.Instance.ChangeSceneToFile("res://scenes/main.tscn");
 	}
 
 	private void OnRunOverChanged() => PresentRunOver();
@@ -679,7 +679,7 @@ public partial class MapController : Node3D
 		var result = Session.Instance.ClearSaveGame();
 		if (result != SaveStorageResult.Success)
 			GD.PrintErr($"Failed to clear save after run over: {result}");
-		GetTree().ChangeSceneToFile("res://scenes/main.tscn");
+		Session.Instance.ChangeSceneToFile("res://scenes/main.tscn");
 	}
 
 	private void ReportStaleWaitingForPlayerInputInvariant(StarMap world)
@@ -928,7 +928,7 @@ public partial class MapController : Node3D
 	{
 		_orchestrator.SetStepped();
 		MapNavigationContext.EnterFacility(entry.PoiId, entry.Facility.Id);
-		GetTree().ChangeSceneToFile(entry.Facility.ScenePath);
+		Session.Instance.ChangeSceneToFile(entry.Facility.ScenePath);
 	}
 
 	private void SyncTimeControls() =>

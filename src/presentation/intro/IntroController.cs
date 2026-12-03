@@ -1,4 +1,5 @@
 using Godot;
+using GrimSpace.Application;
 using GrimSpace.Components;
 
 namespace GrimSpace.Presentation.Intro;
@@ -39,7 +40,7 @@ public partial class IntroController : Control
 
 		if (Story is null || Story.Pages.Length == 0)
 		{
-			GetTree().ChangeSceneToFile(MainScenePath);
+			Session.Instance.ChangeSceneToFile(MainScenePath);
 			return;
 		}
 
@@ -57,7 +58,7 @@ public partial class IntroController : Control
 			return;
 
 		GetViewport().SetInputAsHandled();
-		GetTree().ChangeSceneToFile(MainScenePath);
+		Session.Instance.ChangeSceneToFile(MainScenePath);
 	}
 
 	public override void _Process(double delta) => _pager.Tick(delta);
@@ -72,9 +73,9 @@ public partial class IntroController : Control
 		_advancing = false;
 	}
 
-	private void OnPagerCompleted() => GetTree().ChangeSceneToFile(MainScenePath);
+	private void OnPagerCompleted() => Session.Instance.ChangeSceneToFile(MainScenePath);
 
-	private void SkipIntro() => GetTree().ChangeSceneToFile(MainScenePath);
+	private void SkipIntro() => Session.Instance.ChangeSceneToFile(MainScenePath);
 
 	private Texture2D? PageBackground(int pageIndex)
 	{

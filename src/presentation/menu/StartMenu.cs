@@ -111,7 +111,7 @@ public partial class StartMenu : Control
 	}
 
 	private void OnPlayIntro() =>
-		GetTree().ChangeSceneToFile(IntroScenePath);
+		Session.Instance.ChangeSceneToFile(IntroScenePath);
 
 	private static void OnDiscordPressed() =>
 		OS.ShellOpen(DiscordInviteUrl);

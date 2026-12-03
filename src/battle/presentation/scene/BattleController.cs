@@ -143,7 +143,7 @@ public partial class BattleController : Node3D
 			{
 				Session.Instance.Run.AbandonUnplayableActiveBattle();
 				Callable.From(() =>
-					GetTree().ChangeSceneToFile(MapNavigationContext.MapScenePath)).CallDeferred();
+					Session.Instance.ChangeSceneToFile(MapNavigationContext.MapScenePath)).CallDeferred();
 				return;
 			}
 		}
@@ -1796,13 +1796,13 @@ public partial class BattleController : Node3D
 		if (!Session.Instance.Run.TryReturnFromBattle(_battle.Engine.World.BattleId))
 			return;
 
-		GetTree().ChangeSceneToFile("res://scenes/map.tscn");
+		Session.Instance.ChangeSceneToFile("res://scenes/map.tscn");
 	}
 
 	private void ResetBattle()
 	{
 		Session.Instance.StartNewRun();
-		GetTree().ReloadCurrentScene();
+		Session.Instance.ReloadCurrentScene();
 	}
 
 	private void GoToMainMenu()
@@ -1810,7 +1810,7 @@ public partial class BattleController : Node3D
 		var result = Session.Instance.TrySaveBeforeLeavingRun(_battle.Engine.World);
 		if (result != GrimSpace.Run.Persistence.SaveStorageResult.Success)
 			GD.PrintErr($"Failed to save game before returning to main menu: {result}");
-		GetTree().ChangeSceneToFile("res://scenes/main.tscn");
+		Session.Instance.ChangeSceneToFile("res://scenes/main.tscn");
 	}
 
 	private static Color ColorFor(ETeam team) =>
