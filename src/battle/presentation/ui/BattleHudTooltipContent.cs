@@ -31,10 +31,12 @@ public sealed record BattleHudTooltipContent(
 
 	public bool Extendable { get; init; }
 
+	public IReadOnlyDictionary<string, HudTooltipContent>? IconTooltips { get; init; }
+
 	public string TriggerText => Title ?? Body;
 
 	public HudTooltipContent ToShared() =>
-		new(Title, Body, Details) { Extendable = Extendable };
+		new(Title, Body, Details) { Extendable = Extendable, IconTooltips = IconTooltips };
 
 	public static implicit operator HudTooltipContent(BattleHudTooltipContent content) =>
 		content.ToShared();

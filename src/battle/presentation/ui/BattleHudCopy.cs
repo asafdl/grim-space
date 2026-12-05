@@ -4,8 +4,10 @@ using GrimSpace.Battle.NonUnits;
 using GrimSpace.Battle.Objectives;
 using GrimSpace.Battle.PilotCapabilities;
 using GrimSpace.Battle.Player;
+using GrimSpace.Battle.Statuses;
 using GrimSpace.Battle.Units;
 using GrimSpace.Application;
+using GrimSpace.Components;
 using GrimSpace.Math.Grid;
 using GrimSpace.Pilots;
 using GrimSpace.Units.Enums;
@@ -137,22 +139,22 @@ internal static class BattleHudCopy
 
 	public static BattleHudTooltipContent ScrapDroneSwarmTooltipFor(UnitDisplayState unit) =>
 		FirstInstalled<ScrapDroneSwarmSpec>(unit, EAbilityKind.ScrapDroneSwarm) is { } swarm
-			? ScrapDroneSwarmTooltipFor(swarm)
+			? ScrapDroneSwarmTooltipFor(swarm, unit)
 			: new BattleHudTooltipContent("Scrap Drone Swarm", string.Empty);
 
 	public static BattleHudTooltipContent LightningCannonTooltipFor(UnitDisplayState unit) =>
 		FirstInstalled<LightningCannonSpec>(unit, EAbilityKind.LightningCannon) is { } cannon
-			? LightningCannonTooltipFor(cannon)
+			? LightningCannonTooltipFor(cannon, unit)
 			: new BattleHudTooltipContent("Lightning Cannon", string.Empty);
 
 	public static BattleHudTooltipContent VoidBombTooltipFor(UnitDisplayState unit) =>
 		FirstInstalled<VoidBombLauncherSpec>(unit, EAbilityKind.VoidBombLauncher) is { } launcher
-			? VoidBombTooltipFor(launcher)
+			? VoidBombTooltipFor(launcher, unit)
 			: new BattleHudTooltipContent("Void bomb", string.Empty);
 
 	public static BattleHudTooltipContent DetonateTooltipFor(UnitDisplayState unit) =>
 		unit.Projectile is { } projectile
-			? DetonateTooltipFor(projectile)
+			? DetonateTooltipFor(projectile, unit)
 			: new BattleHudTooltipContent("Detonate", string.Empty);
 
 	public static BattleHudTooltipContent ShieldsUpTooltipFor(UnitDisplayState unit)
@@ -236,10 +238,21 @@ internal static class BattleHudCopy
 			$"Send a drone to an ally, granting {100 - drone.DamageTakenPercent}% damage resistance from each hit for {drone.BuffDurationEndPasses} turns.",
 			HeatCostLine(drone.HeatCost));
 
-	public static BattleHudTooltipContent RamTooltipFor(UnitDisplayState unit) =>
-		FirstInstalled<RamSpec>(unit, EAbilityKind.Ram) is { } ram
-			? RamTooltipFor(ram)
-			: new BattleHudTooltipContent("Ram", string.Empty);
+	public static BattleHudTooltipContent RamTooltipFor(UnitDisplayState unit)
+	{
+		if (FirstInstalled<RamSpec>(unit, EAbilityKind.Ram) is not { } ram)
+			return new BattleHudTooltipContent("Ram", string.Empty);
+
+		var damage = EffectiveAttackDamage(unit, EAbilityKind.Ram, ram.Damage);
+		return new BattleHudTooltipContent(
+			"Ram",
+			$"Smash into an enemy up to [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(ram.Range)}].",
+			$"[icon: {Icon.Damage}, text: {damage}]\n" +
+			$"[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(ram.HeatGenerated)}]")
+		{
+			IconTooltips = DamageBreakdown(unit, EAbilityKind.Ram, ram.Damage),
+		};
+	}
 
 	public static BattleHudTooltipContent RamTooltipFor(RamSpec ram) =>
 		new(
@@ -251,20 +264,30 @@ internal static class BattleHudCopy
 	{
 		var rod = FirstInstalled<HighVelocityRodSpec>(unit, EAbilityKind.HighVelocityRod)
 			?? throw new InvalidOperationException("High Velocity Rod tooltip requires an installed rod.");
+		var damage = EffectiveAttackDamage(unit, EAbilityKind.HighVelocityRod, rod.Damage);
 		return new BattleHudTooltipContent(
 			"High Velocity Rod",
 			$"Fire up to [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(rod.Range)}], Crit when hitting hull.",
-			$"[icon: {Icon.Damage}, text: {rod.Damage}] [icon: {Icon.Crit}, text: x{rod.HullBreachDamagePercent / 100m:0.##}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(rod.HeatGenerated)}]");
+			$"[icon: {Icon.Damage}, text: {damage}] [icon: {Icon.Crit}, text: x{rod.HullBreachDamagePercent / 100m:0.##}]\n" +
+			$"[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(rod.HeatGenerated)}]")
+		{
+			IconTooltips = DamageBreakdown(unit, EAbilityKind.HighVelocityRod, rod.Damage),
+		};
 	}
 
 	public static BattleHudTooltipContent StingTooltipFor(UnitDisplayState unit)
 	{
 		var sting = FirstInstalled<StingSpec>(unit, EAbilityKind.Sting)
 			?? throw new InvalidOperationException("Sting tooltip requires an installed Sting.");
+		var damage = EffectiveAttackDamage(unit, EAbilityKind.Sting, sting.Damage);
 		return new BattleHudTooltipContent(
 			"Sting",
 			$"Fire at the first ship up to [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(sting.Range)}]. Deals {sting.ShieldDamageBonusPercent}% bonus shield damage.",
-			$"[icon: {Icon.Damage}, text: {sting.Damage}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(sting.HeatGenerated)}]");
+			$"[icon: {Icon.Damage}, text: {damage}]\n" +
+			$"[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(sting.HeatGenerated)}]")
+		{
+			IconTooltips = DamageBreakdown(unit, EAbilityKind.Sting, sting.Damage),
+		};
 	}
 
 	public static BattleHudTooltipContent RoadsWeDontNeedRoadsTooltipFor(UnitDisplayState unit)
@@ -319,12 +342,44 @@ internal static class BattleHudCopy
 			$"Short-range [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(swarm.BurstRange + 1)}] homing drones. Damages enemies and heals allies in the burst.",
 			$"[icon: {Icon.Damage}, text: {swarm.Damage}] [icon: {Icon.Heal}, text: {swarm.Heal}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(swarm.HeatGenerated)}]");
 
+	private static BattleHudTooltipContent ScrapDroneSwarmTooltipFor(
+		ScrapDroneSwarmSpec swarm,
+		UnitDisplayState unit)
+	{
+		var damage = EffectiveAttackDamage(unit, EAbilityKind.ScrapDroneSwarm, swarm.Damage);
+		var healing = EffectiveHealing(unit, swarm.Heal);
+		return new BattleHudTooltipContent(
+			"Scrap Drone Swarm",
+			$"Short-range [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(swarm.BurstRange + 1)}] homing drones. Damages enemies and heals allies in the burst.",
+			$"[icon: {Icon.Damage}, text: {damage}] [icon: {Icon.Heal}, text: {healing}]\n" +
+			$"[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(swarm.HeatGenerated)}]")
+		{
+			IconTooltips = DamageBreakdown(unit, EAbilityKind.ScrapDroneSwarm, swarm.Damage),
+		};
+	}
+
 	public static BattleHudTooltipContent LightningCannonTooltipFor(LightningCannonSpec lightningCannon) =>
 		new(
 			"Lightning Cannon",
 			$"[icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(lightningCannon.LineLength)}] beam. Chains up to {lightningCannon.MaxChains} times within [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(lightningCannon.ChainRange)}].\n" +
 			$"-{lightningCannon.ChainFalloffPercentPerHop}% per chain hop.",
 			$"[icon: {Icon.Damage}, text: {lightningCannon.Damage}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(lightningCannon.HeatGenerated)}]");
+
+	private static BattleHudTooltipContent LightningCannonTooltipFor(
+		LightningCannonSpec lightningCannon,
+		UnitDisplayState unit)
+	{
+		var damage = EffectiveAttackDamage(unit, EAbilityKind.LightningCannon, lightningCannon.Damage);
+		return new BattleHudTooltipContent(
+			"Lightning Cannon",
+			$"[icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(lightningCannon.LineLength)}] beam. Chains up to {lightningCannon.MaxChains} times within [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(lightningCannon.ChainRange)}].\n" +
+			$"-{lightningCannon.ChainFalloffPercentPerHop}% per chain hop.",
+			$"[icon: {Icon.Damage}, text: {damage}]\n" +
+			$"[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(lightningCannon.HeatGenerated)}]")
+		{
+			IconTooltips = DamageBreakdown(unit, EAbilityKind.LightningCannon, lightningCannon.Damage),
+		};
+	}
 
 	public static BattleHudTooltipContent GoopGunTooltipFor(UnitDisplayState unit) =>
 		FirstInstalled<GoopGunSpec>(unit, EAbilityKind.GoopGun) is { } goop
@@ -346,6 +401,21 @@ internal static class BattleHudCopy
 			$"Detonation radius: {BattleDistance.ApproximateCells(launcher.BlastRadius)}.",
 			$"[icon: {Icon.Damage}, text: {launcher.BlastDamage}]\n{HeatCostLine(launcher.HeatCost)}");
 
+	private static BattleHudTooltipContent VoidBombTooltipFor(
+		VoidBombLauncherSpec launcher,
+		UnitDisplayState unit)
+	{
+		var damage = EffectiveAttackDamage(unit, EAbilityKind.VoidBombLauncher, launcher.BlastDamage);
+		return new BattleHudTooltipContent(
+			"Void bomb",
+			$"Fires a homing bomb that travels for {launcher.FuelTurns} turns. Beware of hitting yourself!\n" +
+			$"Detonation radius: {BattleDistance.ApproximateCells(launcher.BlastRadius)}.",
+			$"[icon: {Icon.Damage}, text: {damage}]\n{HeatCostLine(launcher.HeatCost)}")
+		{
+			IconTooltips = DamageBreakdown(unit, EAbilityKind.VoidBombLauncher, launcher.BlastDamage),
+		};
+	}
+
 	public static BattleHudTooltipContent DetonateTooltipFor(VoidBombProjectile projectile) =>
 		new(
 			"Detonate",
@@ -353,6 +423,22 @@ internal static class BattleHudCopy
 			$"Triggers when an enemy is in range, or automatically when fuel runs out.\n" +
 			$"Fuel: {projectile.FuelTurns} turns after launch.",
 			$"[icon: {Icon.Damage}, text: {projectile.BlastDamage}]");
+
+	private static BattleHudTooltipContent DetonateTooltipFor(
+		VoidBombProjectile projectile,
+		UnitDisplayState unit)
+	{
+		var damage = EffectiveAttackDamage(unit, EAbilityKind.VoidBombLauncher, projectile.BlastDamage);
+		return new BattleHudTooltipContent(
+			"Detonate",
+			$"Blast radius: {BattleDistance.ApproximateCells(projectile.BlastRadius)}.\n" +
+			$"Triggers when an enemy is in range, or automatically when fuel runs out.\n" +
+			$"Fuel: {projectile.FuelTurns} turns after launch.",
+			$"[icon: {Icon.Damage}, text: {damage}]")
+		{
+			IconTooltips = DamageBreakdown(unit, EAbilityKind.VoidBombLauncher, projectile.BlastDamage),
+		};
+	}
 
 	public static BattleHudTooltipContent SpawnRepurposedMinerTooltipFor(MinerBaySpec bay) =>
 		new(
@@ -363,6 +449,78 @@ internal static class BattleHudCopy
 
 	private static int PilotHeat(UnitDisplayState unit) =>
 		unit.HeatProfile.Participates ? HeatChangeEffect.RoundAmount(unit.HeatProfile.PilotAbilityHeatCost) : 0;
+
+	private static int EffectiveAttackDamage(UnitDisplayState unit, EAbilityKind ability, int baseDamage) =>
+		Defense.ScalePercent(baseDamage, 100 + DamageModifiers(unit, ability).Sum(modifier => modifier.Percent));
+
+	private static List<(string Label, string Icon, int Percent)> DamageModifiers(
+		UnitDisplayState unit,
+		EAbilityKind ability)
+	{
+		var modifiers = new List<(string Label, string Icon, int Percent)>();
+		if (unit.Loadout.WeaponDamagePercent != 0)
+			modifiers.Add(("Weapon cores", "Damage", unit.Loadout.WeaponDamagePercent));
+		if (unit.Overdrive)
+			modifiers.Add(("Overdrive", "Overdrive", unit.Loadout.OverdriveDamageBonusPercent));
+		if (unit.Statuses is not { } statuses)
+			return modifiers;
+
+		if (statuses.OfType<ThirstForScrap>().FirstOrDefault() is { Stacks: > 0 } thirst)
+			modifiers.Add(($"Thirst for Scrap x{thirst.Stacks}", "Damage",
+				thirst.Stacks * PilotSkillPercents.ThirstForScrap.DamageBonusPercentPerKill));
+		if (statuses.Any(status => status is OutgoingDamageBonus))
+			modifiers.Add(("Asteroid Surfer", "Damage", PilotSkillPercents.AsteroidSurfer.OutgoingDamageBonusPercent));
+		if (statuses.Any(status => status is SpawnedAllyDamageBuff))
+			modifiers.Add(("Spawn Damage", "Damage", PilotSkillPercents.RetiredMachineManager.SpawnedAllyDamageBonusPercent));
+		if (ability == EAbilityKind.ScrapDroneSwarm && statuses.Any(status => status is ScrapDroneSwarmDamageBonus))
+			modifiers.Add(("Scrap Drone", "ScrapDroneSwarm", PilotSkillPercents.ScrapDrone.SwarmDamageBonusPercent));
+		return modifiers;
+	}
+
+	/// <summary>Nested tooltip for the Damage icon of an inspected ability: base, actor modifiers, final value.</summary>
+	private static IReadOnlyDictionary<string, HudTooltipContent> DamageBreakdown(
+		UnitDisplayState unit,
+		EAbilityKind ability,
+		int baseDamage)
+	{
+		var modifiers = DamageModifiers(unit, ability);
+		var damage = EffectiveAttackDamage(unit, ability, baseDamage);
+		HudTooltipRow[] rows =
+		[
+			new("Base", baseDamage.ToString(), nameof(Icon.Damage)),
+			.. modifiers.Select(modifier => new HudTooltipRow(modifier.Label, SignedPercent(modifier.Percent), modifier.Icon)),
+			new("Total", damage.ToString(), nameof(Icon.Damage), damage - baseDamage),
+		];
+		return new Dictionary<string, HudTooltipContent>
+		{
+			[nameof(Icon.Damage)] = new($"[icon: {Icon.Damage}] Damage", string.Empty) { Rows = rows },
+		};
+	}
+
+	private static int EffectiveHealing(UnitDisplayState unit, int baseHealing)
+	{
+		var healing = baseHealing;
+		if (unit.Statuses is not { } statuses)
+			return healing;
+
+		if (statuses.Any(status => status is HealBonus))
+		{
+			healing = Defense.ScalePercent(
+				healing,
+				100 + PilotSkillPercents.ICanFixThat.HealBonusPercent);
+		}
+		if (statuses.Any(status => status is HealPenalty))
+		{
+			healing = Defense.ScalePercent(
+				healing,
+				PilotSkillPercents.RoughPatchJob.HealTakenPercent);
+		}
+
+		return healing;
+	}
+
+	private static string SignedPercent(int percent) =>
+		percent > 0 ? $"+{percent}%" : $"{percent}%";
 
 	private static T? FirstInstalled<T>(UnitDisplayState unit, EAbilityKind kind)
 		where T : AbilitySpec =>

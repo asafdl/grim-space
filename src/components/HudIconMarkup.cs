@@ -43,11 +43,10 @@ public static class HudIconMarkup
 			if (interactive)
 				label.PushMeta(iconName, RichTextLabel.MetaUnderline.Never, iconName);
 			label.AddImage(texture, iconSize, iconSize, icon.TintIcon ? icon.Color : Colors.White);
-			if (interactive)
-				label.Pop();
-
 			if (textSeparator >= 0)
 				AddText(label, token[(textSeparator + ", text:".Length)..].TrimStart(), icon.Color);
+			if (interactive)
+				label.Pop();
 
 			cursor = tokenEnd + 1;
 		}
