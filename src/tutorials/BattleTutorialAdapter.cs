@@ -181,7 +181,9 @@ public sealed class BattleTutorialAdapter : IDisposable
 		if (assistance is null)
 			_controller.ClearAssistance();
 		else
-			_controller.ShowAssistance(new TutorialAssistanceContent(assistance, TutorialCopy.UndoAndRetryAssistance));
+			_controller.ShowAssistance(new TutorialAssistanceContent(
+				$"{assistance}\n\n{TutorialCopy.UndoAndRetryAssistance}",
+				TutorialCopy.TryAgainAction));
 	}
 
 	private void OnAssistanceRequested()

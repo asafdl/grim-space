@@ -76,7 +76,7 @@ public sealed partial class TutorialDialogPreview : Control
 			"Shields absorb the shot",
 			TutorialCopy.UndoShieldShot,
 			Assistance: TutorialCopy.UndoAndRetryAssistance,
-			AssistanceAction: "Try again"),
+			AssistanceAction: TutorialCopy.TryAgainAction),
 		new("Find a killing angle", TutorialCopy.FindKillShot),
 		new("Execute your plan", TutorialCopy.ExecuteKillShot),
 		new("Good Luck Pilot", TutorialCopy.EndBattleDialog, "Accept"),

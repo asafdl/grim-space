@@ -42,6 +42,8 @@ internal static class TutorialCopy
 	public static string UndoAndRetryAssistance =>
 		$"Press {GameInputBindings.RichLabel("battle_undo")} to undo and try again.";
 
+	public const string TryAgainAction = "Try again";
+
 	public const string EndBattleDialog =
 		"Target destroyed. These are the basics of combat, use them to your advantage. " +
 		"Look for unshielded directions, preview your attacks, and Execute when you're ready.";
