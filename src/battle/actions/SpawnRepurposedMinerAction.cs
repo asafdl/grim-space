@@ -79,12 +79,8 @@ public sealed class SpawnRepurposedMinerDef
 	public bool IsLegal(SpawnRepurposedMinerAction action, BattleWorld world, ActorRuntime runtime)
 	{
 		var actor = world.StateOf(action.ActorId);
-		if (actor.Overheat)
-			return false;
 		var installed = actor.FindInstalled(EAbilityKind.MinerBay, action.MountedOn);
-		if (installed is null)
-			return false;
-		if (actor.CooldownRemaining(installed.Mount) > 0)
+		if (installed is null || !actor.CanUseMountedAbility(installed.Mount))
 			return false;
 		if (installed.Spec is not ISpawnable spawnable)
 			return false;
@@ -102,14 +98,10 @@ public sealed class SpawnRepurposedMinerDef
 		var state = world.StateOf(action.ActorId);
 		var installed = state.FindInstalled(EAbilityKind.MinerBay, action.MountedOn)
 			?? throw new InvalidOperationException("Repurposed Miner bay not installed for actor.");
-		var cooldown = installed.Spec is ICooldownAbility cooldownAbility
-			? cooldownAbility.CooldownTurns
-			: throw new InvalidOperationException("Repurposed Miner bay spec missing cooldown.");
 		return
 		[
-			new HeatChangeEffect(installed.Spec.HeatCost),
+			new SpendHeatEffect(installed.Mount),
 			new SpawnRepurposedMinerEffect(installed.Mount, action.SpawnedUnitId),
-			new MountCooldownEffect(installed.Mount, cooldown),
 		];
 	}
 

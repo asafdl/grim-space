@@ -32,6 +32,7 @@ public sealed class GoopGunScoringTests
 			new Coord(1, 0, 0),
 			Coord.Up);
 		enemy.State.CurrentActionPoints = 0;
+		StateMountTestKit.GrantHeat(enemy.State, 40);
 
 		var battle = BattleTestFixture.BeginSimulation(player, enemy);
 		var actions = await BattleTestFixture.AwaitUnitActions(battle, enemy);
@@ -53,6 +54,7 @@ public sealed class GoopGunScoringTests
 			new Coord(1, 0, 0),
 			Coord.Up);
 		enemy.State.CurrentActionPoints = 0;
+		StateMountTestKit.GrantHeat(enemy.State, 40);
 
 		var battle = BattleTestFixture.BeginSimulation(player, enemy);
 		var actions = await BattleTestFixture.AwaitUnitActions(battle, enemy);
@@ -77,6 +79,7 @@ public sealed class GoopGunScoringTests
 			new Coord(1, 0, 0),
 			Coord.Up);
 		gooper.State.CurrentActionPoints = 0;
+		StateMountTestKit.GrantHeat(gooper.State, 40);
 
 		var battle = BattleTestFixture.BeginSimulation(player, [ally, gooper]);
 		var actions = await BattleTestFixture.AwaitUnitActions(battle, gooper);

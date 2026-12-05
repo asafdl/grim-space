@@ -87,10 +87,8 @@ public sealed class GoopGunDef
 	public bool IsLegal(GoopGunAction action, BattleWorld world, ActorRuntime runtime)
 	{
 		var state = world.StateOf(action.ActorId);
-		if (state.Overheat)
-			return false;
 		var installed = state.FindInstalled(EAbilityKind.GoopGun, action.MountedOn);
-		if (installed is null || state.MountRuntimeFor(installed.Mount).CooldownRemaining > 0)
+		if (installed is null || !state.CanUseMountedAbility(installed.Mount))
 			return false;
 
 		return IsPossible(action, world, runtime) && AffectedCells(action, world).Count > 0;
@@ -132,10 +130,9 @@ public sealed class GoopGunDef
 
 		return
 		[
-			new HeatChangeEffect(installed.Spec.HeatCost),
+			new SpendHeatEffect(installed.Mount),
 			new AddHazardEffect(hazard),
 			new MoveEffect(recoilTo),
-			new MountCooldownEffect(installed.Mount, goopGun.UnavailableTurns + 1),
 			new ScheduleActionEffect(goopGun.DurationTicks, new RemoveHazardAction(action.ActorId, action.GoopHazardId)),
 		];
 	}

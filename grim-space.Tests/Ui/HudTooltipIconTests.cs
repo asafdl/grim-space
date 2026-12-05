@@ -20,7 +20,10 @@ public sealed class HudTooltipIconTests
 	{
 		var icon = new HudTooltipIconDef("unused", default, "description");
 
-		Assert.NotNull(icon.Tooltip("Test"));
+		var tooltip = icon.Tooltip("Test");
+		Assert.NotNull(tooltip);
+		Assert.Equal("[icon: Test] Test", tooltip.Title);
+		Assert.Equal("description", tooltip.Body);
 	}
 
 	[Theory]

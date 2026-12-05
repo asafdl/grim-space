@@ -114,7 +114,9 @@ public partial class HeatVentsPreview : Node3D
 		var before = _state.Clone();
 		before.Heat = 60;
 		var after = before.Clone();
-		after.Heat = System.Math.Max(0, before.Heat - PilotSkillPercents.HeatVents.HeatReleased);
+		after.Heat = System.Math.Min(
+			before.HeatProfile.EffectiveCapacity,
+			before.Heat + PilotSkillPercents.HeatVents.HeatGained);
 		var start = new Dictionary<string, State> { [before.Id] = before };
 		var end = new Dictionary<string, State> { [after.Id] = after };
 		_replay.ResetToLive(start, end);

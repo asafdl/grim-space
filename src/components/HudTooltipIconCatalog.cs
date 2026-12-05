@@ -10,7 +10,9 @@ public readonly record struct HudTooltipIconDef(string Path, Color Color, string
 	{
 		if (overrides is not null && overrides.TryGetValue(name, out var tooltip))
 			return tooltip;
-		return string.IsNullOrWhiteSpace(Description) ? null : HudTooltipContent.Plain(Description);
+		return string.IsNullOrWhiteSpace(Description)
+			? null
+			: new HudTooltipContent($"[icon: {name}] {name}", Description);
 	}
 }
 
@@ -25,8 +27,8 @@ public static class HudTooltipIconCatalog
 		["Shield"] = new("res://assets/ui/battle/shield.png", new Color(0.12f, 0.58f, 0.94f), "Absorbs damage on the hit face."), // hex #1e93f0
 		["Regeneration"] = new("res://assets/ui/battle/regeneration.png", new Color(0.12f, 0.58f, 0.94f), "Shields restored each turn.", TintIcon: false),
 		["Heat"] = new("res://assets/ui/battle/heat.png", new Color(0.78f, 0.3f, 0.08f), "Ships accumulate heat by doing actions, at max heat, enter overdrive, then for next turn overheat."), // hex #c64d14
-		["Overdrive"] = new("res://assets/ui/battle/heat.png", new Color(1f, 0.68f, 0.1f), "At max heat, get a damage bonus for all further damage this turn, overheat next turn."), // hex #ffad1a
-		["Overheat"] = new("res://assets/ui/battle/heat.png", new Color(0.04f, 0.58f, 1f), "Abilities are unavailable when overheated."), // hex #0a94ff
+		["Overdrive"] = new("res://assets/ui/battle/heat.png", new Color(1f, 0.68f, 0.1f), "At max heat, get a damage bonus, cannot use heat based abilities. Overheat next turn."), // hex #ffad1a
+		["Overheat"] = new("res://assets/ui/battle/heat.png", new Color(0.04f, 0.58f, 1f), "Cannot gain heat while overheated."), // hex #0a94ff
 		["CurrentActionPoints"] = new("res://assets/ui/battle/action_points.svg", new Color(0.78f, 0.12f, 0.27f), "Action points, used for movement."), // hex #c61e46
 		["CurrentManeuverPoints"] = new("res://assets/ui/battle/maneuver_points.png", new Color(0.4f, 0.3f, 0.62f), "Maneuver points, used for yaw, pitch, and roll."), // hex #664f9e
 		["Range"] = new("res://assets/ui/battle/range.png", new Color(0.62f, 0.86f, 0.96f)), // hex #9edbf5
@@ -41,7 +43,7 @@ public static class HudTooltipIconCatalog
 		["RoadsWeDontNeedRoads"] = new("res://assets/ui/abilities/roads_we_dont_need_roads.svg", new Color(0.65f, 0.45f, 1f)),
 		["ProtectionDrone"] = new("res://assets/ui/abilities/protection_drone.png", new Color(0.55f, 0.85f, 0.95f)),
 		["Cooldown"] = new("res://assets/ui/battle/cooldown.png", new Color(0.2f, 0.38f, 0.68f), "Ability cooldown."), // hex #3361af
-		["KillReset"] = new("res://assets/ui/battle/kill_reset.png", Colors.White, "Resets cooldown on kill.", TintIcon: false),
+		["KillReset"] = new("res://assets/ui/battle/kill_reset.png", Colors.White, "Refunds heat cost on kill.", TintIcon: false),
 		["Credits"] = new("res://assets/ui/resources/credits.svg", new Color(0.98f, 0.82f, 0.14f)), // hex #feca22
 		["ScrapAlloy"] = new("res://assets/ui/resources/scrap-alloy.svg", new Color(0.7f, 0.78f, 0.82f)), // hex #b3bfc4
 		["IndustrialCore"] = new("res://assets/ui/resources/industrial-core.svg", new Color(0.55f, 0.78f, 1f)), // hex #8bbfe8

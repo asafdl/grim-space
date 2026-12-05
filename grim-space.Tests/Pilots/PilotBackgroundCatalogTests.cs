@@ -66,14 +66,14 @@ public sealed class PilotBackgroundCatalogTests
 	}
 
 	[Fact]
-	public void PodRacer_GrantsHeatGainReduction()
+	public void PodRacer_GrantsHeatGainBonus()
 	{
 		var definition = PilotBackgroundCatalog.Get(EPilotBackgroundId.PodRacer);
 
 		Assert.Equal("Pod Racer", definition.Name);
-		Assert.Equal([EPilotCapabilityId.HeatGainReduction], definition.CapabilityIds);
+		Assert.Equal([EPilotCapabilityId.HeatGainBonus], definition.CapabilityIds);
 		Assert.Contains(
-			$"-{PilotSkillPercents.PodRacer.HeatGainReductionPercent}%",
+			$"+{PilotSkillPercents.PodRacer.HeatGainBonusPercent}%",
 			definition.Tooltip.Details,
 			StringComparison.Ordinal);
 	}
@@ -136,7 +136,7 @@ public sealed class PilotBackgroundCatalogTests
 	}
 
 	[Fact]
-	public void CyberJunkie_GrantsXpAndHeatClearBonuses()
+	public void CyberJunkie_GrantsXpAndHeatGainBonuses()
 	{
 		var definition = PilotBackgroundCatalog.Get(EPilotBackgroundId.CyberJunkie);
 
@@ -144,7 +144,7 @@ public sealed class PilotBackgroundCatalogTests
 		Assert.Equal(
 			[
 				EPilotCapabilityId.ExperienceGainBonus,
-				EPilotCapabilityId.HeatClearBonus,
+				EPilotCapabilityId.HeatGainBonus,
 			],
 			definition.CapabilityIds);
 		Assert.Contains(
@@ -152,7 +152,7 @@ public sealed class PilotBackgroundCatalogTests
 			definition.Tooltip.Details,
 			StringComparison.Ordinal);
 		Assert.Contains(
-			$"+{PilotSkillPercents.CyberJunkie.HeatClearBonusPercent}%",
+			$"+{PilotSkillPercents.CyberJunkie.HeatGainBonusPercent}%",
 			definition.Tooltip.Details,
 			StringComparison.Ordinal);
 	}

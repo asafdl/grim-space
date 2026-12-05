@@ -29,7 +29,7 @@ public static class PilotSkillCatalog
 				[EPilotCapabilityId.HeatVents],
 				new HudTooltipContent(
 					"Heat Vents",
-					$"Release {PilotSkillPercents.HeatVents.HeatReleased} heat."),
+					$"Gain {PilotSkillPercents.HeatVents.HeatGained} heat."),
 				minimumEarnedLevel: 2,
 				audience: PilotSkillAudience.Global),
 			[EPilotSkillId.ShieldsUp] = new(

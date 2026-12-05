@@ -22,7 +22,7 @@ public sealed class BattleWorldRehydrationTests
 		player.State.Position = new Coord(3, 4, 5);
 		player.State.CurrentHullPoints = 7;
 		player.State.MountRuntime[mount].UsesRemaining = 0;
-		player.State.MountRuntime[mount].CooldownRemaining = 2;
+		player.State.MountRuntime[mount].PendingHeatRefund = 2;
 		liveWorld.Timeline.Clock.Set(4);
 		original.Engine.Schedule(3, new MoveStepAction(original.PlayerId));
 
@@ -43,8 +43,8 @@ public sealed class BattleWorldRehydrationTests
 			player.State.MountRuntime[mount].UsesRemaining,
 			restoredPlayer.State.MountRuntime[mount].UsesRemaining);
 		Assert.Equal(
-			player.State.MountRuntime[mount].CooldownRemaining,
-			restoredPlayer.State.MountRuntime[mount].CooldownRemaining);
+			player.State.MountRuntime[mount].PendingHeatRefund,
+			restoredPlayer.State.MountRuntime[mount].PendingHeatRefund);
 		Assert.Equal(
 			liveWorld.UnitRegistry.Ids.OrderBy(id => id),
 			restoredWorld.UnitRegistry.Ids.OrderBy(id => id));

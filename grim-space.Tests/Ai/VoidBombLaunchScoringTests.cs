@@ -46,6 +46,7 @@ public sealed class VoidBombLaunchScoringTests
 			if (installed.Spec is IPerTurnAbility)
 				enemy.State.MountRuntimeFor(installed.Mount).UsesRemaining = 0;
 		}
+		StateMountTestKit.GrantHeat(enemy.State, 60);
 
 		var player = Factory.Create(
 			ShipInstance.FromCatalog("player", EType.Fighter),

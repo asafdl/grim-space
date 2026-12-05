@@ -7,7 +7,9 @@ namespace GrimSpace.Units.Loadouts.Abilities;
 public abstract record AbilitySpec
 {
 	public abstract EAbilityKind Kind { get; }
-	public decimal HeatCost { get; init; } = HeatSpec.DefaultAbilityHeat;
+	public decimal HeatGenerated { get; init; } = HeatSpec.DefaultAbilityHeat;
+	public int HeatCost { get; init; }
+	public virtual bool RefundsHeatOnKill => false;
 
 	public virtual int DamageUpgradeTier { get; init; }
 	public virtual int RangeUpgradeTier { get; init; }
@@ -56,30 +58,19 @@ public abstract record AbilitySpec
 			IPerTurnAbility perTurn => new MountRuntimeCounters
 			{
 				UsesRemaining = perTurn.UsesPerTurn,
-				CooldownRemaining = 0,
+				PendingHeatRefund = 0,
 			},
-			ICooldownAbility => new MountRuntimeCounters
+			_ => new MountRuntimeCounters
 			{
 				UsesRemaining = 0,
-				CooldownRemaining = 0,
+				PendingHeatRefund = 0,
 			},
-			_ => throw new InvalidOperationException($"Unknown ability spec '{Kind}'."),
 		};
 
 	public void AdvanceRound(MountRuntimeCounters runtime)
 	{
-		switch (this)
-		{
-			case IPerTurnAbility perTurn:
-				runtime.UsesRemaining = perTurn.UsesPerTurn;
-				break;
-			case ICooldownAbility:
-				if (runtime.CooldownRemaining > 0)
-					runtime.CooldownRemaining--;
-				break;
-			default:
-				throw new InvalidOperationException($"Unknown ability spec '{Kind}'.");
-		}
+		if (this is IPerTurnAbility perTurn)
+			runtime.UsesRemaining = perTurn.UsesPerTurn;
 	}
 }
 
@@ -178,43 +169,45 @@ public sealed record LightningCannonSpec(
 }
 
 public sealed record MinerBaySpec(
-	int CooldownTurns,
 	ShipSpec ChildSpec,
-	int MaxLivingChildren) : AbilitySpec, ISpawnable, ICooldownAbility
+	int MaxLivingChildren) : AbilitySpec, ISpawnable
 {
 	public static MinerBaySpec Baseline { get; } = new(
-		CooldownTurns: 2,
 		RepurposedMinerSpec.Instance,
-		MaxLivingChildren: 5);
+		MaxLivingChildren: 5)
+	{
+		HeatGenerated = 0,
+		HeatCost = 60,
+	};
 
 	public override EAbilityKind Kind => EAbilityKind.MinerBay;
-	int ICooldownAbility.CooldownTurns => CooldownTurns;
 	ShipSpec ISpawnable.ChildSpec => ChildSpec;
 	int ISpawnable.MaxLivingChildren => MaxLivingChildren;
 }
 
 public sealed record VoidBombLauncherSpec(
-	int CooldownTurns,
 	int FuelTurns,
 	int MovementActionPoints,
 	int ForwardMoveApCost,
 	int LateralMoveApCost,
 	int BlastRadius,
-	int BlastDamage) : AbilitySpec, ISpawnable, ICooldownAbility
+	int BlastDamage) : AbilitySpec, ISpawnable
 {
 	public static VoidBombLauncherSpec Baseline { get; } = new(
-		CooldownTurns: 3,
 		FuelTurns: VoidBombSpec.FuelTurns,
 		MovementActionPoints: VoidBombSpec.MovementActionPoints,
 		ForwardMoveApCost: VoidBombSpec.ForwardMoveApCost,
 		LateralMoveApCost: VoidBombSpec.LateralMoveApCost,
 		BlastRadius: VoidBombSpec.BlastRadius,
-		BlastDamage: VoidBombSpec.BlastDamage);
+		BlastDamage: VoidBombSpec.BlastDamage)
+	{
+		HeatGenerated = 0,
+		HeatCost = 60,
+	};
 
 	public override EAbilityKind Kind => EAbilityKind.VoidBombLauncher;
 	public override int MaxDamageUpgrades => 1;
 	public override int MaxRangeUpgrades => 1;
-	int ICooldownAbility.CooldownTurns => CooldownTurns;
 	ShipSpec ISpawnable.ChildSpec => VoidBombSpec.Instance;
 	int ISpawnable.MaxLivingChildren => 0;
 
@@ -244,16 +237,18 @@ public sealed record GoopGunSpec(
 	int Range = 3,
 	int HalfWidth = 1,
 	int HalfHeight = 1,
-	int UnavailableTurns = 2,
 	int RecoilCells = 3,
-	int DurationTicks = 2) : AbilitySpec, ICooldownAbility, IAreaDamage
+	int DurationTicks = 2) : AbilitySpec, IAreaDamage
 {
-	public static GoopGunSpec Baseline { get; } = new();
+	public static GoopGunSpec Baseline { get; } = new()
+	{
+		HeatGenerated = 0,
+		HeatCost = 40,
+	};
 
 	int IAreaDamage.Damage => 0;
 
 	public override EAbilityKind Kind => EAbilityKind.GoopGun;
-	int ICooldownAbility.CooldownTurns => UnavailableTurns;
 
 	public IReadOnlyList<Coord> GetArea(Coord origin, Coord direction, Coord fore, Coord dorsal)
 	{
@@ -333,30 +328,32 @@ public sealed record StingSpec(
 }
 
 public sealed record RoadsWeDontNeedRoadsSpec(
-	int CooldownTurns = 3,
-	int Range = 4) : AbilitySpec, ICooldownAbility
+	int Range = 4) : AbilitySpec
 {
-	public static RoadsWeDontNeedRoadsSpec Baseline { get; } = new();
+	public static RoadsWeDontNeedRoadsSpec Baseline { get; } = new()
+	{
+		HeatGenerated = 0,
+		HeatCost = 70,
+	};
+
 	public override EAbilityKind Kind => EAbilityKind.RoadsWeDontNeedRoads;
-	public bool ResetsCooldownOnKill => true;
+	public override bool RefundsHeatOnKill => true;
 }
 
 public sealed record ProtectionDroneSpec(
-	int CooldownTurns = 4,
 	int BuffDurationEndPasses = 2,
-	int DamageTakenPercent = 90) : AbilitySpec, ICooldownAbility
+	int DamageTakenPercent = 90) : AbilitySpec
 {
-	public static ProtectionDroneSpec Baseline { get; } = new();
+	public static ProtectionDroneSpec Baseline { get; } = new()
+	{
+		HeatGenerated = 0,
+		HeatCost = 40,
+	};
+
 	public override EAbilityKind Kind => EAbilityKind.ProtectionDrone;
 }
 
 public interface IPerTurnAbility
 {
 	int UsesPerTurn { get; }
-}
-
-public interface ICooldownAbility
-{
-	int CooldownTurns { get; }
-	bool ResetsCooldownOnKill => false;
 }

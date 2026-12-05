@@ -28,8 +28,7 @@ public static class BattlePilotCapabilities
 			or EPilotCapabilityId.HeatGainReduction
 			or EPilotCapabilityId.HeatGainBonus
 			or EPilotCapabilityId.HeatCapacityBonus
-			or EPilotCapabilityId.HeatClearBonus
-			or EPilotCapabilityId.HeatClearPenalty
+			or EPilotCapabilityId.HeatCapacityPenalty
 			or EPilotCapabilityId.OutgoingDamageBonus
 			or EPilotCapabilityId.IncreasedHullDamageTaken
 			or EPilotCapabilityId.SpawnedAllyDamageBonus

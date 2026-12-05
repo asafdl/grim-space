@@ -128,23 +128,25 @@ internal static class EnemySearchInput
 				if (state.UsesRemaining(installed.Mount) > 0)
 					ramReach = System.Math.Max(ramReach, ram.Range);
 			}
-			if (installed.Spec is RoadsWeDontNeedRoadsSpec repeatJump
-				&& ((ICooldownAbility)repeatJump).ResetsCooldownOnKill)
-				movement += remainingDepth * repeatJump.Range;
-			if (!MountCanFireNow(state, installed))
+
+			// Future opportunity only: current heat/Overdrive do not prove a heat spender stays
+			// unavailable after generation, cooling out of Overdrive, or a kill refund.
+			// Overheat still blocks credited heat this turn, so skip those mounts.
+			var secondaryUses = OptimisticHeatSpendUses(state, installed.Spec, remainingDepth);
+			if (secondaryUses <= 0)
 				continue;
 			if (installed.Spec is GoopGunSpec goop)
 			{
-				recoil += goop.RecoilCells;
-				goopShots++;
+				recoil += goop.RecoilCells * secondaryUses;
+				goopShots += secondaryUses;
 			}
 			if (installed.Spec is RoadsWeDontNeedRoadsSpec jump)
-				movement += jump.Range;
+				movement += secondaryUses * jump.Range;
 			if (installed.Spec.Kind != EAbilityKind.VoidBombLauncher)
 				continue;
 			canSpawn = true;
 			if (VoidBombPointsAtOpponent(world, actorId, installed.MountedOn))
-				voidBombBonus += VoidBombAlignBonus;
+				voidBombBonus += VoidBombAlignBonus * secondaryUses;
 		}
 		IReadOnlyList<Coord>? Reach(int budget) => reach is not null
 			? reach(state.Position, budget)
@@ -648,15 +650,40 @@ internal static class EnemySearchInput
 		return threats;
 	}
 
-	private static bool MountCanFireNow(State state, InstalledAbility installed)
+	private static bool MountCanFireNow(State state, InstalledAbility installed) =>
+		state.CanUseMountedAbility(installed.Mount);
+
+	// Kill-refund secondaries can pay again each depth. Other heat spenders count payments fundable
+	// from current heat, remaining primary generation, and capped leftover AP/MP movement heat.
+	// Overdrive still allows post-cool uses up to a capacity fill.
+	private static int OptimisticHeatSpendUses(State state, AbilitySpec spec, int remainingDepth)
 	{
-		if (installed.Spec is IPerTurnAbility)
-			return state.UsesRemaining(installed.Mount) > 0;
+		if (spec.HeatCost <= 0 || state.Overheat || remainingDepth <= 0)
+			return 0;
+		if (spec.RefundsHeatOnKill)
+			return remainingDepth;
 
-		if (installed.Spec is ICooldownAbility)
-			return state.MountRuntimeFor(installed.Mount).CooldownRemaining == 0;
-
-		return false;
+		decimal generatedHeat = 0;
+		foreach (var installed in state.Loadout.InstalledAbilities)
+		{
+			if (installed.Spec.HeatGenerated <= 0 || installed.Spec is not IPerTurnAbility)
+				continue;
+			generatedHeat += installed.Spec.HeatGenerated * state.UsesRemaining(installed.Mount);
+		}
+		var movementHeat = state.CurrentActionPoints * state.Maneuverability.HeatPerActionPoint
+			+ state.CurrentManeuverPoints * state.Maneuverability.HeatPerManeuverPoint;
+		// Cap movement heat at one secondary payment so leftover AP unlocks affordability without
+		// pretending every step is banked solely to spam the spender.
+		var cappedMovement = System.Math.Min(movementHeat, (decimal)spec.HeatCost);
+		var available = state.Heat
+			+ (int)System.Math.Round(generatedHeat + cappedMovement, MidpointRounding.AwayFromZero);
+		if (state.Overdrive)
+			return System.Math.Min(
+				remainingDepth,
+				System.Math.Max(1, state.HeatProfile.EffectiveCapacity / spec.HeatCost));
+		if (available < spec.HeatCost)
+			return 0;
+		return System.Math.Min(remainingDepth, System.Math.Max(1, available / spec.HeatCost));
 	}
 
 	private static FrozenSet<Coord> BlockableWeaponCells(

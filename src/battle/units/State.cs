@@ -108,13 +108,25 @@ public sealed class State
 			.Where(installed => installed.Spec.Kind == kind)
 			.Sum(installed => installed.Spec is IPerTurnAbility perTurn ? perTurn.UsesPerTurn : 0);
 
-	public int CooldownRemaining(AbilityMount mount) =>
-		MountRuntime.TryGetValue(mount, out var runtime) ? runtime.CooldownRemaining : 0;
+	public int PendingHeatRefund(AbilityMount mount) =>
+		MountRuntime.TryGetValue(mount, out var runtime) ? runtime.PendingHeatRefund : 0;
+
+	public bool CanUseMountedAbility(AbilityMount mount)
+	{
+		var installed = FindInstalled(mount.Kind, mount.Facet);
+		if (installed is null)
+			return false;
+		if (installed.Spec is IPerTurnAbility)
+			return UsesRemaining(mount) > 0;
+		return !Overdrive
+			&& installed.Spec.HeatCost > 0
+			&& Heat >= installed.Spec.HeatCost;
+	}
 
 	public int ReadyMounts(EAbilityKind kind) =>
 		Loadout.InstalledAbilities.Count(installed =>
 			installed.Spec.Kind == kind
-			&& CooldownRemaining(installed.Mount) == 0);
+			&& CanUseMountedAbility(installed.Mount));
 
 	public int MountCount(EAbilityKind kind) =>
 		Loadout.InstalledAbilities.Count(installed => installed.Spec.Kind == kind);

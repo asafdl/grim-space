@@ -28,6 +28,7 @@ public sealed class ProtectionDroneScoringTests
 			new Coord(1, 0, 0),
 			Coord.Up);
 		miner.State.CurrentActionPoints = 0;
+		StateMountTestKit.GrantHeat(miner.State, 40);
 
 		var battle = BattleTestFixture.BeginSimulation(player, [ally, miner]);
 		var actions = await BattleTestFixture.AwaitUnitActions(battle, miner);
@@ -55,6 +56,7 @@ public sealed class ProtectionDroneScoringTests
 			new Coord(1, 0, 0),
 			Coord.Up);
 		miner.State.CurrentActionPoints = 0;
+		StateMountTestKit.GrantHeat(miner.State, 40);
 
 		var battle = BattleTestFixture.BeginSimulation(player, [ally, miner]);
 		var actions = await BattleTestFixture.AwaitUnitActions(battle, miner);
@@ -99,6 +101,7 @@ public sealed class ProtectionDroneScoringTests
 			EType.RepurposedMiner,
 			Coord.Forward,
 			Coord.Up);
+		StateMountTestKit.GrantHeat(miner.State, 40);
 		var battle = BattleTestFixture.BeginSimulation(player, [threatened, safe, miner]);
 		var runtime = battle.Engine.ActorRuntimes.For(miner.State.Id);
 

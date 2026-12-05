@@ -26,6 +26,7 @@ public sealed class ProtectionDroneActionTests
 	{
 		var (player, ally, battle) = BattleWithAlly();
 		var runtime = battle.Engine.ActorRuntimes.For(PlayerId);
+		StateMountTestKit.GrantHeat(player.State, 40);
 		var discovered = ProtectionDroneDef.Instance.Discover(battle.Engine.World, runtime, PlayerId).ToArray();
 
 		Assert.Equal([AllyId], discovered.OfType<ProtectionDroneAction>().Select(action => action.TargetId));
@@ -49,6 +50,7 @@ public sealed class ProtectionDroneActionTests
 			?? throw new InvalidOperationException("Protection Drone mount missing.");
 		var spec = (ProtectionDroneSpec)installed.Spec;
 
+		StateMountTestKit.GrantHeat(player.State, spec.HeatCost);
 		BattleTestApply.TryApplyOne(
 			ProtectionDroneDef.Instance.Bind(PlayerId, AllyId),
 			battle.Engine.World,
@@ -57,7 +59,8 @@ public sealed class ProtectionDroneActionTests
 
 		Assert.True(ally.State.Has<ProtectionDroneBuff>());
 		Assert.False(player.State.Has<ProtectionDroneBuff>());
-		Assert.Equal(spec.CooldownTurns, player.State.CooldownRemaining(installed.Mount));
+		Assert.Equal(0, player.State.Heat);
+		Assert.Equal(0, player.State.PendingHeatRefund(installed.Mount));
 		Assert.Contains(
 			battle.Engine.World.ActivationRoundLists.EntriesFor(AllyId),
 			entry => entry.Action is ClearProtectionDroneBuffAction clear
@@ -123,14 +126,16 @@ public sealed class ProtectionDroneActionTests
 			[
 				new CoreModifier(ECoreModifierKind.ProtectionDroneDamageReductionPercent, 20),
 				new CoreModifier(ECoreModifierKind.ProtectionDroneDuration, 1),
-				new CoreModifier(ECoreModifierKind.ProtectionDroneCooldownReduction, 1),
+				new CoreModifier(ECoreModifierKind.ProtectionDroneHeatCostReductionPercent, 1),
 			], EAbilityKind.ProtectionDrone));
 		var (player, ally, battle) = BattleWithAlly(ship);
 		var world = battle.Engine.World;
 		var runtime = battle.Engine.ActorRuntimes.For(PlayerId);
+		StateMountTestKit.GrantHeat(player.State, 40);
 		Assert.True(BattleTestApply.TryApplyOne(ProtectionDroneDef.Instance.Bind(PlayerId, AllyId), world, runtime, PlayerId));
 		Assert.Equal(72, ally.State.StatusOf<ProtectionDroneBuff>()!.DamageTakenPercent);
-		Assert.Equal(3, player.State.CooldownRemaining(mount));
+		Assert.Equal(0, player.State.PendingHeatRefund(mount));
+		Assert.Equal(0, player.State.Heat);
 		Assert.Contains(world.ActivationRoundLists.EntriesFor(AllyId), entry =>
 			entry.Action is ClearProtectionDroneBuffAction && entry.RoundsRemaining == 3);
 		var restored = SaveDtoMapper.RestoreBattleUnitState(SaveDtoMapper.CaptureBattleUnitState(ally.State));
@@ -145,20 +150,19 @@ public sealed class ProtectionDroneActionTests
 	}
 
 	[Fact]
-	public void Apply_IllegalWhileOnCooldownOrTargetAlreadyBuffed()
+	public void Apply_IllegalWhileUnaffordableOrTargetAlreadyBuffed()
 	{
 		var (player, ally, battle) = BattleWithAlly();
 		var runtime = battle.Engine.ActorRuntimes.For(PlayerId);
 		var world = battle.Engine.World;
+		StateMountTestKit.GrantHeat(player.State, 40);
 		var action = ProtectionDroneDef.Instance.Bind(PlayerId, AllyId);
-		var installed = player.State.FindInstalled(EAbilityKind.ProtectionDrone)
-			?? throw new InvalidOperationException("Protection Drone mount missing.");
 
 		BattleTestApply.TryApplyOne(action, world, runtime, PlayerId);
 
 		Assert.False(ProtectionDroneDef.Instance.IsLegal(action, world, runtime));
 
-		player.State.MountRuntimeFor(installed.Mount).CooldownRemaining = 0;
+		StateMountTestKit.GrantHeat(player.State, 40);
 		Assert.False(ProtectionDroneDef.Instance.IsLegal(action, world, runtime));
 
 		ally.State.RemoveStatus<ProtectionDroneBuff>();
@@ -166,13 +170,14 @@ public sealed class ProtectionDroneActionTests
 	}
 
 	[Fact]
-	public void Cooldown_TicksDownOnTurnUpkeep()
+	public void Spend_DoesNotArmMountedHeatRefund()
 	{
 		var (player, _, battle) = BattleWithAlly();
 		var runtime = battle.Engine.ActorRuntimes.For(PlayerId);
 		var installed = player.State.FindInstalled(EAbilityKind.ProtectionDrone)
 			?? throw new InvalidOperationException("Protection Drone mount missing.");
 		var spec = (ProtectionDroneSpec)installed.Spec;
+		StateMountTestKit.GrantHeat(player.State, spec.HeatCost);
 
 		BattleTestApply.TryApplyOne(
 			ProtectionDroneDef.Instance.Bind(PlayerId, AllyId),
@@ -180,10 +185,8 @@ public sealed class ProtectionDroneActionTests
 			runtime,
 			PlayerId);
 
-		new TurnUpkeepEffect().Apply(battle.Engine.World, runtime, PlayerId);
-		Assert.Equal(
-			spec.CooldownTurns - 1,
-			player.State.CooldownRemaining(installed.Mount));
+		Assert.Equal(0, player.State.PendingHeatRefund(installed.Mount));
+		Assert.Equal(0, player.State.Heat);
 	}
 
 	[Fact]
@@ -204,7 +207,9 @@ public sealed class ProtectionDroneActionTests
 	[Fact]
 	public void LegalCapabilities_IncludesProtectionDroneWhenAllyExists()
 	{
-		var (_, _, battle) = BattleWithAlly();
+		var (player, _, battle) = BattleWithAlly();
+		StateMountTestKit.GrantHeat(player.State, 40);
+		StateMountTestKit.GrantHeat(battle.PlayerAgent.Sim.World.StateOf(PlayerId), 40);
 
 		Assert.Contains(
 			Capabilities.LegalCapabilities(battle.PlayerAgent.Sim, PlayerId),

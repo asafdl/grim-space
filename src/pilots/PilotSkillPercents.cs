@@ -106,7 +106,7 @@ public static class PilotSkillPercents
 
 	public static class HeatVents
 	{
-		public const int HeatReleased = 40;
+		public const int HeatGained = 40;
 
 		public const int ApCost = 1;
 	}
@@ -129,7 +129,7 @@ public static class PilotSkillPercents
 
 	public static class PodRacer
 	{
-		public const int HeatGainReductionPercent = 20;
+		public const int HeatGainBonusPercent = 20;
 	}
 
 	public static class SynthSinger
@@ -158,8 +158,7 @@ public static class PilotSkillPercents
 	{
 		public const int ExperienceGainBonusPercent = 10;
 
-		/// <summary>Additive ClearPerTurn growth (110 = clear 10% more heat each turn).</summary>
-		public const int HeatClearBonusPercent = 10;
+		public const int HeatGainBonusPercent = 10;
 	}
 
 	public static class HydraulicAbuser
@@ -225,12 +224,16 @@ public static class PilotSkillPercents
 
 	public static class RadiatorFanatic
 	{
-		public const int HeatClearBonusPercent = 15;
+		public const int HeatGainBonusPercent = 15;
 	}
 
 	public static class CloggedVents
 	{
-		/// <summary>Fraction of heat clear retained after reduction (80 = -20% clear / turn).</summary>
-		public const int HeatClearTakenPercent = 80;
+		public const int HeatGainTakenPercent = 80;
+	}
+
+	public static class FurnaceCore
+	{
+		public const int HeatCapacityPenaltyPercent = 20;
 	}
 }

@@ -46,28 +46,22 @@ public sealed class CarrierDomainTests
 
 		var ready = AbilityHudCatalog.BuildState(
 			AbilityHudCatalog.ForUnit(EType.Carrier)[1],
-			unit,
+			unit with { Heat = CatalogExpectations.DefaultMinerBaySpec().HeatCost },
 			new AbilityLegality(WeaponPeek.Empty, SpawnRepurposedMiner: true, Detonate: false, ShieldsUp: false, OverchargeEngines: false, Brace: false));
 		var cooling = AbilityHudCatalog.BuildState(
 			AbilityHudCatalog.ForUnit(EType.Carrier)[1],
-			unit with
-			{
-				Mounts = unit.Mounts
-					.Select(mount => mount.Mount.Kind == EAbilityKind.MinerBay
-						? mount with
-						{
-							CooldownRemaining = CatalogExpectations.DefaultMinerBaySpec().CooldownTurns,
-						}
-						: mount)
-					.ToList(),
-			},
+			unit with { Heat = 0 },
+			new AbilityLegality(WeaponPeek.Empty, SpawnRepurposedMiner: true, Detonate: false, ShieldsUp: false, OverchargeEngines: false, Brace: false));
+		var funded = AbilityHudCatalog.BuildState(
+			AbilityHudCatalog.ForUnit(EType.Carrier)[1],
+			unit with { Heat = CatalogExpectations.DefaultMinerBaySpec().HeatCost },
 			new AbilityLegality(WeaponPeek.Empty, SpawnRepurposedMiner: true, Detonate: false, ShieldsUp: false, OverchargeEngines: false, Brace: false));
 
-		Assert.Equal("1/1", ready.Charges);
+		Assert.Equal("1/1 · -60", ready.Charges);
 		Assert.Equal(0, ready.CooldownRemaining);
 		Assert.True(ready.Enabled);
-		Assert.Equal("0/1", cooling.Charges);
-		Assert.Equal(CatalogExpectations.DefaultMinerBaySpec().CooldownTurns, cooling.CooldownRemaining);
-		Assert.False(cooling.Enabled);
+		Assert.Equal("0/1 · -60", cooling.Charges);
+		Assert.Equal("1/1 · -60", funded.Charges);
+		Assert.True(funded.Enabled);
 	}
 }

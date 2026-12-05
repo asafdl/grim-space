@@ -28,7 +28,6 @@ public static class CoreModifierCatalog
 				new(ECoreModifierKind.HullFlatPoints, 10),
 				new(ECoreModifierKind.HullPercent, 10),
 				new(ECoreModifierKind.HeatCapacityPercent, 5),
-				new(ECoreModifierKind.HeatRecoveryPercent, 5),
 				new(ECoreModifierKind.ShieldRegenerationPerTurn, 5),
 			]),
 			[ECoreKind.Generator] = Array.AsReadOnly<CoreModifierRoll>(
@@ -36,7 +35,6 @@ public static class CoreModifierCatalog
 				new(ECoreModifierKind.HullPercent, 5),
 				new(ECoreModifierKind.ShieldPercent, 5),
 				new(ECoreModifierKind.HeatCapacityPercent, 10),
-				new(ECoreModifierKind.HeatRecoveryPercent, 10),
 				new(ECoreModifierKind.OverdriveDamagePercent, 5),
 				new(ECoreModifierKind.WeaponDamagePercent, 5),
 				new(ECoreModifierKind.ActionPoints, 5),
@@ -73,7 +71,7 @@ public static class CoreModifierCatalog
 				new(ECoreModifierKind.VoidBombFuelTurns, 5),
 				new(ECoreModifierKind.VoidBombBlastRadius, 5),
 				new(ECoreModifierKind.VoidBombMovementActionPoints, 5),
-				new(ECoreModifierKind.VoidBombCooldownReduction, 5),
+				new(ECoreModifierKind.VoidBombHeatCostReductionPercent, 5),
 			],
 			EAbilityKind.ScrapDroneSwarm =>
 			[
@@ -95,7 +93,7 @@ public static class CoreModifierCatalog
 			EAbilityKind.RoadsWeDontNeedRoads =>
 			[
 				new(ECoreModifierKind.TeleportRange, 5),
-				new(ECoreModifierKind.TeleportCooldownReduction, 5),
+				new(ECoreModifierKind.TeleportHeatCostReductionPercent, 5),
 			],
 			EAbilityKind.GoopGun =>
 			[
@@ -103,17 +101,29 @@ public static class CoreModifierCatalog
 				new(ECoreModifierKind.GoopArea, 5),
 				new(ECoreModifierKind.GoopDurationTicks, 5),
 				new(ECoreModifierKind.GoopRecoilCells, 5),
-				new(ECoreModifierKind.GoopCooldownReduction, 5),
+				new(ECoreModifierKind.GoopHeatCostReductionPercent, 5),
 			],
 			EAbilityKind.ProtectionDrone =>
 			[
 				new(ECoreModifierKind.ProtectionDroneDamageReductionPercent, 5),
 				new(ECoreModifierKind.ProtectionDroneDuration, 5),
-				new(ECoreModifierKind.ProtectionDroneCooldownReduction, 5),
+				new(ECoreModifierKind.ProtectionDroneHeatCostReductionPercent, 5),
 			],
 			_ => [],
 		};
-		return Array.AsReadOnly(RollableModifiersFor(ECoreKind.Weapon).Concat(matched).ToArray());
+		var weapon = RollableModifiersFor(ECoreKind.Weapon);
+		if (ability is EAbilityKind.VoidBombLauncher
+			or EAbilityKind.MinerBay
+			or EAbilityKind.GoopGun
+			or EAbilityKind.RoadsWeDontNeedRoads
+			or EAbilityKind.ProtectionDrone)
+		{
+			weapon = weapon
+				.Where(roll => roll.Kind != ECoreModifierKind.AbilityHeatGainPercent)
+				.ToArray();
+		}
+
+		return Array.AsReadOnly(weapon.Concat(matched).ToArray());
 	}
 
 	public static (int Minimum, int Maximum) ValueBandFor(ECoreModifierKind kind) =>
@@ -122,13 +132,17 @@ public static class CoreModifierCatalog
 			ECoreModifierKind.ShieldFlatPoints or ECoreModifierKind.HullFlatPoints
 				or ECoreModifierKind.AbilityDamageFlat => (10, 50),
 			ECoreModifierKind.ShieldPercent or ECoreModifierKind.HullPercent
-				or ECoreModifierKind.HeatCapacityPercent or ECoreModifierKind.HeatRecoveryPercent
+				or ECoreModifierKind.HeatCapacityPercent
 				or ECoreModifierKind.OverdriveDamagePercent or ECoreModifierKind.WeaponDamagePercent
 				or ECoreModifierKind.AbilityDamagePercent or ECoreModifierKind.SwarmHealingPercent
 				or ECoreModifierKind.LightningChainFalloffReductionPercent
-				or ECoreModifierKind.ProtectionDroneDamageReductionPercent => (5, 25),
-			ECoreModifierKind.HeatGainPercent or ECoreModifierKind.AbilityHeatGainPercent
-				or ECoreModifierKind.MovementHeatGainPercent or ECoreModifierKind.ManeuverHeatGainPercent => (-25, -5),
+				or ECoreModifierKind.ProtectionDroneDamageReductionPercent
+				or ECoreModifierKind.VoidBombHeatCostReductionPercent
+				or ECoreModifierKind.TeleportHeatCostReductionPercent
+				or ECoreModifierKind.GoopHeatCostReductionPercent
+				or ECoreModifierKind.ProtectionDroneHeatCostReductionPercent
+				or ECoreModifierKind.HeatGainPercent or ECoreModifierKind.AbilityHeatGainPercent
+				or ECoreModifierKind.MovementHeatGainPercent or ECoreModifierKind.ManeuverHeatGainPercent => (5, 25),
 			ECoreModifierKind.Initiative => (1, 5),
 			ECoreModifierKind.ShieldRegenerationPerTurn => (5, 15),
 			ECoreModifierKind.RodHullBreachDamagePercent => (10, 50),
@@ -136,14 +150,14 @@ public static class CoreModifierCatalog
 				or ECoreModifierKind.LightningBeamRange or ECoreModifierKind.LightningChainCount
 				or ECoreModifierKind.LightningChainRange or ECoreModifierKind.VoidBombFuelTurns
 				or ECoreModifierKind.VoidBombBlastRadius or ECoreModifierKind.VoidBombMovementActionPoints
-				or ECoreModifierKind.VoidBombCooldownReduction or ECoreModifierKind.SwarmBurstRange
+				or ECoreModifierKind.SwarmBurstRange
 				or ECoreModifierKind.SwarmUsesPerTurn or ECoreModifierKind.RamRange
 				or ECoreModifierKind.RamUsesPerTurn or ECoreModifierKind.RodRange
 				or ECoreModifierKind.RodUsesPerTurn or ECoreModifierKind.TeleportRange
-				or ECoreModifierKind.TeleportCooldownReduction or ECoreModifierKind.GoopRange
+				or ECoreModifierKind.GoopRange
 				or ECoreModifierKind.GoopArea or ECoreModifierKind.GoopDurationTicks
-				or ECoreModifierKind.GoopRecoilCells or ECoreModifierKind.GoopCooldownReduction
-				or ECoreModifierKind.ProtectionDroneDuration or ECoreModifierKind.ProtectionDroneCooldownReduction => (1, 2),
-			_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Modifier has no rollable value band."),
+				or ECoreModifierKind.GoopRecoilCells
+				or ECoreModifierKind.ProtectionDroneDuration => (1, 2),
+			_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "modifier has no rollable value band."),
 		};
 }

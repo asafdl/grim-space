@@ -89,18 +89,19 @@ public sealed class ChassisBuffTests
 	}
 
 	[Fact]
-	public void ActionPointAndHeatRecovery_ApplyWhenStateIsBuilt()
+	public void ActionPointAndHeatGain_ApplyWhenStateIsBuilt()
 	{
 		var spec = FighterSpec.Instance;
 		var loadout = ChassisBuffCatalog.Apply(
 			spec,
 			spec.NewDefaultLoadout(),
-			[EChassisBuffOffer.ActionPoint, EChassisBuffOffer.HeatRecovery]);
+			[EChassisBuffOffer.ActionPoint, EChassisBuffOffer.HeatGain]);
 		var state = State.FromShipInstance(ShipInstance.FromSpec("fighter", spec, loadout), Coord.Zero);
 
 		Assert.Equal(spec.Maneuverability.BaseActionPoints + 1, state.CurrentActionPoints);
 		Assert.Equal(spec.Maneuverability.BaseManeuverPoints, state.CurrentManeuverPoints);
-		Assert.Equal(24, state.HeatProfile.ClearPerTurn);
+		Assert.Equal(spec.Heat.ClearPerTurn, state.HeatProfile.ClearPerTurn);
+		Assert.Equal(12m, state.Maneuverability.HeatPerActionPoint);
 		Assert.Equal(100, state.HeatProfile.EffectiveCapacity);
 	}
 

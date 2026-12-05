@@ -59,7 +59,7 @@ internal static class BattleSpawnTestKit
 		ESpatialOrientation mountedOn = ESpatialOrientation.Retro,
 		GoopGunSpec? spec = null)
 	{
-		spec ??= new GoopGunSpec();
+		spec ??= GoopGunSpec.Baseline;
 		var gooper = IndustrialGooperSpec.Instance;
 		if (!gooper.Supports(new AbilityMount(EAbilityKind.GoopGun, mountedOn)))
 			throw new ArgumentException($"Goop gun mount '{mountedOn}' is not on the industrial gooper.", nameof(mountedOn));

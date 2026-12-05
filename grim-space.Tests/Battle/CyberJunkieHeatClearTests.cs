@@ -14,7 +14,7 @@ namespace GrimSpace.Tests.PilotCapabilities;
 public sealed class CyberJunkieHeatClearTests
 {
 	[Fact]
-	public void CreateBattleUnit_AppliesHeatClearBonusAdditively()
+	public void CreateBattleUnit_AppliesHeatGainBonusAdditively()
 	{
 		var pilotId = "pilot-a";
 		var spawn = new BattleSpawn
@@ -33,25 +33,19 @@ public sealed class CyberJunkieHeatClearTests
 		};
 
 		var unit = Factory.Create(spawn);
-		var baselineClear = spawn.Ship.Spec.Heat.ClearPerTurn;
-		var expectedClear = (int)System.Math.Round(
-			baselineClear * (100 + PilotSkillPercents.CyberJunkie.HeatClearBonusPercent) / 100m,
-			MidpointRounding.AwayFromZero);
-
-		Assert.Equal(expectedClear, unit.State.HeatProfile.ClearPerTurn);
-		Assert.Equal(baselineClear, spawn.Ship.Spec.Heat.ClearPerTurn);
-		Assert.Equal(spawn.Ship.Spec.Heat.PilotAbilityHeatCost, unit.State.HeatProfile.PilotAbilityHeatCost);
+		Assert.Equal(11, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
+		Assert.Equal(spawn.Ship.Spec.Heat.ClearPerTurn, unit.State.HeatProfile.ClearPerTurn);
 	}
 
 	[Fact]
-	public void CreateBattleUnit_StacksHeatClearBonusAdditively()
+	public void CreateBattleUnit_StacksHeatGainBonusAdditively()
 	{
 		var pilotId = "pilot-a";
 		var grant = Assert.Single(
 			PilotCapabilityGrant.FromBackground(
 				pilotId,
 				EPilotBackgroundId.CyberJunkie,
-				capabilityId => capabilityId == EPilotCapabilityId.HeatClearBonus));
+				capabilityId => capabilityId == EPilotCapabilityId.HeatGainBonus));
 		var spawn = new BattleSpawn
 		{
 			Ship = ShipInstance.FromCatalog("fighter-a", EType.Fighter),
@@ -63,13 +57,6 @@ public sealed class CyberJunkieHeatClearTests
 		};
 
 		var unit = Factory.Create(spawn);
-		var baselineClear = spawn.Ship.Spec.Heat.ClearPerTurn;
-		var expectedClear = (int)System.Math.Round(
-			baselineClear
-			* (100 + 2 * PilotSkillPercents.CyberJunkie.HeatClearBonusPercent)
-			/ 100m,
-			MidpointRounding.AwayFromZero);
-
-		Assert.Equal(expectedClear, unit.State.HeatProfile.ClearPerTurn);
+		Assert.Equal(12, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
 	}
 }

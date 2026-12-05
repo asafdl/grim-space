@@ -55,9 +55,9 @@ public sealed class HeatVentsDef
 			return false;
 
 		var state = world.StateOf(action.ActorId);
-		return !state.Overheat
-			&& !state.HeatVentsUsedThisTurn
-			&& state.Heat > 0
+		return !state.HeatVentsUsedThisTurn
+			&& !state.Overheat
+			&& state.HeatProfile.Participates
 			&& state.CurrentActionPoints >= PilotSkillPercents.HeatVents.ApCost;
 	}
 
@@ -70,7 +70,7 @@ public sealed class HeatVentsDef
 		return
 		[
 			new ApChangeEffect(-PilotSkillPercents.HeatVents.ApCost),
-			new HeatChangeEffect(-PilotSkillPercents.HeatVents.HeatReleased),
+			new HeatChangeEffect(PilotSkillPercents.HeatVents.HeatGained),
 			new SetHeatVentsUsedThisTurnEffect(true),
 			new ScheduleActionEffect(
 				FollowUpDelayTicks,

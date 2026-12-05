@@ -11,21 +11,18 @@ public sealed class EnterOverheatEffectTests
 	private const string PlayerId = "player";
 
 	[Fact]
-	public void ApplyClearsOverdriveAndSetsOverheat()
+	public void ApplyZerosHeatClearsOverdriveAndSetsOverheat()
 	{
 		var battle = BattleTestFixture.BeginSimulation(new Coord(5, 5, 5));
 		var state = battle.Engine.World.StateOf(PlayerId);
 		state.Heat = 100;
 		state.Overdrive = true;
-				var runtime = battle.Engine.ActorRuntimes.For(PlayerId);
+		var runtime = battle.Engine.ActorRuntimes.For(PlayerId);
 
 		new EnterOverheatEffect().Apply(battle.Engine.World, runtime, PlayerId);
 
-		Assert.Equal(100, state.Heat);
+		Assert.Equal(0, state.Heat);
 		Assert.False(state.Overdrive);
-		Assert.True(state.Overheat);
-		Assert.False(state.Statuses.Exists(status =>
-			false /* overdrive is flag */));
 		Assert.True(state.Overheat);
 	}
 
@@ -45,10 +42,11 @@ public sealed class EnterOverheatEffectTests
 	}
 
 	[Fact]
-	public void UndoRestoresFlags()
+	public void UndoRestoresHeatAndFlags()
 	{
 		var battle = BattleTestFixture.BeginSimulation(new Coord(5, 5, 5));
 		var state = battle.Engine.World.StateOf(PlayerId);
+		state.Heat = 100;
 		state.Overdrive = true;
 		var runtime = battle.Engine.ActorRuntimes.For(PlayerId);
 		var effect = new EnterOverheatEffect();
@@ -56,8 +54,8 @@ public sealed class EnterOverheatEffectTests
 		effect.Apply(battle.Engine.World, runtime, PlayerId);
 		effect.Undo(battle.Engine.World, runtime, PlayerId);
 
+		Assert.Equal(100, state.Heat);
 		Assert.True(state.Overdrive);
-		Assert.False(state.Overheat);
 		Assert.False(state.Overheat);
 	}
 }

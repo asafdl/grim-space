@@ -37,11 +37,11 @@ public static class PilotBackgroundCatalog
 				personalityModifier: new(-3, 4, 3)),
 			[EPilotBackgroundId.PodRacer] = new(
 				EPilotBackgroundId.PodRacer,
-				[EPilotCapabilityId.HeatGainReduction],
+				[EPilotCapabilityId.HeatGainBonus],
 				new HudTooltipContent(
 					"Pod Racer",
 					"You win, or you're scrap. No in-between.",
-					$"[icon: Heat, text: -{PilotSkillPercents.PodRacer.HeatGainReductionPercent}%] generation."),
+					$"[icon: Heat, text: +{PilotSkillPercents.PodRacer.HeatGainBonusPercent}%] generation."),
 				personalityModifier: new(0, -2, -2)),
 			[EPilotBackgroundId.AsteroidSurfer] = new(
 				EPilotBackgroundId.AsteroidSurfer,
@@ -79,13 +79,13 @@ public static class PilotBackgroundCatalog
 				EPilotBackgroundId.CyberJunkie,
 				[
 					EPilotCapabilityId.ExperienceGainBonus,
-					EPilotCapabilityId.HeatClearBonus,
+					EPilotCapabilityId.HeatGainBonus,
 				],
 				new HudTooltipContent(
 					"Cyber Junkie",
 					"Cyber junkies always find the latest stupid tech to insert into their body, sometimes it works, sometimes it doesn't.",
 					$"+{PilotSkillPercents.CyberJunkie.ExperienceGainBonusPercent}% XP\n"
-					+ $"[icon: Heat, text: +{PilotSkillPercents.CyberJunkie.HeatClearBonusPercent}%] cleared / turn."),
+					+ $"[icon: Heat, text: +{PilotSkillPercents.CyberJunkie.HeatGainBonusPercent}%] generation."),
 				personalityModifier: new(0, -3, -1)),
 			[EPilotBackgroundId.HydraulicAbuser] = new(
 				EPilotBackgroundId.HydraulicAbuser,

@@ -3,6 +3,7 @@ using GrimSpace.Battle;
 using GrimSpace.Battle.ActivationRound;
 using GrimSpace.Battle.Actions;
 using GrimSpace.Battle.Effects;
+using GrimSpace.Battle.Statuses;
 using GrimSpace.Battle.Units;
 using GrimSpace.Battle.World;
 using GrimSpace.Core.Actions;
@@ -246,8 +247,14 @@ public static class ActionLog
 		{
 			if (history[i] is Record<ImpactFacts> { Value: var impact } && impact.SourceId == sourceId)
 				impacts.Add(impact);
-			else if (history[i] is Record<ThirstForScrapChangedFacts> or Record<CooldownResetOnKillFacts>)
+			else if (history[i] is Record<ThirstForScrapChangedFacts>
+				or Record<HeatChangedFacts> { Value.Reason: EHeatChangeReason.KillRefund })
 				killCredits.Add(history[i]);
+			else if (history[i] is Record<HeatChangedFacts> { Value.ActorId: var heated }
+				&& heated == sourceId)
+			{
+				// Spend/generation records may interleave with multi-hit impacts; keep scanning.
+			}
 			else
 				break;
 			i++;
@@ -296,9 +303,12 @@ public static class ActionLog
 			RoadsWeDontNeedRoadsAction a => new Entry(
 				"Roads? We Don't Need Roads",
 				[displayName(a.ActorId), $"Jump to {a.Destination}"]),
-			Record<CooldownResetOnKillFacts> { Value: var reset } => new Entry(
-				"Cooldown reset",
-				[displayName(reset.ActorId), $"{FormatEnum(reset.Mount.Kind)} · Kill credited"]),
+			Record<HeatChangedFacts> { Value: var refund } when refund.Reason == EHeatChangeReason.KillRefund => new Entry(
+				"Heat refund",
+				[
+					displayName(refund.ActorId),
+					$"{FormatEnum(refund.Mount!.Value.Kind)} · +{refund.Delta} heat",
+				]),
 			VoidBombAction a => new Entry(
 				"Launch void bomb",
 				[displayName(a.ActorId), $"{FormatEnum(a.MountedOn)} mount"]),

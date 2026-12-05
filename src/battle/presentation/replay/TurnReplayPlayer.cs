@@ -5,6 +5,7 @@ using GrimSpace.Battle.ActivationRound;
 using GrimSpace.Battle.Actions;
 using GrimSpace.Battle.Effects;
 using GrimSpace.Battle.Ids;
+using GrimSpace.Battle.Statuses;
 using GrimSpace.Battle.World;
 using GrimSpace.Battle.Presentation;
 using GrimSpace.Battle.Presentation.Camera;
@@ -367,9 +368,6 @@ public partial class TurnReplayPlayer : Node3D
 				case Record<CryoPlumeCooledFacts> { Value: var cooled }:
 					if (_unitViews.TryGetValue(cooled.ActorId, out var cooledView) && IsInstanceValid(cooledView))
 						cooledView.PlayHeatVentFumes();
-					break;
-				case Record<CooldownResetOnKillFacts> { Value: var reset }:
-					_clipContext.ReplayState.ApplyCooldownResetOnKill(reset);
 					break;
 				case Record<ThirstForScrapChangedFacts> { Value: var changed }:
 					_clipContext.ReplayState.ApplyThirstForScrap(changed);

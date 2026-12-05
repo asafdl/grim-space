@@ -29,12 +29,12 @@ public sealed class SpawnRepurposedMinerActionTests
 		var carrierId = BattleTestFixture.FirstEnemyId(battle);
 		var sim = battle.Engine.CreateSimulation();
 
+		var carrier = sim.StateOf<ActorState>(carrierId);
+		StateMountTestKit.GrantHeat(carrier, CatalogExpectations.DefaultMinerBaySpec().HeatCost);
 		Assert.True(sim.TryEnqueue(SpawnRepurposedMinerDef.Instance.Bind(carrierId, ESpatialOrientation.Ventral)));
 
-		var carrier = sim.StateOf<ActorState>(carrierId);
-		Assert.Equal(
-			CatalogExpectations.DefaultMinerBaySpec().CooldownTurns,
-			StateMountTestKit.CooldownRemaining(carrier, EAbilityKind.MinerBay));
+		Assert.Equal(0, carrier.Heat);
+		Assert.Equal(0, StateMountTestKit.PendingHeatRefund(carrier, EAbilityKind.MinerBay));
 
 		var repurposedMiner = Assert.Single(
 			UnitRegistry.For(sim.World).All,
@@ -55,16 +55,17 @@ public sealed class SpawnRepurposedMinerActionTests
 		var carrierId = BattleTestFixture.FirstEnemyId(battle);
 		var sim = battle.Engine.CreateSimulation();
 
+		var carrier = sim.StateOf<ActorState>(carrierId);
+		StateMountTestKit.GrantHeat(carrier, CatalogExpectations.DefaultMinerBaySpec().HeatCost);
 		Assert.True(sim.TryEnqueue(SpawnRepurposedMinerDef.Instance.Bind(carrierId, ESpatialOrientation.Ventral)));
 		Assert.Single(UnitRegistry.For(sim.World).All, unit => unit.State.Type == EType.RepurposedMiner);
-		Assert.Equal(
-			CatalogExpectations.DefaultMinerBaySpec().CooldownTurns,
-			StateMountTestKit.CooldownRemaining(sim.StateOf<ActorState>(carrierId), EAbilityKind.MinerBay));
+		Assert.Equal(0, carrier.Heat);
 
 		Assert.True(sim.TryUndoLast());
 
 		Assert.DoesNotContain(UnitRegistry.For(sim.World).All, unit => unit.State.Type == EType.RepurposedMiner);
-		Assert.Equal(0, StateMountTestKit.CooldownRemaining(sim.StateOf<ActorState>(carrierId), EAbilityKind.MinerBay));
+		Assert.Equal(CatalogExpectations.DefaultMinerBaySpec().HeatCost, carrier.Heat);
+		Assert.Equal(0, StateMountTestKit.PendingHeatRefund(carrier, EAbilityKind.MinerBay));
 	}
 
 	[Fact]
@@ -73,6 +74,7 @@ public sealed class SpawnRepurposedMinerActionTests
 		var battle = CarrierBattle(new Coord(5, 5, 5));
 		var carrierId = BattleTestFixture.FirstEnemyId(battle);
 		var sim = battle.Engine.CreateSimulation();
+		StateMountTestKit.GrantHeat(sim.StateOf<ActorState>(carrierId), CatalogExpectations.DefaultMinerBaySpec().HeatCost);
 		var action = SpawnRepurposedMinerDef.Instance.Bind(carrierId, ESpatialOrientation.Ventral);
 
 		Assert.True(sim.TryEnqueue(action));
@@ -87,6 +89,9 @@ public sealed class SpawnRepurposedMinerActionTests
 	{
 		var battle = CarrierBattle(new Coord(5, 5, 5));
 		var carrierId = BattleTestFixture.FirstEnemyId(battle);
+		StateMountTestKit.GrantHeat(
+			battle.Engine.World.StateOf(carrierId),
+			CatalogExpectations.DefaultMinerBaySpec().HeatCost);
 		var sim = battle.Engine.CreateSimulation();
 		var action = SpawnRepurposedMinerDef.Instance.Bind(carrierId, ESpatialOrientation.Ventral);
 
@@ -100,11 +105,12 @@ public sealed class SpawnRepurposedMinerActionTests
 	}
 
 	[Fact]
-	public void DeployIllegalWhileCooldownActive()
+	public void DeployIllegalWhileHeatInsufficient()
 	{
 		var battle = CarrierBattle(new Coord(5, 5, 5));
 		var carrierId = BattleTestFixture.FirstEnemyId(battle);
 		var sim = battle.Engine.CreateSimulation();
+		StateMountTestKit.GrantHeat(sim.StateOf<ActorState>(carrierId), CatalogExpectations.DefaultMinerBaySpec().HeatCost);
 
 		Assert.True(sim.TryEnqueue(SpawnRepurposedMinerDef.Instance.Bind(carrierId, ESpatialOrientation.Ventral)));
 		Assert.False(sim.TryEnqueue(SpawnRepurposedMinerDef.Instance.Bind(carrierId, ESpatialOrientation.Ventral)));
@@ -118,7 +124,7 @@ public sealed class SpawnRepurposedMinerActionTests
 		var sim = battle.Engine.CreateSimulation();
 		FillLivingRepurposedMiners(sim.World, carrierId, CatalogExpectations.DefaultMinerBaySpec().MaxLivingChildren);
 
-		StateMountTestKit.SetCooldownRemaining(sim.World.StateOf(carrierId), EAbilityKind.MinerBay, 0);
+		StateMountTestKit.GrantHeat(sim.World.StateOf(carrierId), CatalogExpectations.DefaultMinerBaySpec().HeatCost);
 		Assert.False(sim.TryEnqueue(new SpawnRepurposedMinerAction(
 			carrierId,
 			ESpatialOrientation.Ventral,
@@ -135,7 +141,7 @@ public sealed class SpawnRepurposedMinerActionTests
 
 		var doomed = UnitRegistry.For(sim.World).All.First(unit => unit.State.Type == EType.RepurposedMiner);
 		doomed.State.CurrentHullPoints = 0;
-		StateMountTestKit.SetCooldownRemaining(sim.World.StateOf(carrierId), EAbilityKind.MinerBay, 0);
+		StateMountTestKit.GrantHeat(sim.World.StateOf(carrierId), CatalogExpectations.DefaultMinerBaySpec().HeatCost);
 
 		Assert.True(sim.TryEnqueue(new SpawnRepurposedMinerAction(
 			carrierId,
@@ -144,15 +150,15 @@ public sealed class SpawnRepurposedMinerActionTests
 	}
 
 	[Fact]
-	public void TurnUpkeepDecrementsRepurposedMinerCooldown()
+	public void TurnUpkeepLeavesPendingHeatRefundIntact()
 	{
 		var battle = CarrierBattle(new Coord(5, 5, 5));
 		var carrierId = BattleTestFixture.FirstEnemyId(battle);
-		StateMountTestKit.SetCooldownRemaining(battle.Engine.World.StateOf(carrierId), EAbilityKind.MinerBay, 2);
+		StateMountTestKit.SetPendingHeatRefund(battle.Engine.World.StateOf(carrierId), EAbilityKind.MinerBay, 2);
 
 		battle.Engine.Commit([new TurnUpkeepAction(carrierId)]);
 
-		Assert.Equal(1, StateMountTestKit.CooldownRemaining(battle.Engine.World.StateOf(carrierId), EAbilityKind.MinerBay));
+		Assert.Equal(2, StateMountTestKit.PendingHeatRefund(battle.Engine.World.StateOf(carrierId), EAbilityKind.MinerBay));
 	}
 
 	[Fact]
@@ -160,6 +166,9 @@ public sealed class SpawnRepurposedMinerActionTests
 	{
 		var battle = CarrierBattle(new Coord(5, 5, 5));
 		var carrierId = BattleTestFixture.FirstEnemyId(battle);
+		StateMountTestKit.GrantHeat(
+			battle.Engine.World.StateOf(carrierId),
+			CatalogExpectations.DefaultMinerBaySpec().HeatCost);
 		battle.Engine.Commit([SpawnRepurposedMinerDef.Instance.Bind(carrierId, ESpatialOrientation.Ventral)]);
 
 		var repurposedMiner = Assert.Single(

@@ -73,9 +73,6 @@ public sealed class RamDef
 	public bool IsLegal(RamAction action, BattleWorld world, ActorRuntime runtime)
 	{
 		var state = world.StateOf(action.ActorId);
-		if (state.Overheat)
-			return false;
-
 		var installed = state.FindInstalled(EAbilityKind.Ram, action.MountedOn);
 		if (installed?.Spec is not RamSpec ram || state.MountRuntimeFor(installed.Mount).UsesRemaining <= 0)
 			return false;
@@ -99,7 +96,7 @@ public sealed class RamDef
 		var impactCells = new HashSet<Coord> { world.StateOf(targetId).Position }.ToFrozenSet();
 		return
 		[
-			new HeatChangeEffect(installed.Spec.HeatCost),
+			new HeatChangeEffect(installed.Spec.HeatGenerated),
 			.. AttackEffects.Area(
 				world,
 				action.ActorId,

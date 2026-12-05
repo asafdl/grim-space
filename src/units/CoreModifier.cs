@@ -8,7 +8,6 @@ public enum ECoreModifierKind
 	ShieldPercent,
 	HullPercent,
 	HeatCapacityPercent,
-	HeatRecoveryPercent,
 	OverdriveDamagePercent,
 	WeaponDamagePercent,
 	ActionPoints = 10,
@@ -24,7 +23,7 @@ public enum ECoreModifierKind
 	VoidBombFuelTurns,
 	VoidBombBlastRadius,
 	VoidBombMovementActionPoints,
-	VoidBombCooldownReduction,
+	VoidBombHeatCostReductionPercent,
 	SwarmHealingPercent,
 	SwarmBurstRange,
 	SwarmUsesPerTurn,
@@ -34,15 +33,15 @@ public enum ECoreModifierKind
 	RodHullBreachDamagePercent,
 	RodUsesPerTurn,
 	TeleportRange,
-	TeleportCooldownReduction,
+	TeleportHeatCostReductionPercent,
 	GoopRange,
 	GoopArea,
 	GoopDurationTicks,
 	GoopRecoilCells,
-	GoopCooldownReduction,
+	GoopHeatCostReductionPercent,
 	ProtectionDroneDamageReductionPercent,
 	ProtectionDroneDuration,
-	ProtectionDroneCooldownReduction,
+	ProtectionDroneHeatCostReductionPercent,
 	ShieldRegenerationPerTurn,
 	HeatGainPercent,
 	AbilityHeatGainPercent,
@@ -58,16 +57,16 @@ public readonly record struct CoreModifier(ECoreModifierKind Kind, int Value)
 			or ECoreModifierKind.LightningBeamRange or ECoreModifierKind.LightningChainCount
 			or ECoreModifierKind.LightningChainRange or ECoreModifierKind.LightningChainFalloffReductionPercent
 			or ECoreModifierKind.VoidBombFuelTurns or ECoreModifierKind.VoidBombBlastRadius
-			or ECoreModifierKind.VoidBombMovementActionPoints or ECoreModifierKind.VoidBombCooldownReduction
+			or ECoreModifierKind.VoidBombMovementActionPoints or ECoreModifierKind.VoidBombHeatCostReductionPercent
 			or ECoreModifierKind.SwarmHealingPercent or ECoreModifierKind.SwarmBurstRange
 			or ECoreModifierKind.SwarmUsesPerTurn
 			or ECoreModifierKind.RamRange or ECoreModifierKind.RamUsesPerTurn
 			or ECoreModifierKind.RodRange or ECoreModifierKind.RodHullBreachDamagePercent
 			or ECoreModifierKind.RodUsesPerTurn
-			or ECoreModifierKind.TeleportRange or ECoreModifierKind.TeleportCooldownReduction
+			or ECoreModifierKind.TeleportRange or ECoreModifierKind.TeleportHeatCostReductionPercent
 			or ECoreModifierKind.GoopRange or ECoreModifierKind.GoopArea
 			or ECoreModifierKind.GoopDurationTicks or ECoreModifierKind.GoopRecoilCells
-			or ECoreModifierKind.GoopCooldownReduction
+			or ECoreModifierKind.GoopHeatCostReductionPercent
 			or ECoreModifierKind.ProtectionDroneDamageReductionPercent
-			or ECoreModifierKind.ProtectionDroneDuration or ECoreModifierKind.ProtectionDroneCooldownReduction;
+			or ECoreModifierKind.ProtectionDroneDuration or ECoreModifierKind.ProtectionDroneHeatCostReductionPercent;
 }

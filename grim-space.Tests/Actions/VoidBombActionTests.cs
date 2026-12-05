@@ -22,32 +22,33 @@ public sealed class VoidBombActionTests
 	private const string PlayerId = "player";
 
 	[Fact]
-	public void BaselineLauncherUsesBalancedPayloadAndExistingCooldown()
+	public void BaselineLauncherUsesBalancedPayloadAndHeatCost()
 	{
 		var launcher = CatalogExpectations.DefaultVoidBombLauncher();
 
-		Assert.Equal(3, launcher.CooldownTurns);
+		Assert.Equal(60, launcher.HeatCost);
+		Assert.Equal(0, launcher.HeatGenerated);
 		Assert.Equal(2, launcher.FuelTurns);
 		Assert.Equal(3, launcher.BlastRadius);
 		Assert.Equal((1 * 100), launcher.BlastDamage);
 	}
 
 	[Fact]
-	public void FireSpawnsTorpedoWithFuelAndSetsShipCooldown()
+	public void FireSpawnsTorpedoWithFuelAndSpendsHeat()
 	{
 		var origin = new Coord(5, 5, 5);
 		var battle = TurnOrchestrationTests.CreateOrchestrator(origin, new Coord(0, 0, 0));
-		var pose = VoidBombMount.LaunchPose(
-			battle.PlayerAgent.Sim.StateOf<ActorState>(PlayerId),
-			ESpatialOrientation.Ventral);
+		var ship = battle.PlayerAgent.Sim.StateOf<ActorState>(PlayerId);
+		StateMountTestKit.GrantHeat(ship, CatalogExpectations.DefaultVoidBombLauncherSpec().HeatCost);
+		var pose = VoidBombMount.LaunchPose(ship, ESpatialOrientation.Ventral);
 		var action = VoidBombDef.Instance.Bind(PlayerId, ESpatialOrientation.Ventral);
 
 		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(action));
 
-		var ship = battle.PlayerAgent.Sim.StateOf<ActorState>(PlayerId);
+		Assert.Equal(0, ship.Heat);
 		Assert.Equal(
-			CatalogExpectations.DefaultVoidBombLauncherSpec().CooldownTurns,
-			StateMountTestKit.CooldownRemaining(
+			0,
+			StateMountTestKit.PendingHeatRefund(
 				ship,
 				EAbilityKind.VoidBombLauncher,
 				ESpatialOrientation.Ventral));
@@ -75,6 +76,7 @@ public sealed class VoidBombActionTests
 		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, mount.Kind), core);
 		battle.PlayerAgent.Sim.World.StateOf(PlayerId).Loadout = ship.CreateCombatConfiguration().Loadout;
 
+		StateMountTestKit.GrantHeat(battle.PlayerAgent.Sim.World.StateOf(PlayerId), 60);
 		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(VoidBombDef.Instance.Bind(PlayerId, mount.Facet)));
 
 		var torpedo = Assert.Single(UnitRegistry.For(battle.PlayerAgent.Sim.World).All,
@@ -95,16 +97,21 @@ public sealed class VoidBombActionTests
 				new CoreModifier(ECoreModifierKind.VoidBombFuelTurns, 2),
 				new CoreModifier(ECoreModifierKind.VoidBombBlastRadius, 1),
 				new CoreModifier(ECoreModifierKind.VoidBombMovementActionPoints, 2),
-				new CoreModifier(ECoreModifierKind.VoidBombCooldownReduction, 5),
+				new CoreModifier(ECoreModifierKind.VoidBombHeatCostReductionPercent, 5),
 			], EAbilityKind.VoidBombLauncher);
 		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, mount.Kind), core);
+		var paidCost = Assert.IsType<VoidBombLauncherSpec>(
+			ship.CreateCombatConfiguration().Loadout.InstalledAbilities
+				.Single(ability => ability.Mount == mount).Spec).HeatCost;
 		var player = Factory.Create(ship, ETeam.Player, origin, new UserExecutionAgent());
+		StateMountTestKit.GrantHeat(player.State, paidCost);
 		var battle = BattleTestFixture.BeginSimulation(player, BattleTestFixture.Enemy(enemyPosition));
 		var sim = battle.PlayerAgent.Sim;
 		var action = VoidBombDef.Instance.Bind(PlayerId, mount.Facet);
 
 		Assert.True(sim.TryEnqueue(action));
-		Assert.Equal(1, StateMountTestKit.CooldownRemaining(sim.World.StateOf(PlayerId), mount.Kind, mount.Facet));
+		Assert.Equal(0, StateMountTestKit.PendingHeatRefund(sim.World.StateOf(PlayerId), mount.Kind, mount.Facet));
+		Assert.Equal(0, sim.World.StateOf(PlayerId).Heat);
 		Assert.Contains(enemyPosition, DetonateDef.Instance.AffectedCells(
 			sim.World, action.SpawnedUnitId, sim.World.StateOf(action.SpawnedUnitId).Position));
 		Assert.True(DetonateDef.Instance.IsLegal(new DetonateAction(action.SpawnedUnitId), sim.World, sim.RuntimeFor(PlayerId)));
@@ -133,7 +140,7 @@ public sealed class VoidBombActionTests
 		var launcherDto = JsonSerializer.Deserialize<BattleUnitStateDto>(launcherSaved, options);
 		var restoredLauncher = SaveDtoMapper.RestoreBattleUnitState(Assert.IsType<BattleUnitStateDto>(launcherDto));
 		var restoredSpec = Assert.IsType<VoidBombLauncherSpec>(restoredLauncher.FindInstalled(mount.Kind, mount.Facet)!.Spec);
-		Assert.Equal(1, restoredSpec.CooldownTurns);
+		Assert.Equal(paidCost, restoredSpec.HeatCost);
 		Assert.Equal(4, restoredSpec.FuelTurns);
 	}
 
@@ -149,10 +156,12 @@ public sealed class VoidBombActionTests
 	}
 
 	[Fact]
-	public void CooldownAppliesOnlyToFiredLauncher()
+	public void SpentHeatBlocksImmediateRefireUntilRefunded()
 	{
 		var origin = new Coord(5, 5, 5);
 		var battle = TurnOrchestrationTests.CreateOrchestrator(origin, new Coord(0, 0, 0));
+		var ship = battle.PlayerAgent.Sim.World.StateOf(PlayerId);
+		StateMountTestKit.GrantHeat(ship, 60);
 
 		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(
 			VoidBombDef.Instance.Bind(PlayerId, ESpatialOrientation.Ventral)));
@@ -171,6 +180,7 @@ public sealed class VoidBombActionTests
 	{
 		var battle = TurnOrchestrationTests.CreateOrchestrator(new Coord(5, 5, 5), new Coord(0, 0, 0));
 
+		StateMountTestKit.GrantHeat(battle.PlayerAgent.Sim.World.StateOf(PlayerId), 60);
 		Assert.False(battle.PlayerAgent.Sim.TryEnqueue(VoidBombDef.Instance.Bind(PlayerId, mountedOn)));
 	}
 
@@ -183,15 +193,15 @@ public sealed class VoidBombActionTests
 	}
 
 	[Fact]
-	public void TurnUpkeepDecrementsTorpedoCooldown()
+	public void TurnUpkeepLeavesPendingHeatRefundIntact()
 	{
 		var origin = new Coord(5, 5, 5);
 		var battle = TurnOrchestrationTests.CreateOrchestrator(origin, new Coord(0, 0, 0));
-		StateMountTestKit.SetCooldownRemaining(battle.Engine.World.StateOf(PlayerId), EAbilityKind.VoidBombLauncher, 2);
+		StateMountTestKit.SetPendingHeatRefund(battle.Engine.World.StateOf(PlayerId), EAbilityKind.VoidBombLauncher, 2);
 
 		BattleTestActions.CommitAndResolve(battle);
 
-		Assert.Equal(1, StateMountTestKit.CooldownRemaining(battle.Engine.World.StateOf(PlayerId), EAbilityKind.VoidBombLauncher));
+		Assert.Equal(2, StateMountTestKit.PendingHeatRefund(battle.Engine.World.StateOf(PlayerId), EAbilityKind.VoidBombLauncher));
 	}
 
 	[Fact]
@@ -202,6 +212,8 @@ public sealed class VoidBombActionTests
 		var launch = VoidBombMount.LaunchPose(
 			battle.PlayerAgent.Sim.StateOf<ActorState>(PlayerId),
 			ESpatialOrientation.Ventral);
+		StateMountTestKit.GrantHeat(battle.Engine.World.StateOf(PlayerId), 60);
+		StateMountTestKit.GrantHeat(battle.PlayerAgent.Sim.World.StateOf(PlayerId), 60);
 		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(
 			VoidBombDef.Instance.Bind(PlayerId, ESpatialOrientation.Ventral)));
 
@@ -236,6 +248,8 @@ public sealed class VoidBombActionTests
 		var battle = TurnOrchestrationTests.CreateOrchestrator(
 			new Coord(5, 5, 5),
 			new Coord(0, 0, 0));
+		StateMountTestKit.GrantHeat(battle.Engine.World.StateOf(PlayerId), 60);
+		BattleTestFixture.ResetPlayerPlanning(battle);
 		var sim = battle.PlayerAgent.Sim;
 		var action = VoidBombDef.Instance.Bind(PlayerId, ESpatialOrientation.Ventral);
 

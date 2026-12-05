@@ -99,7 +99,6 @@ public sealed class ShipInstance : IItem
 		var hullFlatPoints = 0;
 		var hullPercent = new PercentStack();
 		var heatCapacityPercent = new PercentStack();
-		var heatRecoveryPercent = new PercentStack();
 		var overdriveDamagePercent = new PercentStack();
 		var weaponDamageModifiers = new List<CoreModifier>();
 		var heatModifiers = new List<CoreModifier>();
@@ -168,9 +167,6 @@ public sealed class ShipInstance : IItem
 					case ECoreModifierKind.HeatCapacityPercent:
 						heatCapacityPercent = heatCapacityPercent.Add(modifier.Value);
 						break;
-					case ECoreModifierKind.HeatRecoveryPercent:
-						heatRecoveryPercent = heatRecoveryPercent.Add(modifier.Value);
-						break;
 					case ECoreModifierKind.OverdriveDamagePercent:
 						overdriveDamagePercent = overdriveDamagePercent.Add(modifier.Value);
 						break;
@@ -210,6 +206,13 @@ public sealed class ShipInstance : IItem
 			throw new InvalidOperationException("Shield regeneration cannot be negative after core modifiers.");
 
 		var chassisTotals = ChassisBuffCatalog.Sum(Loadout.Buffs);
+		if (!chassisTotals.HeatGainPercent.IsNeutral)
+		{
+			globalHeat = globalHeat.Combine(chassisTotals.HeatGainPercent);
+			heatModifiers.Add(new CoreModifier(
+				ECoreModifierKind.AbilityHeatGainPercent,
+				chassisTotals.HeatGainPercent.ToPercent()));
+		}
 		var abilities = Loadout.InstalledAbilities
 			.Select(ability =>
 			{
@@ -272,13 +275,12 @@ public sealed class ShipInstance : IItem
 				maneuverability.HeatPerActionPoint * globalHeat.Combine(movementHeat).Multiplier,
 				maneuverability.HeatPerManeuverPoint * globalHeat.Combine(maneuverHeat).Multiplier);
 		var heatCapacity = chassisTotals.HeatCapacityPercent.Combine(heatCapacityPercent);
-		var heatRecovery = chassisTotals.HeatRecoveryPercent.Combine(heatRecoveryPercent);
 		var heat = Spec.Heat;
-		if (heat.Participates && (!heatCapacity.IsNeutral || !heatRecovery.IsNeutral))
+		if (heat.Participates && !heatCapacity.IsNeutral)
 		{
 			heat = new GrimSpace.Units.Heat.HeatSpec(
 				System.Math.Max(0, heatCapacity.Scale(Spec.Heat.EffectiveCapacity)),
-				System.Math.Max(0, heatRecovery.Scale(Spec.Heat.ClearPerTurn)),
+				Spec.Heat.ClearPerTurn,
 				Spec.Heat.PilotAbilityHeatCost);
 		}
 

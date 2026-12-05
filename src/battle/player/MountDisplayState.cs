@@ -6,7 +6,7 @@ public sealed record MountDisplayState(
 	AbilityMount Mount,
 	int UsesRemaining,
 	int UsesPerTurn,
-	int CooldownRemaining)
+	int PendingHeatRefund)
 {
 	public static MountDisplayState Capture(InstalledAbility installed, MountRuntimeCounters runtime)
 	{
@@ -15,6 +15,6 @@ public sealed record MountDisplayState(
 			installed.Mount,
 			runtime.UsesRemaining,
 			usesPerTurn,
-			runtime.CooldownRemaining);
+			runtime.PendingHeatRefund);
 	}
 }

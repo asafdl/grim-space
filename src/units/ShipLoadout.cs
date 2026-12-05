@@ -74,7 +74,9 @@ public sealed record ShipLoadout(
 					installed.MountedOn,
 					replacement.DamageUpgradeTier,
 					replacement.RangeUpgradeTier,
-					replacement.AbilityModifiers).WithHeatCost(replacement.Spec.HeatCost);
+					replacement.AbilityModifiers).WithHeatAmounts(
+					replacement.Spec.HeatGenerated,
+					replacement.Spec.HeatCost);
 			})
 			.ToArray();
 

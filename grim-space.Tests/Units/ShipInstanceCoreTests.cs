@@ -67,7 +67,7 @@ public sealed class ShipInstanceCoreTests
 			Assert.Equal(1, cannon.DamageUpgradeTier);
 			Assert.Equal(((LightningCannonSpec)AbilitySpec.Create(EAbilityKind.LightningCannon, 1, 0)).Damage + 30,
 				((LightningCannonSpec)cannon.Spec).Damage);
-			Assert.Equal(16m, cannon.Spec.HeatCost);
+			Assert.Equal(16m, cannon.Spec.HeatGenerated);
 		});
 		Assert.Equal(baseline.Spec.Initiative + 5, combat.Initiative);
 		Assert.All(baseline.Loadout.InstalledAbilities.Where(a => a.Kind == EAbilityKind.LightningCannon),
@@ -158,16 +158,16 @@ public sealed class ShipInstanceCoreTests
 	}
 
 	[Theory]
-	[InlineData(1, 2)]
-	[InlineData(3, 1)]
-	[InlineData(9, 1)]
-	public void VoidBombCooldownReduction_HasMinimumOneTurn(int reduction, int expected)
+	[InlineData(1, 59)]
+	[InlineData(25, 45)]
+	[InlineData(99, 1)]
+	public void VoidBombHeatCostReduction_HasMinimumOne(int reduction, int expected)
 	{
 		var ability = new InstalledAbility(
 			EAbilityKind.VoidBombLauncher, ESpatialOrientation.Ventral,
-			abilityModifiers: [new CoreModifier(ECoreModifierKind.VoidBombCooldownReduction, reduction)]);
+			abilityModifiers: [new CoreModifier(ECoreModifierKind.VoidBombHeatCostReductionPercent, reduction)]);
 
-		Assert.Equal(expected, Assert.IsType<VoidBombLauncherSpec>(ability.Spec).CooldownTurns);
+		Assert.Equal(expected, Assert.IsType<VoidBombLauncherSpec>(ability.Spec).HeatCost);
 	}
 
 	[Theory]
@@ -266,13 +266,13 @@ public sealed class ShipInstanceCoreTests
 	}
 
 	[Fact]
-	public void ProtectionDroneCooldownReduction_HasMinimumOneTurn()
+	public void ProtectionDroneHeatCostReduction_HasMinimumOne()
 	{
 		var ability = new InstalledAbility(
 			EAbilityKind.ProtectionDrone, ESpatialOrientation.Forward,
-			abilityModifiers: [new CoreModifier(ECoreModifierKind.ProtectionDroneCooldownReduction, 9)]);
+			abilityModifiers: [new CoreModifier(ECoreModifierKind.ProtectionDroneHeatCostReductionPercent, 99)]);
 
-		Assert.Equal(1, Assert.IsType<ProtectionDroneSpec>(ability.Spec).CooldownTurns);
+		Assert.Equal(1, Assert.IsType<ProtectionDroneSpec>(ability.Spec).HeatCost);
 	}
 
 	[Fact]
@@ -284,28 +284,29 @@ public sealed class ShipInstanceCoreTests
 	}
 
 	[Theory]
-	[InlineData(1, 1)]
-	[InlineData(9, 1)]
-	public void GoopCooldownReduction_HasMinimumOneUnavailableTurn(int reduction, int expected)
+	[InlineData(1, 40)]
+	[InlineData(25, 30)]
+	[InlineData(99, 1)]
+	public void GoopHeatCostReduction_HasMinimumOne(int reduction, int expected)
 	{
 		var ability = new InstalledAbility(
 			EAbilityKind.GoopGun, ESpatialOrientation.Retro,
-			abilityModifiers: [new CoreModifier(ECoreModifierKind.GoopCooldownReduction, reduction)]);
+			abilityModifiers: [new CoreModifier(ECoreModifierKind.GoopHeatCostReductionPercent, reduction)]);
 
-		Assert.Equal(expected, Assert.IsType<GoopGunSpec>(ability.Spec).UnavailableTurns);
+		Assert.Equal(expected, Assert.IsType<GoopGunSpec>(ability.Spec).HeatCost);
 	}
 
 	[Theory]
-	[InlineData(1, 2)]
-	[InlineData(3, 1)]
-	[InlineData(9, 1)]
-	public void TeleportCooldownReduction_HasMinimumOneTurn(int reduction, int expected)
+	[InlineData(1, 69)]
+	[InlineData(25, 53)]
+	[InlineData(99, 1)]
+	public void TeleportHeatCostReduction_RoundsAndClamps(int reduction, int expected)
 	{
 		var ability = new InstalledAbility(
 			EAbilityKind.RoadsWeDontNeedRoads, ESpatialOrientation.Forward,
-			abilityModifiers: [new CoreModifier(ECoreModifierKind.TeleportCooldownReduction, reduction)]);
+			abilityModifiers: [new CoreModifier(ECoreModifierKind.TeleportHeatCostReductionPercent, reduction)]);
 
-		Assert.Equal(expected, Assert.IsType<RoadsWeDontNeedRoadsSpec>(ability.Spec).CooldownTurns);
+		Assert.Equal(expected, Assert.IsType<RoadsWeDontNeedRoadsSpec>(ability.Spec).HeatCost);
 	}
 
 	[Fact]
@@ -557,7 +558,6 @@ public sealed class ShipInstanceCoreTests
 				ECoreModifierKind.HullFlatPoints,
 				ECoreModifierKind.HullPercent,
 				ECoreModifierKind.HeatCapacityPercent,
-				ECoreModifierKind.HeatRecoveryPercent,
 				ECoreModifierKind.ShieldRegenerationPerTurn,
 			],
 			CoreModifierCatalog.RollableModifiersFor(ECoreKind.Shield).Select(roll => roll.Kind));
@@ -566,7 +566,6 @@ public sealed class ShipInstanceCoreTests
 				ECoreModifierKind.HullPercent,
 				ECoreModifierKind.ShieldPercent,
 				ECoreModifierKind.HeatCapacityPercent,
-				ECoreModifierKind.HeatRecoveryPercent,
 				ECoreModifierKind.OverdriveDamagePercent,
 				ECoreModifierKind.WeaponDamagePercent,
 				ECoreModifierKind.ActionPoints,
@@ -601,11 +600,12 @@ public sealed class ShipInstanceCoreTests
 
 		var state = State.FromShipInstance(ship, Coord.Zero);
 		var restored = SaveDtoMapper.RestoreBattleUnitState(SaveDtoMapper.CaptureBattleUnitState(state));
-		Assert.Equal(16m, restored.FindInstalled(lightning.Kind, lightning.MountedOn)!.Spec.HeatCost);
-		Assert.Equal(20m, restored.FindInstalled(EAbilityKind.VoidBombLauncher)!.Spec.HeatCost);
+		Assert.Equal(16m, restored.FindInstalled(lightning.Kind, lightning.MountedOn)!.Spec.HeatGenerated);
+		Assert.Equal(0m, restored.FindInstalled(EAbilityKind.VoidBombLauncher)!.Spec.HeatGenerated);
+		Assert.Equal(60, restored.FindInstalled(EAbilityKind.VoidBombLauncher)!.Spec.HeatCost);
 		Assert.Equal(5m, restored.Maneuverability.HeatPerActionPoint);
 		Assert.Equal(5.8m, restored.Maneuverability.HeatPerManeuverPoint);
-		Assert.Equal(20m, ship.Loadout.InstalledAbilities.Single(a => a.Mount == lightning.Mount).Spec.HeatCost);
+		Assert.Equal(20m, ship.Loadout.InstalledAbilities.Single(a => a.Mount == lightning.Mount).Spec.HeatGenerated);
 		Assert.Equal(5m, restored.Maneuverability.WithBudgets(1, 1).HeatPerActionPoint);
 	}
 
@@ -646,7 +646,7 @@ public sealed class ShipInstanceCoreTests
 			ECoreModifierKind.VoidBombFuelTurns,
 			ECoreModifierKind.VoidBombBlastRadius,
 			ECoreModifierKind.VoidBombMovementActionPoints,
-			ECoreModifierKind.VoidBombCooldownReduction,
+			ECoreModifierKind.VoidBombHeatCostReductionPercent,
 		})
 		{
 			Assert.Contains(kind, launcher);
@@ -678,15 +678,15 @@ public sealed class ShipInstanceCoreTests
 	[InlineData(EAbilityKind.HighVelocityRod, ECoreModifierKind.RodHullBreachDamagePercent)]
 	[InlineData(EAbilityKind.HighVelocityRod, ECoreModifierKind.RodUsesPerTurn)]
 	[InlineData(EAbilityKind.RoadsWeDontNeedRoads, ECoreModifierKind.TeleportRange)]
-	[InlineData(EAbilityKind.RoadsWeDontNeedRoads, ECoreModifierKind.TeleportCooldownReduction)]
+	[InlineData(EAbilityKind.RoadsWeDontNeedRoads, ECoreModifierKind.TeleportHeatCostReductionPercent)]
 	[InlineData(EAbilityKind.GoopGun, ECoreModifierKind.GoopRange)]
 	[InlineData(EAbilityKind.GoopGun, ECoreModifierKind.GoopArea)]
 	[InlineData(EAbilityKind.GoopGun, ECoreModifierKind.GoopDurationTicks)]
 	[InlineData(EAbilityKind.GoopGun, ECoreModifierKind.GoopRecoilCells)]
-	[InlineData(EAbilityKind.GoopGun, ECoreModifierKind.GoopCooldownReduction)]
+	[InlineData(EAbilityKind.GoopGun, ECoreModifierKind.GoopHeatCostReductionPercent)]
 	[InlineData(EAbilityKind.ProtectionDrone, ECoreModifierKind.ProtectionDroneDamageReductionPercent)]
 	[InlineData(EAbilityKind.ProtectionDrone, ECoreModifierKind.ProtectionDroneDuration)]
-	[InlineData(EAbilityKind.ProtectionDrone, ECoreModifierKind.ProtectionDroneCooldownReduction)]
+	[InlineData(EAbilityKind.ProtectionDrone, ECoreModifierKind.ProtectionDroneHeatCostReductionPercent)]
 	public void CoreModifierCatalog_AddsAbilityRollOnlyForMatchingWeapon(EAbilityKind ability, ECoreModifierKind kind)
 	{
 		Assert.Contains(CoreModifierCatalog.RollableWeaponModifiersFor(ability), roll => roll.Kind == kind);

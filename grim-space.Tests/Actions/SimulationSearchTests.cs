@@ -70,13 +70,15 @@ public sealed class SimulationSearchTests
 	public void LegalCapabilitiesIncludeTorpedoesWithoutApplyingSpawnEffects()
 	{
 		var battle = BattleTestFixture.BeginSimulation(new Coord(5, 5, 5));
+		StateMountTestKit.FundAbility(battle.Engine.World.StateOf(PlayerId), EAbilityKind.VoidBombLauncher);
+		BattleTestFixture.ResetPlayerPlanning(battle);
 		var session = battle.PlayerAgent.Sim;
 
 		var actions = Capabilities.LegalCapabilities(session, PlayerId);
 
 		Assert.Equal(1, actions.Count(action => action is VoidBombAction));
 		Assert.Empty(session.Actions);
-		Assert.Equal(0, StateMountTestKit.CooldownRemaining(session.StateOf<ActorState>(PlayerId), EAbilityKind.VoidBombLauncher));
+		Assert.Equal(0, StateMountTestKit.PendingHeatRefund(session.StateOf<ActorState>(PlayerId), EAbilityKind.VoidBombLauncher));
 		Assert.DoesNotContain(
 			UnitRegistry.For(session.World).All,
 			unit => unit.State.Type == GrimSpace.Units.Enums.EType.VoidBomb);

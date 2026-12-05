@@ -46,4 +46,5 @@ public sealed record BattleUnitStateDto(
 public sealed record BattleAbilityHeatDto(
 	EAbilityKind Kind,
 	ESpatialOrientation MountedOn,
-	decimal HeatCost);
+	decimal HeatGenerated,
+	int HeatCost);

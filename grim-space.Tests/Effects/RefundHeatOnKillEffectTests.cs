@@ -18,7 +18,7 @@ using GrimSpace.Units.Loadouts.Abilities;
 namespace GrimSpace.Tests.Effects;
 
 [BattleTestSuite]
-public sealed class ResetCooldownOnKillEffectTests
+public sealed class RefundHeatOnKillEffectTests
 {
 	[Theory]
 	[InlineData(50, 1)]
@@ -79,7 +79,7 @@ public sealed class ResetCooldownOnKillEffectTests
 		enemy.State.CurrentHullPoints = hull;
 		enemy.State.CurrentShieldPoints.Fill(0);
 		var mount = player.State.FindInstalled(EAbilityKind.RoadsWeDontNeedRoads)!.Mount;
-		player.State.MountRuntimeFor(mount).CooldownRemaining = 3;
+		player.State.MountRuntimeFor(mount).PendingHeatRefund = 3;
 		var action = new HighVelocityRodAction(player.State.Id, ESpatialOrientation.Forward);
 		var runtime = battle.Engine.ActorRuntimes.For(player.State.Id);
 		var records = new List<IRecord>();
@@ -96,8 +96,11 @@ public sealed class ResetCooldownOnKillEffectTests
 			],
 			records);
 
-		Assert.Equal(resets ? 0 : 3, player.State.CooldownRemaining(mount));
-		Assert.Equal(resets ? 1 : 0, records.OfType<Record<CooldownResetOnKillFacts>>().Count());
+		Assert.Equal(resets ? 0 : 3, player.State.PendingHeatRefund(mount));
+		Assert.Equal(
+			resets ? 1 : 0,
+			records.OfType<Record<HeatChangedFacts>>()
+				.Count(record => record.Value.Reason == EHeatChangeReason.KillRefund));
 		var lethalImpacts = records.OfType<Record<ImpactFacts>>()
 			.Where(record => record.Value.IsLethal).ToArray();
 		Assert.Equal(resets ? 1 : 0, lethalImpacts.Length);
@@ -107,7 +110,7 @@ public sealed class ResetCooldownOnKillEffectTests
 			Assert.Equal(enemy.State.Id, lethalImpacts[0].Value.TargetId);
 		}
 		ExecutionHelper.UndoEffects(applied, action, battle.Engine.World, runtime);
-		Assert.Equal(3, player.State.CooldownRemaining(mount));
+		Assert.Equal(3, player.State.PendingHeatRefund(mount));
 		Assert.Equal(hull, enemy.State.CurrentHullPoints);
 	}
 
@@ -118,7 +121,7 @@ public sealed class ResetCooldownOnKillEffectTests
 		enemy.State.CurrentHullPoints = 50;
 		enemy.State.CurrentShieldPoints.Fill(0);
 		var mount = player.State.FindInstalled(EAbilityKind.VoidBombLauncher)!.Mount;
-		player.State.MountRuntimeFor(mount).CooldownRemaining = 3;
+		player.State.MountRuntimeFor(mount).PendingHeatRefund = 3;
 		var records = new List<IRecord>();
 		BattleEffectTestKit.ApplyEffects(
 			new LightningCannonAction(player.State.Id),
@@ -134,17 +137,18 @@ public sealed class ResetCooldownOnKillEffectTests
 			records);
 
 		Assert.False(enemy.State.IsAlive);
-		Assert.Equal(3, player.State.CooldownRemaining(mount));
-		Assert.Empty(records.OfType<Record<CooldownResetOnKillFacts>>());
+		Assert.Equal(3, player.State.PendingHeatRefund(mount));
+		Assert.Empty(records.OfType<Record<HeatChangedFacts>>()
+			.Where(record => record.Value.Reason == EHeatChangeReason.KillRefund));
 		Assert.True(Assert.Single(records.OfType<Record<ImpactFacts>>()).Value.IsLethal);
 	}
 
 	[Fact]
-	public void OwnedChildKillResetsOwnerCooldown()
+	public void OwnedChildKillRefundsOwnerHeat()
 	{
 		var (battle, player, enemy) = CreateBattle();
 		var mount = player.State.FindInstalled(EAbilityKind.RoadsWeDontNeedRoads)!.Mount;
-		player.State.MountRuntimeFor(mount).CooldownRemaining = 2;
+		player.State.MountRuntimeFor(mount).PendingHeatRefund = 2;
 		enemy.State.ParentId = player.State.Id;
 		enemy.State.CurrentShieldPoints.Fill(0);
 		var records = new List<IRecord>();
@@ -161,33 +165,46 @@ public sealed class ResetCooldownOnKillEffectTests
 			],
 			records);
 
-		Assert.Equal(0, player.State.CooldownRemaining(mount));
-		Assert.Equal(player.State.Id, Assert.Single(records.OfType<Record<CooldownResetOnKillFacts>>()).Value.ActorId);
+		Assert.Equal(0, player.State.PendingHeatRefund(mount));
+		Assert.Equal(
+			player.State.Id,
+			Assert.Single(records.OfType<Record<HeatChangedFacts>>()
+				.Where(record => record.Value.Reason == EHeatChangeReason.KillRefund)).Value.ActorId);
 	}
 
 	[Fact]
-	public void ResetFactUpdatesReplayWithoutChangingLiveState()
+	public void KillRefundFactUpdatesReplayWithoutChangingLiveState()
 	{
 		var (_, player, _) = CreateBattle();
 		var mount = player.State.FindInstalled(EAbilityKind.RoadsWeDontNeedRoads)!.Mount;
-		player.State.MountRuntimeFor(mount).CooldownRemaining = 3;
-		var replay = new ReplayState(new Dictionary<string, State> { [player.State.Id] = player.State });
+		player.State.MountRuntimeFor(mount).PendingHeatRefund = 3;
+		var replay = new ReplayState(new Dictionary<string, State> { [player.State.Id] = player.State.Clone() });
 
-		replay.ApplyCooldownResetOnKill(new CooldownResetOnKillFacts(player.State.Id, mount));
+		replay.ApplyHeat(new HeatChangedFacts(
+			player.State.Id,
+			Heat: 3,
+			Overdrive: false,
+			Overheat: false,
+			EHeatChangeReason.KillRefund,
+			mount,
+			Delta: 3,
+			PendingHeatRefund: 0));
 
-		Assert.Equal(0, replay.StateOf(player.State.Id).CooldownRemaining(mount));
-		Assert.Equal(3, player.State.CooldownRemaining(mount));
+		Assert.Equal(0, replay.StateOf(player.State.Id).PendingHeatRefund(mount));
+		Assert.Equal(3, replay.StateOf(player.State.Id).Heat);
+		Assert.Equal(3, player.State.PendingHeatRefund(mount));
+		Assert.Equal(0, player.State.Heat);
 	}
 
 	[Fact]
-	public void OnlyJumpSpecOptsIntoKillReset()
+	public void OnlyJumpSpecOptsIntoKillHeatRefund()
 	{
-		var cooldownAbilities = Enum.GetValues<EAbilityKind>()
+		var abilities = Enum.GetValues<EAbilityKind>()
 			.Select(AbilitySpec.BaselineFor)
-			.OfType<ICooldownAbility>();
+			.OfType<AbilitySpec>();
 
 		Assert.IsType<RoadsWeDontNeedRoadsSpec>(
-			Assert.Single(cooldownAbilities, ability => ability.ResetsCooldownOnKill));
+			Assert.Single(abilities, ability => ability.RefundsHeatOnKill));
 	}
 
 	private static (BattleOrchestrator Battle, Unit Player, Unit Enemy) CreateBattle(EType chassis = EType.Rogue)

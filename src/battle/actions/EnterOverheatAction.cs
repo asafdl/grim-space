@@ -30,11 +30,20 @@ public sealed class EnterOverheatDef
 		IAction action,
 		BattleWorld world,
 		ActorRuntime runtime) =>
-		action is EnterOverheatAction typed
+		action is EnterOverheatAction typed && ShouldEnter(world, typed.ActorId)
 			?
 			[
 				new EnterOverheatEffect(),
 				new ScheduleActionEffect(ClearDelayTicks, new ClearOverheatAction(typed.ActorId)),
 			]
 			: [];
+
+	private static bool ShouldEnter(BattleWorld world, string actorId)
+	{
+		var actor = world.StateOf(actorId);
+		return actor.HeatProfile.Participates
+			&& actor.Overdrive
+			&& !actor.Overheat
+			&& actor.Heat >= actor.HeatProfile.EffectiveCapacity;
+	}
 }

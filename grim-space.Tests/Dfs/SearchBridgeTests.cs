@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Text.Json;
+using GrimSpace.Battle;
 using GrimSpace.Battle.Actions;
 using GrimSpace.Battle.Ai;
+using GrimSpace.Battle.Encounter;
 using GrimSpace.Battle.Runtime;
 using GrimSpace.Battle.Units;
 using GrimSpace.Battle.World;
@@ -9,7 +11,12 @@ using GrimSpace.Core.Actions;
 using GrimSpace.Core.Dfs;
 using GrimSpace.Core.Engine;
 using GrimSpace.Math.Grid;
+using GrimSpace.Pilots;
+using GrimSpace.Run.Items;
 using GrimSpace.Run.Persistence;
+using GrimSpace.Units;
+using GrimSpace.Units.Enums;
+using GrimSpace.Units.Loadouts.Abilities;
 using BattleDef = GrimSpace.Core.Actions.IActionDef<GrimSpace.Core.Actions.IAction, GrimSpace.Battle.World.BattleWorld, GrimSpace.Battle.Runtime.ActorRuntime, GrimSpace.Core.Actions.IEffect<GrimSpace.Battle.World.BattleWorld, GrimSpace.Battle.Runtime.ActorRuntime>>;
 
 namespace GrimSpace.Tests.Dfs;
@@ -274,6 +281,154 @@ public sealed class SearchBridgeTests(ITestOutputHelper output)
 		Assert.True(bridge.BoundPrunedFrames > 0);
 		Assert.False(bridge.BudgetExhausted);
 		Assert.Equal(before, Capture(source.World));
+	}
+
+	[Theory]
+	[InlineData("generate-then-spend")]
+	[InlineData("repeated-discounted-spend")]
+	[InlineData("jump-kill-refund-jump")]
+	[InlineData("refund-entering-overdrive")]
+	[InlineData("cool-out-of-overdrive")]
+	public void HeatFundedBoundedSearchMatchesExhaustiveAndReplays(string scenario)
+	{
+		var (source, actorId, definitions) = HeatFundedFixture(scenario);
+		var before = Capture(source.World);
+		var start = source.Actions.Count;
+		var input = new SearchInput<BattleWorld, ActorRuntime>(
+			BattleSearchVisit.ForCapabilities,
+			ShouldExploreAction: EnemySearchInput.ShouldExploreAction);
+		var expected = ActionSearchExhaustive.Run(source, actorId, definitions, maxDepth: 6)
+			.Max(frame => EnemySearchInput.ScoreHeuristic(frame, source, actorId, start));
+		var bridge = SearchBridge.FindBest(
+			source, actorId, definitions, input,
+			EnemySearchInput.CreateEvaluator(source, actorId),
+			workers: 1, TestContext.Current.CancellationToken);
+
+		Assert.Single(bridge.Frames);
+		Assert.Equal(expected, bridge.BestScore);
+		Assert.False(bridge.BudgetExhausted);
+		var replay = source.Fork();
+		foreach (var action in bridge.Frames[0].Path)
+			Assert.True(replay.TryEnqueue(action));
+		Assert.Equal(Capture(bridge.FrameAt(0).World), Capture(replay.World));
+		Assert.Equal(before, Capture(source.World));
+		output.WriteLine($"{scenario}: best={bridge.BestScore}, scored={bridge.EvaluatedFrames}");
+	}
+
+	private static (BattleSimulation Source, string ActorId, BattleDef[] Definitions) HeatFundedFixture(
+		string scenario)
+	{
+		switch (scenario)
+		{
+			case "generate-then-spend":
+			{
+				var player = Factory.Create(
+					ShipInstance.FromCatalog("player", EType.Fighter), ETeam.Player,
+					new Coord(3, 5, 5), new AiController(), new Coord(1, 0, 0), Coord.Up);
+				var enemy = Factory.Create(
+					ShipInstance.FromCatalog("enemy", EType.IndustrialGooper), ETeam.Enemy,
+					new Coord(8, 5, 5), new AiController(), new Coord(1, 0, 0), Coord.Up);
+				enemy.State.CurrentActionPoints = 0;
+				enemy.State.CurrentManeuverPoints = 0;
+				enemy.State.Heat = 20;
+				var battle = BattleTestFixture.BeginSimulation(player, enemy);
+				return (
+					(BattleSimulation)battle.Engine.CreateSimulation(),
+					"enemy",
+					[RamDef.Instance, GoopGunDef.Instance]);
+			}
+			case "repeated-discounted-spend":
+			{
+				var ship = ShipInstance.FromCatalog("enemy", EType.IndustrialGooper);
+				ship = ship.WithCoreAtSlot(
+					new CoreSlot(ECoreKind.Weapon, EAbilityKind.GoopGun),
+					new CoreItem(
+						"goop-core",
+						ECoreKind.Weapon,
+						1,
+						[new CoreModifier(ECoreModifierKind.GoopHeatCostReductionPercent, 25)],
+						EAbilityKind.GoopGun));
+				var player = Factory.Create(
+					ShipInstance.FromCatalog("player", EType.Fighter), ETeam.Player,
+					new Coord(3, 5, 5), new AiController(), new Coord(1, 0, 0), Coord.Up);
+				var enemy = Factory.Create(
+					ship, ETeam.Enemy, new Coord(8, 5, 5), new AiController(), new Coord(1, 0, 0), Coord.Up);
+				enemy.State.CurrentActionPoints = 0;
+				enemy.State.CurrentManeuverPoints = 0;
+				StateMountTestKit.GrantHeat(enemy.State, 90);
+				StateMountTestKit.SetUsesRemaining(enemy.State, EAbilityKind.Ram, 0);
+				var battle = BattleTestFixture.BeginSimulation(player, enemy);
+				return (
+					(BattleSimulation)battle.Engine.CreateSimulation(),
+					"enemy",
+					[GoopGunDef.Instance]);
+			}
+			case "jump-kill-refund-jump":
+			{
+				var origin = new Coord(5, 5, 5);
+				var landing = origin + new Coord(4, 0, 0);
+				var rogue = Factory.Create(
+					ShipInstance.FromCatalog("rogue", EType.Rogue), ETeam.Enemy, origin, new AiController());
+				rogue.State.CurrentActionPoints = 0;
+				rogue.State.CurrentManeuverPoints = 0;
+				StateMountTestKit.GrantHeat(rogue.State, 70);
+				var target = BattleTestFixture.Player(landing + Coord.Up * 2);
+				target.State.CurrentHullPoints = 1;
+				target.State.CurrentShieldPoints.Fill(0);
+				var battle = BattleTestFixture.BeginSimulation(target, rogue);
+				return (
+					(BattleSimulation)battle.Engine.CreateSimulation(),
+					"rogue",
+					[RoadsWeDontNeedRoadsDef.Instance, HighVelocityRodDef.Instance]);
+			}
+			case "refund-entering-overdrive":
+			{
+				var origin = new Coord(5, 5, 5);
+				var landing = origin + new Coord(4, 0, 0);
+				var rogue = Factory.Create(
+					ShipInstance.FromCatalog("rogue", EType.Rogue), ETeam.Enemy, landing, new AiController());
+				rogue.State.CurrentActionPoints = 0;
+				rogue.State.CurrentManeuverPoints = 0;
+				rogue.State.Heat = 40;
+				var mount = rogue.State.FindInstalled(EAbilityKind.RoadsWeDontNeedRoads)!.Mount;
+				rogue.State.MountRuntimeFor(mount).PendingHeatRefund = 70;
+				var target = BattleTestFixture.Player(landing + Coord.Up * 2);
+				target.State.CurrentHullPoints = 1;
+				target.State.CurrentShieldPoints.Fill(0);
+				var battle = BattleTestFixture.BeginSimulation(target, rogue);
+				return (
+					(BattleSimulation)battle.Engine.CreateSimulation(),
+					"rogue",
+					[HighVelocityRodDef.Instance]);
+			}
+			case "cool-out-of-overdrive":
+			{
+				var enemy = Factory.Create(
+					ShipInstance.FromCatalog("enemy", EType.Fighter), ETeam.Enemy,
+					new Coord(5, 5, 5), new AiController(), Coord.Forward, Coord.Up);
+				enemy.State.CurrentActionPoints = PilotSkillPercents.HeatVents.ApCost;
+				enemy.State.CurrentManeuverPoints = 0;
+				foreach (var installed in enemy.State.Loadout.InstalledAbilities)
+				{
+					if (installed.Spec is IPerTurnAbility)
+						enemy.State.MountRuntimeFor(installed.Mount).UsesRemaining = 0;
+				}
+				StateMountTestKit.GrantHeat(enemy.State, enemy.State.HeatProfile.EffectiveCapacity);
+				enemy.State.Overdrive = true;
+				var player = BattleTestFixture.Player(new Coord(5, 2, 5));
+				var pilots = new Dictionary<string, PilotBattleSnapshot?>(StringComparer.Ordinal)
+				{
+					["enemy"] = PilotBattleSnapshot.FromSkills("pilot", [EPilotSkillId.HeatVents]),
+				};
+				var battle = BattleTestFixture.BeginSimulation(player, enemy, pilotsByActorId: pilots);
+				return (
+					(BattleSimulation)battle.Engine.CreateSimulation(),
+					"enemy",
+					[HeatVentsDef.Instance, VoidBombDef.Instance]);
+			}
+			default:
+				throw new ArgumentOutOfRangeException(nameof(scenario), scenario, null);
+		}
 	}
 
 	[Theory]

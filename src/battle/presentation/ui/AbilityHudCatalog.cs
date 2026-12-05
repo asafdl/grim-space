@@ -128,11 +128,9 @@ public static class AbilityHudCatalog
 					GoopGunAccent),
 				"res://assets/ui/abilities/goop_gun.svg",
 				BattleHudCopy.GoopGunTooltipFor,
-				(unit, _) => BattleHudCopy.Charges(
-					unit.ReadyMounts(EAbilityKind.GoopGun),
-					unit.MountCount(EAbilityKind.GoopGun)),
+				(unit, _) => SecondaryHeatCharges(unit, EAbilityKind.GoopGun),
 				legality => legality.Weapons.IsKindLegal(EWeaponKind.GoopGun),
-				unit => unit.CooldownTurnsRemaining(EAbilityKind.GoopGun)),
+				_ => 0),
 			VoidBombDef => new(
 				EPlayerMode.VoidBomb,
 				def,
@@ -142,11 +140,9 @@ public static class AbilityHudCatalog
 					VoidBombAccent),
 				"res://assets/ui/abilities/void_bomb.svg",
 				BattleHudCopy.VoidBombTooltipFor,
-				(unit, _) => BattleHudCopy.Charges(
-					unit.ReadyMounts(EAbilityKind.VoidBombLauncher),
-					unit.MountCount(EAbilityKind.VoidBombLauncher)),
+				(unit, _) => SecondaryHeatCharges(unit, EAbilityKind.VoidBombLauncher),
 				legality => legality.Weapons.IsKindLegal(EWeaponKind.VoidBomb),
-				unit => unit.CooldownTurnsRemaining(EAbilityKind.VoidBombLauncher)),
+				_ => 0),
 			DetonateDef => new(
 				EPlayerMode.Detonate,
 				def,
@@ -170,11 +166,9 @@ public static class AbilityHudCatalog
 					new Color(0.4f, 0.9f, 0.58f, 0.48f)),
 				"res://assets/ui/abilities/repurposed-miner.svg",
 				BattleHudCopy.SpawnRepurposedMinerTooltipFor,
-				(unit, _) => BattleHudCopy.Charges(
-					unit.ReadyMounts(EAbilityKind.MinerBay),
-					unit.MountCount(EAbilityKind.MinerBay)),
+				(unit, _) => SecondaryHeatCharges(unit, EAbilityKind.MinerBay),
 				legality => legality.SpawnRepurposedMiner,
-				unit => unit.CooldownTurnsRemaining(EAbilityKind.MinerBay)),
+				_ => 0),
 			ShieldsUpDef => new(
 				EPlayerMode.ShieldsUp,
 				def,
@@ -240,11 +234,9 @@ public static class AbilityHudCatalog
 					ProtectionDroneAccent),
 				"res://assets/ui/abilities/protection_drone.png",
 				BattleHudCopy.ProtectionDroneTooltipFor,
-				(unit, _) => BattleHudCopy.Charges(
-					unit.ReadyMounts(EAbilityKind.ProtectionDrone),
-					unit.MountCount(EAbilityKind.ProtectionDrone)),
+				(unit, _) => SecondaryHeatCharges(unit, EAbilityKind.ProtectionDrone),
 				legality => legality.ProtectionDrone,
-				unit => unit.CooldownTurnsRemaining(EAbilityKind.ProtectionDrone),
+				_ => 0,
 				ProtectionDroneDef.TargetPick),
 			MarkWeakspotDef => new(
 				EPlayerMode.MarkWeakspot,
@@ -313,14 +305,23 @@ public static class AbilityHudCatalog
 					new Color(0.65f, 0.45f, 1f, 0.5f)),
 				"res://assets/ui/abilities/roads_we_dont_need_roads.svg",
 				BattleHudCopy.RoadsWeDontNeedRoadsTooltipFor,
-				(unit, _) => BattleHudCopy.Charges(
-					unit.ReadyMounts(EAbilityKind.RoadsWeDontNeedRoads),
-					unit.MountCount(EAbilityKind.RoadsWeDontNeedRoads)),
+				(unit, _) => SecondaryHeatCharges(unit, EAbilityKind.RoadsWeDontNeedRoads),
 				legality => legality.RoadsWeDontNeedRoads,
-				unit => unit.CooldownTurnsRemaining(EAbilityKind.RoadsWeDontNeedRoads)),
+				_ => 0),
 			_ => throw new NotSupportedException(
 				$"No ability HUD metadata is registered for {def.GetType().Name}."),
 		};
+
+	private static string SecondaryHeatCharges(UnitDisplayState unit, EAbilityKind kind)
+	{
+		var heatCost = unit.Loadout.InstalledAbilities
+			.FirstOrDefault(installed => installed.Spec.Kind == kind)
+			?.Spec.HeatCost ?? 0;
+		return BattleHudCopy.SecondaryHeatCharges(
+			unit.ReadyMounts(kind),
+			unit.MountCount(kind),
+			heatCost);
+	}
 
 	private static AbilitySourcePose AdjacentMountedSource(State actor, IAction action)
 	{

@@ -87,16 +87,22 @@ public sealed class BattleStatusDisplayTests
 	public void OverdriveUsesTheDisplayedShipsDamageBonusAndOverheatIsADebuff()
 	{
 		var state = CreateState();
+		state.Heat = state.HeatProfile.EffectiveCapacity;
 		state.Overdrive = true;
+
+		var overdrive = Assert.Single(BattleStatusDisplay.Capture(Capture(state)));
+		Assert.Contains($"{state.Loadout.OverdriveDamageBonusPercent}%", overdrive.Tooltip.Body);
+		Assert.Contains("secondaries are blocked only while Overdrive is active", overdrive.Tooltip.Body);
+		Assert.Equal(EStatusPolarity.Buff, overdrive.Polarity);
+		Assert.Null(overdrive.StackCount);
+
+		state.Overdrive = false;
+		state.Heat = 0;
 		state.Overheat = true;
-
-		var display = BattleStatusDisplay.Capture(Capture(state));
-
-		Assert.Equal(2, display.Count);
-		Assert.Contains($"{state.Loadout.OverdriveDamageBonusPercent}%", display[0].Tooltip.Body);
-		Assert.Equal(EStatusPolarity.Buff, display[0].Polarity);
-		Assert.Equal(EStatusPolarity.Debuff, display[1].Polarity);
-		Assert.All(display, entry => Assert.Null(entry.StackCount));
+		var overheat = Assert.Single(BattleStatusDisplay.Capture(Capture(state)));
+		Assert.Equal(EStatusPolarity.Debuff, overheat.Polarity);
+		Assert.Contains("generation is suppressed", overheat.Tooltip.Body);
+		Assert.Null(overheat.StackCount);
 	}
 
 	[Theory]

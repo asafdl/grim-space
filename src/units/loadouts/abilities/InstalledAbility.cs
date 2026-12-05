@@ -36,6 +36,10 @@ public sealed record InstalledAbility
 						&& modifier.Value <= -100)
 					|| (modifier.Kind is ECoreModifierKind.LightningChainFalloffReductionPercent
 						or ECoreModifierKind.ProtectionDroneDamageReductionPercent
+						or ECoreModifierKind.VoidBombHeatCostReductionPercent
+						or ECoreModifierKind.TeleportHeatCostReductionPercent
+						or ECoreModifierKind.GoopHeatCostReductionPercent
+						or ECoreModifierKind.ProtectionDroneHeatCostReductionPercent
 						&& (modifier.Value <= 0 || modifier.Value >= 100)))
 					throw new ArgumentException("Invalid mounted ability modifier.", nameof(abilityModifiers));
 			}
@@ -81,18 +85,20 @@ public sealed record InstalledAbility
 	public InstalledAbility WithRangeUpgradeTier(int targetTier) =>
 		new(Kind, MountedOn, DamageUpgradeTier, targetTier, _abilityModifiers);
 
-	private InstalledAbility(InstalledAbility ability, decimal heatCost)
+	private InstalledAbility(InstalledAbility ability, decimal heatGenerated, int heatCost)
 	{
+		ArgumentOutOfRangeException.ThrowIfNegative(heatGenerated);
 		ArgumentOutOfRangeException.ThrowIfNegative(heatCost);
 		Kind = ability.Kind;
 		MountedOn = ability.MountedOn;
 		DamageUpgradeTier = ability.DamageUpgradeTier;
 		RangeUpgradeTier = ability.RangeUpgradeTier;
 		_abilityModifiers = ability._abilityModifiers;
-		_spec = ability.Spec with { HeatCost = heatCost };
+		_spec = ability.Spec with { HeatGenerated = heatGenerated, HeatCost = heatCost };
 	}
 
-	internal InstalledAbility WithHeatCost(decimal heatCost) => new(this, heatCost);
+	internal InstalledAbility WithHeatAmounts(decimal heatGenerated, int heatCost) =>
+		new(this, heatGenerated, heatCost);
 
 	public bool Equals(InstalledAbility? other) =>
 		other is not null
@@ -100,6 +106,7 @@ public sealed record InstalledAbility
 		&& MountedOn == other.MountedOn
 		&& DamageUpgradeTier == other.DamageUpgradeTier
 		&& RangeUpgradeTier == other.RangeUpgradeTier
+		&& Spec.HeatGenerated == other.Spec.HeatGenerated
 		&& Spec.HeatCost == other.Spec.HeatCost
 		&& _abilityModifiers.SequenceEqual(other._abilityModifiers);
 
@@ -110,6 +117,7 @@ public sealed record InstalledAbility
 		hash.Add(MountedOn);
 		hash.Add(DamageUpgradeTier);
 		hash.Add(RangeUpgradeTier);
+		hash.Add(Spec.HeatGenerated);
 		hash.Add(Spec.HeatCost);
 		foreach (var modifier in _abilityModifiers)
 			hash.Add(modifier);
@@ -148,7 +156,28 @@ public sealed record InstalledAbility
 		};
 		if (damage < 0)
 			throw new InvalidOperationException($"Ability '{Kind}' has negative damage after core modifiers.");
-		return modified with { HeatCost = modified.HeatCost * heatPercent.Multiplier };
+		modified = modified with { HeatGenerated = modified.HeatGenerated * heatPercent.Multiplier };
+		return ApplyHeatCostReduction(modified);
+	}
+
+	private AbilitySpec ApplyHeatCostReduction(AbilitySpec spec)
+	{
+		if (spec.HeatCost <= 0)
+			return spec;
+
+		var reduction = new PercentStack();
+		foreach (var modifier in _abilityModifiers)
+		{
+			if (modifier.Kind is not (
+				ECoreModifierKind.VoidBombHeatCostReductionPercent
+				or ECoreModifierKind.TeleportHeatCostReductionPercent
+				or ECoreModifierKind.GoopHeatCostReductionPercent
+				or ECoreModifierKind.ProtectionDroneHeatCostReductionPercent))
+				continue;
+			reduction = reduction.Add(-modifier.Value);
+		}
+
+		return spec with { HeatCost = System.Math.Max(1, reduction.Scale(spec.HeatCost)) };
 	}
 
 	private LightningCannonSpec ApplyLightningModifiers(LightningCannonSpec cannon, int damage)
@@ -194,7 +223,6 @@ public sealed record InstalledAbility
 		var fuel = 0;
 		var radius = 0;
 		var movement = 0;
-		var cooldownReduction = 0;
 		foreach (var modifier in _abilityModifiers)
 		{
 			switch (modifier.Kind)
@@ -208,9 +236,6 @@ public sealed record InstalledAbility
 				case ECoreModifierKind.VoidBombMovementActionPoints:
 					movement += modifier.Value;
 					break;
-				case ECoreModifierKind.VoidBombCooldownReduction:
-					cooldownReduction += modifier.Value;
-					break;
 			}
 		}
 
@@ -220,7 +245,6 @@ public sealed record InstalledAbility
 			FuelTurns = launcher.FuelTurns + fuel,
 			BlastRadius = launcher.BlastRadius + radius,
 			MovementActionPoints = launcher.MovementActionPoints + movement,
-			CooldownTurns = System.Math.Max(1, launcher.CooldownTurns - cooldownReduction),
 		};
 		if (modified.FuelTurns < 0 || modified.BlastRadius < 0 || modified.MovementActionPoints < 0)
 			throw new InvalidOperationException("Void Bomb core modifiers cannot result in negative fuel, blast radius, or movement AP.");
@@ -292,7 +316,6 @@ public sealed record InstalledAbility
 		var modified = jump with
 		{
 			Range = jump.Range + ModifierSum(ECoreModifierKind.TeleportRange),
-			CooldownTurns = System.Math.Max(1, jump.CooldownTurns - ModifierSum(ECoreModifierKind.TeleportCooldownReduction)),
 		};
 		if (modified.Range < 0)
 			throw new InvalidOperationException("Teleport core modifiers cannot result in negative range.");
@@ -309,7 +332,6 @@ public sealed record InstalledAbility
 			HalfHeight = goop.HalfHeight + area,
 			DurationTicks = goop.DurationTicks + ModifierSum(ECoreModifierKind.GoopDurationTicks),
 			RecoilCells = goop.RecoilCells + ModifierSum(ECoreModifierKind.GoopRecoilCells),
-			UnavailableTurns = System.Math.Max(1, goop.UnavailableTurns - ModifierSum(ECoreModifierKind.GoopCooldownReduction)),
 		};
 		if (modified.Range < 0 || modified.HalfWidth < 0 || modified.HalfHeight < 0
 			|| modified.DurationTicks <= 0 || modified.RecoilCells < 0)
@@ -326,7 +348,6 @@ public sealed record InstalledAbility
 		{
 			DamageTakenPercent = reduction.Scale(drone.DamageTakenPercent),
 			BuffDurationEndPasses = drone.BuffDurationEndPasses + ModifierSum(ECoreModifierKind.ProtectionDroneDuration),
-			CooldownTurns = System.Math.Max(1, drone.CooldownTurns - ModifierSum(ECoreModifierKind.ProtectionDroneCooldownReduction)),
 		};
 		if (modified.DamageTakenPercent <= 0 || modified.DamageTakenPercent > 100 || modified.BuffDurationEndPasses <= 0)
 			throw new InvalidOperationException("Protection Drone core modifiers must leave positive duration and damage taken between 1% and 100%.");

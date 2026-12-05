@@ -58,7 +58,6 @@ public sealed class HighVelocityRodDef
 		var state = world.StateOf(rod.ActorId);
 		var installed = state.FindInstalled(EAbilityKind.HighVelocityRod, rod.MountedOn);
 		return state.IsAlive
-			&& !state.Overheat
 			&& installed is not null
 			&& state.UsesRemaining(installed.Mount) > 0;
 	}
@@ -75,7 +74,7 @@ public sealed class HighVelocityRodDef
 		var cells = AffectedCells(rod, world);
 		return
 		[
-			new HeatChangeEffect(installed.Spec.HeatCost),
+			new HeatChangeEffect(installed.Spec.HeatGenerated),
 			.. AttackEffects.Area(
 				world,
 				rod.ActorId,

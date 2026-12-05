@@ -58,7 +58,6 @@ public sealed class StingDef
 		var state = world.StateOf(sting.ActorId);
 		var installed = state.FindInstalled(EAbilityKind.Sting, sting.MountedOn);
 		return state.IsAlive
-			&& !state.Overheat
 			&& installed is not null
 			&& state.UsesRemaining(installed.Mount) > 0;
 	}
@@ -75,7 +74,7 @@ public sealed class StingDef
 		var cells = AffectedCells(sting, world);
 		return
 		[
-			new HeatChangeEffect(spec.HeatCost),
+			new HeatChangeEffect(spec.HeatGenerated),
 			.. AttackEffects.Area(
 				world, sting.ActorId, EImpactCause.Sting, cells, spec.Damage, state.Position,
 				shieldDamageBonusPercent: spec.ShieldDamageBonusPercent),

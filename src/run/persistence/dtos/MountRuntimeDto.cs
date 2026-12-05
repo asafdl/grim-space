@@ -7,4 +7,4 @@ public sealed record MountRuntimeDto(
 	EAbilityKind Kind,
 	ESpatialOrientation MountedOn,
 	int UsesRemaining,
-	int CooldownRemaining);
+	int PendingHeatRefund);

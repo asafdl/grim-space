@@ -76,8 +76,6 @@ public sealed class ScrapDroneSwarmDef
 	public bool IsLegal(ScrapDroneSwarmAction action, BattleWorld world, ActorRuntime runtime)
 	{
 		var state = world.StateOf(action.ActorId);
-		if (state.Overheat)
-			return false;
 		var installed = state.FindInstalled(EAbilityKind.ScrapDroneSwarm, action.MountedOn);
 		if (installed is null || state.MountRuntimeFor(installed.Mount).UsesRemaining <= 0)
 			return false;
@@ -100,7 +98,7 @@ public sealed class ScrapDroneSwarmDef
 		var damage = ((IAreaDamage)swarm).Damage;
 		return
 		[
-			new HeatChangeEffect(installed.Spec.HeatCost),
+			new HeatChangeEffect(installed.Spec.HeatGenerated),
 			.. AttackEffects.Area(
 				world,
 				action.ActorId,

@@ -29,8 +29,8 @@ public sealed record BattleStatusDisplay(
 				null,
 				new HudTooltipContent(
 					"Overdrive",
-					$"Deal {unit.Loadout.OverdriveDamageBonusPercent}% additional weapon damage this turn.",
-					"Overheat follows next turn.")));
+					$"Deal {unit.Loadout.OverdriveDamageBonusPercent}% additional weapon damage while at capacity. Heat-spend secondaries are blocked only while Overdrive is active.",
+					"Cooling below capacity ends Overdrive. Remaining until the next heat tick enters Overheat.")));
 		if (unit.Overheat)
 			displays.Add(new BattleStatusDisplay(
 				"Overheat",
@@ -39,8 +39,8 @@ public sealed record BattleStatusDisplay(
 				null,
 				new HudTooltipContent(
 					"Overheat",
-					"All abilities are on cooldown this turn.",
-					"Clears next turn.")));
+					"Heat is locked at zero; generation is suppressed this turn.",
+					"Movement, primaries, and pilot actions remain available. Clears next turn.")));
 
 		foreach (var group in unit.Statuses.GroupBy(status => status.GetType()))
 		{

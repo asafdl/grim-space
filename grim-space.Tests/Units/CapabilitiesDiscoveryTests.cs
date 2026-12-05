@@ -28,7 +28,8 @@ public sealed class CapabilitiesDiscoveryTests
 		var player = Factory.Create(ship, ETeam.Player, origin, new UserExecutionAgent());
 		var enemy = BattleTestFixture.Enemy(origin + Coord.Forward * 6);
 		var battle = BattleTestFixture.BeginSimulation(player, enemy);
-		BattleTestFixture.GrantPlayerPlanning(battle);
+		StateMountTestKit.FundAbility(battle.Engine.World.StateOf(player.State.Id), EAbilityKind.VoidBombLauncher);
+		BattleTestFixture.ResetPlayerPlanning(battle);
 
 		var legal = Capabilities.LegalCapabilities(battle.PlayerAgent.Sim, player.State.Id);
 

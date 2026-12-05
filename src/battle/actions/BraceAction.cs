@@ -69,8 +69,7 @@ public sealed class BraceDef
 			return false;
 
 		var state = world.StateOf(action.ActorId);
-		return !state.Overheat
-			&& !ShieldBrace.IsActive(state)
+		return !ShieldBrace.IsActive(state)
 			&& !state.ShieldBraceUsedThisTurn
 			&& ShieldBrace.TotalPermanentShields(state) > 0;
 	}

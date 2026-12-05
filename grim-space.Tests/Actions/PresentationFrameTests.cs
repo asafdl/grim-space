@@ -420,6 +420,8 @@ public sealed class PresentationFrameTests
 	{
 		var origin = new Coord(5, 5, 5);
 		var battle = CreateOrchestrator(origin, new Coord(0, 0, 0));
+		StateMountTestKit.FundAbility(battle.Engine.World.StateOf(battle.PlayerId), EAbilityKind.VoidBombLauncher);
+		BattleTestFixture.ResetPlayerPlanning(battle);
 
 		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(
 			VoidBombDef.Instance.Bind(battle.PlayerId, ESpatialOrientation.Ventral)));
@@ -439,6 +441,8 @@ public sealed class PresentationFrameTests
 	{
 		var origin = new Coord(5, 5, 5);
 		var battle = CreateOrchestrator(origin, new Coord(0, 0, 0));
+		StateMountTestKit.FundAbility(battle.Engine.World.StateOf(battle.PlayerId), EAbilityKind.VoidBombLauncher);
+		BattleTestFixture.ResetPlayerPlanning(battle);
 		var frames = BattleTestFixture.FrameBuilder(battle);
 		var spec = AbilityHudCatalog.ForUnit(
 				battle.PlayerAgent.Sim.World.StateOf(battle.PlayerId).Type)
@@ -474,6 +478,8 @@ public sealed class PresentationFrameTests
 	{
 		var origin = new Coord(5, 5, 5);
 		var battle = CreateOrchestrator(origin, new Coord(0, 0, 0));
+		StateMountTestKit.FundAbility(battle.Engine.World.StateOf(battle.PlayerId), EAbilityKind.VoidBombLauncher);
+		BattleTestFixture.ResetPlayerPlanning(battle);
 		var frames = BattleTestFixture.FrameBuilder(battle);
 		var spec = AbilityHudCatalog.ForUnit(
 				battle.PlayerAgent.Sim.World.StateOf(battle.PlayerId).Type)

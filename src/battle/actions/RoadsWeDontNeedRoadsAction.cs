@@ -44,9 +44,9 @@ public sealed class RoadsWeDontNeedRoadsDef
 		var jump = Cast(action);
 		var state = world.StateOf(jump.ActorId);
 		var installed = state.FindInstalled(EAbilityKind.RoadsWeDontNeedRoads);
-		if (!state.IsAlive || state.Overheat
+		if (!state.IsAlive
 			|| installed?.Spec is not RoadsWeDontNeedRoadsSpec spec
-			|| state.CooldownRemaining(installed.Mount) > 0)
+			|| !state.CanUseMountedAbility(installed.Mount))
 			return false;
 		var delta = jump.Destination - state.Position;
 		var axes = (delta.X != 0 ? 1 : 0) + (delta.Y != 0 ? 1 : 0) + (delta.Z != 0 ? 1 : 0);
@@ -69,9 +69,8 @@ public sealed class RoadsWeDontNeedRoadsDef
 			throw new InvalidOperationException("Roads? We Don't Need Roads spec missing.");
 		return
 		[
-			new HeatChangeEffect(installed.Spec.HeatCost),
+			new SpendHeatEffect(installed.Mount),
 			new MoveEffect(jump.Destination),
-			new MountCooldownEffect(installed.Mount, spec.CooldownTurns),
 		];
 	}
 

@@ -2,6 +2,7 @@ using GrimSpace.Battle.Actions;
 using GrimSpace.Units.Maneuvering;
 using GrimSpace.Battle.Units;
 using GrimSpace.Math.Grid;
+using GrimSpace.Units.Loadouts.Abilities;
 
 namespace GrimSpace.Tests.Actions;
 
@@ -38,10 +39,12 @@ public sealed class ActionBudgetExhaustionTests
 	[Fact]
 	public void WeaponBudgetsRemainIndependentFromMovementAp()
 	{
-		var session = BattleTestFixture.BeginSimulation(new Coord(5, 5, 1)).PlayerAgent.Sim;
+		var battle = BattleTestFixture.BeginSimulation(new Coord(5, 5, 1));
+		var session = battle.PlayerAgent.Sim;
 		for (var i = 0; i < 4; i++)
 			Assert.True(session.TryEnqueue(new MoveStepAction(PlayerId)));
 
+		StateMountTestKit.FundAbility(session.StateOf<ActorState>(PlayerId), EAbilityKind.VoidBombLauncher);
 		Assert.True(LegalActionProbe.HasAnyLegal(session, PlayerId, VoidBombDef.Instance));
 		Assert.True(LegalActionProbe.HasAnyLegal(session, PlayerId, LightningCannonDef.Instance));
 	}

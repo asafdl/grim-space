@@ -96,6 +96,13 @@ internal static class BattleHudCopy
 	public static string Turn(int turnNumber) => string.Format(TurnLabel, turnNumber);
 
 	public static string Charges(int current, int max) => $"{current}/{max}";
+
+	public static string SecondaryHeatCharges(int ready, int mounts, int heatCost) =>
+		$"{ready}/{mounts} · -{heatCost}";
+
+	public static string HeatCostLine(int heatCost) =>
+		$"Cost: {heatCost} [icon: {Icon.Heat}]";
+
 	public static string ResourcePoints(string resource, int current, int allotted) =>
 		$"{resource} {current}/{allotted}";
 
@@ -180,7 +187,7 @@ internal static class BattleHudCopy
 	{
 		var definition = PilotSkillCatalog.Get(EPilotSkillId.HeatVents);
 		var mechanics =
-			$"[icon: {Icon.CurrentActionPoints}, text: -{PilotSkillPercents.HeatVents.ApCost}]\n[icon: {Icon.Heat}, text: -{PilotSkillPercents.HeatVents.HeatReleased}]\n[icon: {Icon.Cooldown}, text: 1 per turn]";
+			$"[icon: {Icon.CurrentActionPoints}, text: -{PilotSkillPercents.HeatVents.ApCost}]\n[icon: {Icon.Heat}, text: +{PilotSkillPercents.HeatVents.HeatGained}]\n[icon: {Icon.Cooldown}, text: 1 per turn]";
 		var details = string.IsNullOrWhiteSpace(definition.Tooltip.Details)
 			? mechanics
 			: $"{definition.Tooltip.Details}\n{mechanics}";
@@ -227,7 +234,7 @@ internal static class BattleHudCopy
 		new(
 			"Protection Drone",
 			$"Send a drone to an ally, granting {100 - drone.DamageTakenPercent}% damage resistance from each hit for {drone.BuffDurationEndPasses} turns.",
-			$"[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(drone.HeatCost)}]\n[icon: {Icon.Cooldown}, text: {drone.CooldownTurns} turns]");
+			HeatCostLine(drone.HeatCost));
 
 	public static BattleHudTooltipContent RamTooltipFor(UnitDisplayState unit) =>
 		FirstInstalled<RamSpec>(unit, EAbilityKind.Ram) is { } ram
@@ -238,7 +245,7 @@ internal static class BattleHudCopy
 		new(
 			"Ram",
 			$"Smash into an enemy up to [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(ram.Range)}].",
-			$"[icon: {Icon.Damage}, text: {ram.Damage}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(ram.HeatCost)}]");
+			$"[icon: {Icon.Damage}, text: {ram.Damage}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(ram.HeatGenerated)}]");
 
 	public static BattleHudTooltipContent HighVelocityRodTooltipFor(UnitDisplayState unit)
 	{
@@ -247,7 +254,7 @@ internal static class BattleHudCopy
 		return new BattleHudTooltipContent(
 			"High Velocity Rod",
 			$"Fire up to [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(rod.Range)}], Crit when hitting hull.",
-			$"[icon: {Icon.Damage}, text: {rod.Damage}] [icon: {Icon.Crit}, text: x{rod.HullBreachDamagePercent / 100m:0.##}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(rod.HeatCost)}]");
+			$"[icon: {Icon.Damage}, text: {rod.Damage}] [icon: {Icon.Crit}, text: x{rod.HullBreachDamagePercent / 100m:0.##}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(rod.HeatGenerated)}]");
 	}
 
 	public static BattleHudTooltipContent StingTooltipFor(UnitDisplayState unit)
@@ -257,7 +264,7 @@ internal static class BattleHudCopy
 		return new BattleHudTooltipContent(
 			"Sting",
 			$"Fire at the first ship up to [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(sting.Range)}]. Deals {sting.ShieldDamageBonusPercent}% bonus shield damage.",
-			$"[icon: {Icon.Damage}, text: {sting.Damage}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(sting.HeatCost)}]");
+			$"[icon: {Icon.Damage}, text: {sting.Damage}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(sting.HeatGenerated)}]");
 	}
 
 	public static BattleHudTooltipContent RoadsWeDontNeedRoadsTooltipFor(UnitDisplayState unit)
@@ -266,8 +273,8 @@ internal static class BattleHudCopy
 			?? throw new InvalidOperationException("Jump tooltip requires an installed jump ability.");
 		return new(
 			"Roads? We Don't Need Roads",
-			$"Teleport [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(jump.Range)}] in the selected direction. Reset cooldown on kill.",
-			$"[icon: {Icon.Cooldown}, text: {jump.CooldownTurns} turns] [icon: {Icon.KillReset}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(jump.HeatCost)}]");
+			$"Teleport [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(jump.Range)}] in the selected direction. Refund paid heat on credited kill.",
+			$"{HeatCostLine(jump.HeatCost)} [icon: {Icon.KillReset}]");
 	}
 
 	public static BattleHudTooltipContent SpawnRepurposedMinerTooltipFor(UnitDisplayState unit) =>
@@ -280,8 +287,8 @@ internal static class BattleHudCopy
 	{
 		return new(
 			"Heat",
-			$"When reaching max [icon: {Icon.Heat}] enter [icon: {Icon.Overdrive}] for this turn then [icon: {Icon.Overheat}] next turn.",
-			$"[icon: {Icon.Heat}, text: -{profile.ClearPerTurn} / turn ]\n[icon: {Icon.Overdrive}][icon: {Icon.Damage}, text: +{HeatChangeEffect.OverdriveDamageBonusPercent}%]\n[icon: {Icon.Overheat}, text: All abilities go on][icon: {Icon.Cooldown}]");
+			$"When reaching max [icon: {Icon.Heat}] enter [icon: {Icon.Overdrive}], then next turn [icon: {Icon.Overheat}].",
+			$"[icon: {Icon.Heat}, text: -{profile.ClearPerTurn} / turn ]\n[icon: {Icon.Overdrive}][icon: {Icon.Damage}, text: +{HeatChangeEffect.OverdriveDamageBonusPercent}%]\n[icon: {Icon.Overheat}]");
 	}
 
 	public static BattleHudTooltipContent HazardTooltipFor(Hazard hazard) => (hazard switch
@@ -310,14 +317,14 @@ internal static class BattleHudCopy
 		new(
 			"Scrap Drone Swarm",
 			$"Short-range [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(swarm.BurstRange + 1)}] homing drones. Damages enemies and heals allies in the burst.",
-			$"[icon: {Icon.Damage}, text: {swarm.Damage}] [icon: {Icon.Heal}, text: {swarm.Heal}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(swarm.HeatCost)}]");
+			$"[icon: {Icon.Damage}, text: {swarm.Damage}] [icon: {Icon.Heal}, text: {swarm.Heal}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(swarm.HeatGenerated)}]");
 
 	public static BattleHudTooltipContent LightningCannonTooltipFor(LightningCannonSpec lightningCannon) =>
 		new(
 			"Lightning Cannon",
 			$"[icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(lightningCannon.LineLength)}] beam. Chains up to {lightningCannon.MaxChains} times within [icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(lightningCannon.ChainRange)}].\n" +
 			$"-{lightningCannon.ChainFalloffPercentPerHop}% per chain hop.",
-			$"[icon: {Icon.Damage}, text: {lightningCannon.Damage}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(lightningCannon.HeatCost)}]");
+			$"[icon: {Icon.Damage}, text: {lightningCannon.Damage}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(lightningCannon.HeatGenerated)}]");
 
 	public static BattleHudTooltipContent GoopGunTooltipFor(UnitDisplayState unit) =>
 		FirstInstalled<GoopGunSpec>(unit, EAbilityKind.GoopGun) is { } goop
@@ -330,14 +337,14 @@ internal static class BattleHudCopy
 			$"Coats a {goop.HalfWidth * 2 + 1} x {goop.HalfHeight * 2 + 1} area in blocking goop " +
 			$"[icon: {Icon.Range}, text: {BattleDistance.ApproximateCells(goop.Range)}] away for {goop.DurationTicks} {(goop.DurationTicks == 1 ? "turn" : "turns")}.\n" +
 			$"Recoil pushes you opposite direction {BattleDistance.ApproximateCells(goop.RecoilCells)}.",
-			$"[icon: {Icon.Cooldown}, text: {goop.UnavailableTurns} {(goop.UnavailableTurns == 1 ? "turn" : "turns")}]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(goop.HeatCost)}]");
+			HeatCostLine(goop.HeatCost));
 
 	public static BattleHudTooltipContent VoidBombTooltipFor(VoidBombLauncherSpec launcher) =>
 		new(
 			"Void bomb",
 			$"Fires a homing bomb that travels for {launcher.FuelTurns} turns. Beware of hitting yourself!\n" +
 			$"Detonation radius: {BattleDistance.ApproximateCells(launcher.BlastRadius)}.",
-			$"[icon: {Icon.Damage}, text: {launcher.BlastDamage}]\n[icon: {Icon.Cooldown}, text: {launcher.CooldownTurns} turns]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(launcher.HeatCost)}]");
+			$"[icon: {Icon.Damage}, text: {launcher.BlastDamage}]\n{HeatCostLine(launcher.HeatCost)}");
 
 	public static BattleHudTooltipContent DetonateTooltipFor(VoidBombProjectile projectile) =>
 		new(
@@ -352,7 +359,7 @@ internal static class BattleHudCopy
 			"Deploy Repurposed Miner",
 			$"Launches a repurposed miner ship from the ventral bay.\n" +
 			$"Max living repurposed miners: {bay.MaxLivingChildren}.",
-			$"[icon: {Icon.Cooldown}, text: {bay.CooldownTurns} turns]\n[icon: {Icon.Heat}, text: +{HeatChangeEffect.RoundAmount(bay.HeatCost)}]");
+			HeatCostLine(bay.HeatCost));
 
 	private static int PilotHeat(UnitDisplayState unit) =>
 		unit.HeatProfile.Participates ? HeatChangeEffect.RoundAmount(unit.HeatProfile.PilotAbilityHeatCost) : 0;

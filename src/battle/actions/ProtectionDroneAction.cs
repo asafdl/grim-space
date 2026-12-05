@@ -73,9 +73,7 @@ public sealed class ProtectionDroneDef
 
 		var actor = world.StateOf(action.ActorId);
 		var installed = actor.FindInstalled(EAbilityKind.ProtectionDrone);
-		if (actor.Overheat
-			|| installed is null
-			|| actor.CooldownRemaining(installed.Mount) > 0)
+		if (installed is null || !actor.CanUseMountedAbility(installed.Mount))
 			return false;
 
 		if (!TargetPickSpec.IsLiving(world, action.TargetId))
@@ -102,7 +100,7 @@ public sealed class ProtectionDroneDef
 		var targetId = action.TargetId;
 		return
 		[
-			new HeatChangeEffect(installed.Spec.HeatCost),
+			new SpendHeatEffect(installed.Mount),
 			new SetProtectionDroneBuffActiveEffect(targetId, new ProtectionDroneBuff(spec.DamageTakenPercent)),
 			new ScheduleActivationRoundEffect(
 				EUnitActivationPhase.End,
@@ -110,7 +108,6 @@ public sealed class ProtectionDroneDef
 				sticky: false,
 				new ClearProtectionDroneBuffAction(targetId),
 				onUnitId: targetId),
-			new MountCooldownEffect(installed.Mount, spec.CooldownTurns),
 		];
 	}
 

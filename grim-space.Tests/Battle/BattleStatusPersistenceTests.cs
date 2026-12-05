@@ -36,14 +36,22 @@ public sealed class BattleStatusPersistenceTests
 	public void RoundTrip_RestoresHeatFlagsWithoutStatuses()
 	{
 		var state = BattleTestFixture.Player(Coord.Zero).State;
+		state.Heat = state.HeatProfile.EffectiveCapacity;
 		state.Overdrive = true;
-		state.Overheat = true;
 
 		var restored = SaveDtoMapper.RestoreBattleUnitState(SaveDtoMapper.CaptureBattleUnitState(state));
 
 		Assert.True(restored.Overdrive);
-		Assert.True(restored.Overheat);
+		Assert.False(restored.Overheat);
 		Assert.Empty(restored.Statuses);
+
+		state.Overdrive = false;
+		state.Heat = 0;
+		state.Overheat = true;
+		restored = SaveDtoMapper.RestoreBattleUnitState(SaveDtoMapper.CaptureBattleUnitState(state));
+		Assert.True(restored.Overheat);
+		Assert.False(restored.Overdrive);
+		Assert.Equal(0, restored.Heat);
 	}
 
 	[Fact]

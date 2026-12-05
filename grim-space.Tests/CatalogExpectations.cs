@@ -42,5 +42,5 @@ internal static class CatalogExpectations
 	public static VoidBombLauncherSpec DefaultVoidBombLauncher() =>
 		DefaultVoidBombLauncherSpec(EType.Fighter);
 
-	public static GoopGunSpec DefaultGoopGunSpec() => new();
+	public static GoopGunSpec DefaultGoopGunSpec() => GoopGunSpec.Baseline;
 }

@@ -45,8 +45,47 @@ public sealed class EnemySearchUpperBoundTests
 			new Coord(8, 5, 5), new AiController(), new Coord(1, 0, 0), Coord.Up);
 		enemy.State.CurrentActionPoints = 1;
 		enemy.State.CurrentManeuverPoints = 0;
+		StateMountTestKit.GrantHeat(enemy.State, 40);
 		using var battle = BattleTestFixture.BeginSimulation(player, enemy);
 		AssertBounds((BattleSimulation)battle.Engine.CreateSimulation());
+	}
+
+	[Fact]
+	public void UpperBound_IncludesFutureGoopWhenHeatIsCurrentlyInsufficient()
+	{
+		var player = Factory.Create(
+			ShipInstance.FromCatalog("player", EType.Fighter), ETeam.Player,
+			new Coord(3, 5, 5), new AiController(), new Coord(1, 0, 0), Coord.Up);
+		var enemy = Factory.Create(
+			ShipInstance.FromCatalog("enemy", EType.IndustrialGooper), ETeam.Enemy,
+			new Coord(8, 5, 5), new AiController(), new Coord(1, 0, 0), Coord.Up);
+		enemy.State.CurrentActionPoints = 0;
+		enemy.State.CurrentManeuverPoints = 0;
+		// Below goop price now, but one Ram generate funds it — bound must not treat that as impossible.
+		enemy.State.Heat = 20;
+		Assert.False(enemy.State.CanUseMountedAbility(enemy.State.FindInstalled(EAbilityKind.GoopGun)!.Mount));
+		using var battle = BattleTestFixture.BeginSimulation(player, enemy);
+		var simulation = (BattleSimulation)battle.Engine.CreateSimulation();
+		var bound = EnemySearchInput.Evaluate(simulation, simulation, "enemy").UpperBound;
+		Assert.True(bound >= EnemySearchInput.GoopThreatBlockBonus);
+	}
+
+	[Fact]
+	public void JumpKillRefundJumpDoesNotOutscoreAncestorBounds()
+	{
+		var origin = new Coord(5, 5, 5);
+		var landing = origin + new Coord(4, 0, 0);
+		var rogue = Factory.Create(
+			ShipInstance.FromCatalog("rogue", EType.Rogue), ETeam.Enemy,
+			origin, new AiController());
+		rogue.State.CurrentActionPoints = 0;
+		rogue.State.CurrentManeuverPoints = 0;
+		StateMountTestKit.GrantHeat(rogue.State, 70);
+		var target = BattleTestFixture.Player(landing + Coord.Up * 2);
+		target.State.CurrentHullPoints = 1;
+		target.State.CurrentShieldPoints.Fill(0);
+		using var battle = BattleTestFixture.BeginSimulation(target, rogue);
+		AssertBounds((BattleSimulation)battle.Engine.CreateSimulation(), actorId: "rogue");
 	}
 
 	[Fact]
@@ -90,9 +129,9 @@ public sealed class EnemySearchUpperBoundTests
 		Assert.Equal(0, branch.World.StateOf("enemy").CurrentActionPoints);
 	}
 
-	private static void AssertBounds(BattleSimulation simulation)
+	private static void AssertBounds(BattleSimulation simulation, string actorId = "enemy")
 	{
-		var actor = simulation.World.StateOf("enemy");
+		var actor = simulation.World.StateOf(actorId);
 		var start = simulation.Actions.Count;
 		var ancestorBounds = new List<int>();
 		var violations = new List<string>();

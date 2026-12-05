@@ -76,14 +76,15 @@ public sealed class RogueAbilityTests
 	}
 
 	[Fact]
-	public void OverheatBlocksBothAbilities()
+	public void OverheatAllowsPrimaryButStillBlocksSecondary()
 	{
 		var battle = CreateBattle(new Coord(1, 1, 1));
 		var sim = battle.PlayerAgent.Sim;
 		var actor = sim.World.StateOf("player");
+		actor.Heat = 0;
 		actor.Overheat = true;
-		
-		Assert.False(sim.TryEnqueue(new HighVelocityRodAction("player", ESpatialOrientation.Dorsal)));
+
+		Assert.True(sim.TryEnqueue(new HighVelocityRodAction("player", ESpatialOrientation.Dorsal)));
 		Assert.False(sim.TryEnqueue(new RoadsWeDontNeedRoadsAction("player", Origin + Coord.Up * 4)));
 	}
 
@@ -144,25 +145,26 @@ public sealed class RogueAbilityTests
 	}
 
 	[Fact]
-	public void TeleportCore_ChangesExactDistanceAndCooldownButNotHeat()
+	public void TeleportCore_ChangesExactDistanceAndHeatCost()
 	{
 		var ship = ShipInstance.FromCatalog("player", EType.Rogue);
 		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, JumpMount.Kind), new CoreItem(
 			"jump", ECoreKind.Weapon, 2,
 			[
 				new CoreModifier(ECoreModifierKind.TeleportRange, -1),
-				new CoreModifier(ECoreModifierKind.TeleportCooldownReduction, 1),
+				new CoreModifier(ECoreModifierKind.TeleportHeatCostReductionPercent, 1),
 			], EAbilityKind.RoadsWeDontNeedRoads));
 		var sim = CreateBattle(new Coord(1, 1, 1), ship: ship).PlayerAgent.Sim;
+		StateMountTestKit.GrantHeat(sim.World.StateOf("player"), 100);
 		Assert.False(sim.TryEnqueue(new RoadsWeDontNeedRoadsAction("player", Origin + Coord.Up * 4)));
 		Assert.True(sim.TryEnqueue(new RoadsWeDontNeedRoadsAction("player", Origin + Coord.Up * 3)));
 		var state = sim.World.StateOf("player");
-		Assert.Equal(20, state.Heat);
-		Assert.Equal(2, state.CooldownRemaining(JumpMount));
+		Assert.Equal(31, state.Heat);
+		Assert.Equal(69, state.PendingHeatRefund(JumpMount));
 	}
 
 	[Fact]
-	public void TeleportHeat_CombinesMountedAndGlobalCoresAndUndoes()
+	public void TeleportPayment_IgnoresGenerationModifiersAndUndoes()
 	{
 		var ship = ShipInstance.FromCatalog("player", EType.Rogue);
 		ship = ship.WithCoreAtSlot(new CoreSlot(ECoreKind.Weapon, JumpMount.Kind), new CoreItem(
@@ -174,10 +176,13 @@ public sealed class RogueAbilityTests
 			[new CoreModifier(ECoreModifierKind.HeatGainPercent, -20)]));
 		var sim = CreateBattle(new Coord(1, 1, 1), ship: ship).PlayerAgent.Sim;
 
+		StateMountTestKit.GrantHeat(sim.World.StateOf("player"), 100);
 		Assert.True(sim.TryEnqueue(new RoadsWeDontNeedRoadsAction("player", Origin + Coord.Up * 4)));
-		Assert.Equal(13, sim.World.StateOf("player").Heat);
+		Assert.Equal(30, sim.World.StateOf("player").Heat);
+		Assert.Equal(70, sim.World.StateOf("player").PendingHeatRefund(JumpMount));
 		Assert.True(sim.TryUndoLast());
-		Assert.Equal(0, sim.World.StateOf("player").Heat);
+		Assert.Equal(100, sim.World.StateOf("player").Heat);
+		Assert.Equal(0, sim.World.StateOf("player").PendingHeatRefund(JumpMount));
 	}
 
 	[Fact]
@@ -220,6 +225,7 @@ public sealed class RogueAbilityTests
 			blocked: new HashSet<Coord> { Origin + Coord.Forward * 2 });
 		var sim = battle.PlayerAgent.Sim;
 		var before = sim.World.StateOf("player").Clone();
+		StateMountTestKit.GrantHeat(sim.World.StateOf("player"), 100);
 
 		Assert.True(sim.TryEnqueue(true, new RoadsWeDontNeedRoadsAction("player", destination)));
 		var after = sim.World.StateOf("player");
@@ -229,12 +235,12 @@ public sealed class RogueAbilityTests
 		Assert.Equal(before.Starboard, after.Starboard);
 		Assert.Equal(4, after.CurrentActionPoints);
 		Assert.Equal(4, after.CurrentManeuverPoints);
-		Assert.Equal(20, after.Heat);
-		Assert.Equal(3, after.CooldownRemaining(JumpMount));
+		Assert.Equal(30, after.Heat);
+		Assert.Equal(70, after.PendingHeatRefund(JumpMount));
 		Assert.True(sim.TryUndoLast());
 		Assert.Equal(Origin, sim.World.StateOf("player").Position);
-		Assert.Equal(0, sim.World.StateOf("player").CooldownRemaining(JumpMount));
-		Assert.Equal(0, sim.World.StateOf("player").Heat);
+		Assert.Equal(0, sim.World.StateOf("player").PendingHeatRefund(JumpMount));
+		Assert.Equal(100, sim.World.StateOf("player").Heat);
 	}
 
 	[Theory]
@@ -258,20 +264,17 @@ public sealed class RogueAbilityTests
 	}
 
 	[Fact]
-	public void JumpDiscoversAllSixDirectionsAndCooldownExpiresAfterThreeUpkeeps()
+	public void JumpDiscoversWhenAffordableAndStopsAfterHeatSpend()
 	{
 		var battle = CreateBattle(new Coord(1, 1, 1));
 		var world = battle.Engine.World;
 		var runtime = battle.Engine.ActorRuntimes.For("player");
+		StateMountTestKit.GrantHeat(world.StateOf("player"), 70);
 		Assert.Equal(6, RoadsWeDontNeedRoadsDef.Instance.Discover(world, runtime, "player").Count());
 		battle.Engine.Commit(new RoadsWeDontNeedRoadsAction("player", Origin + Coord.Up * 4));
 		Assert.Empty(RoadsWeDontNeedRoadsDef.Instance.Discover(world, runtime, "player"));
-		for (var remaining = 2; remaining >= 0; remaining--)
-		{
-			battle.Engine.Commit(new TurnUpkeepAction("player"));
-			Assert.Equal(remaining, world.StateOf("player").CooldownRemaining(JumpMount));
-		}
-		Assert.NotEmpty(RoadsWeDontNeedRoadsDef.Instance.Discover(world, runtime, "player"));
+		StateMountTestKit.GrantHeat(world.StateOf("player"), 70);
+		Assert.Equal(5, RoadsWeDontNeedRoadsDef.Instance.Discover(world, runtime, "player").Count());
 	}
 
 	[Fact]
@@ -280,24 +283,29 @@ public sealed class RogueAbilityTests
 		var landing = Origin + new Coord(4, 0, 0);
 		var battle = CreateBattle(landing + Coord.Up * 2);
 		var sim = battle.PlayerAgent.Sim;
+		StateMountTestKit.GrantHeat(sim.World.StateOf("player"), 70);
+		StateMountTestKit.GrantHeat(battle.Engine.World.StateOf("player"), 70);
 		var firstJump = new RoadsWeDontNeedRoadsAction("player", landing);
 		var rod = new HighVelocityRodAction("player", ESpatialOrientation.Dorsal);
 		Assert.True(sim.TryEnqueue(true, firstJump));
+		Assert.Equal(70, sim.World.StateOf("player").PendingHeatRefund(JumpMount));
 		Assert.True(sim.TryEnqueue(true, rod));
 		Assert.False(sim.World.StateOf("enemy").IsAlive);
-		Assert.Equal(0, sim.World.StateOf("player").CooldownRemaining(JumpMount));
-		Assert.Single(sim.RecordsFor(1).OfType<Record<CooldownResetOnKillFacts>>());
+		Assert.Equal(0, sim.World.StateOf("player").PendingHeatRefund(JumpMount));
+		Assert.Equal(90, sim.World.StateOf("player").Heat);
+		Assert.Single(sim.RecordsFor(1).OfType<Record<HeatChangedFacts>>()
+			.Where(record => record.Value.Reason == EHeatChangeReason.KillRefund));
 		Assert.True(sim.TryUndoLast());
 		Assert.True(sim.World.StateOf("enemy").IsAlive);
-		Assert.Equal(3, sim.World.StateOf("player").CooldownRemaining(JumpMount));
+		Assert.Equal(70, sim.World.StateOf("player").PendingHeatRefund(JumpMount));
 		Assert.True(sim.TryEnqueue(true, rod));
 		var escape = new RoadsWeDontNeedRoadsAction("player", Origin);
 		Assert.True(sim.TryEnqueue(true, escape));
 		Assert.True(sim.TryCommit(out var actions, out _));
 		battle.Engine.Commit(actions.ToArray());
 		Assert.Equal(Origin, battle.Engine.World.StateOf("player").Position);
-		Assert.Equal(60, battle.Engine.World.StateOf("player").Heat);
-		Assert.Equal(3, battle.Engine.World.StateOf("player").CooldownRemaining(JumpMount));
+		Assert.Equal(20, battle.Engine.World.StateOf("player").Heat);
+		Assert.Equal(70, battle.Engine.World.StateOf("player").PendingHeatRefund(JumpMount));
 		Assert.False(battle.Engine.World.StateOf("enemy").IsAlive);
 	}
 
@@ -306,6 +314,7 @@ public sealed class RogueAbilityTests
 	{
 		var battle = CreateBattle(new Coord(1, 1, 1));
 		var sim = battle.PlayerAgent.Sim;
+		StateMountTestKit.GrantHeat(sim.World.StateOf("player"), 70);
 		var actor = sim.World.StateOf("player");
 		var legal = Capabilities.LegalCapabilities(sim, "player");
 		var rodSpec = AbilityHudCatalog.ForUnit(EType.Rogue).Single(spec => spec.Mode == EPlayerMode.HighVelocityRod);
@@ -338,6 +347,7 @@ public sealed class RogueAbilityTests
 	{
 		var battle = CreateBattle(new Coord(1, 1, 1));
 		var sim = battle.PlayerAgent.Sim;
+		StateMountTestKit.GrantHeat(sim.World.StateOf("player"), 70);
 		var frames = new PresentationFrameBuilder();
 		var spec = AbilityHudCatalog.ForUnit(EType.Rogue)
 			.Single(entry => entry.Mode == EPlayerMode.RoadsWeDontNeedRoads);
@@ -368,6 +378,7 @@ public sealed class RogueAbilityTests
 		var battle = CreateBattle(Origin + Coord.Up * 4,
 			blocked: new HashSet<Coord> { Origin + Coord.Forward * 4 });
 		var sim = battle.PlayerAgent.Sim;
+		StateMountTestKit.GrantHeat(sim.World.StateOf("player"), 70);
 		var actor = sim.World.StateOf("player");
 		var spec = AbilityHudCatalog.ForUnit(EType.Rogue)
 			.Single(entry => entry.Mode == EPlayerMode.RoadsWeDontNeedRoads);
@@ -393,6 +404,7 @@ public sealed class RogueAbilityTests
 	{
 		var battle = CreateBattle(new Coord(1, 1, 1));
 		var sim = battle.PlayerAgent.Sim;
+		StateMountTestKit.GrantHeat(sim.World.StateOf("player"), 70);
 		var actor = sim.World.StateOf("player");
 		actor.Fore = Coord.Up;
 		actor.Dorsal = Coord.Forward;
@@ -415,6 +427,7 @@ public sealed class RogueAbilityTests
 	public void BattleStateAndActionsRoundTripWithCooldownAndCharges()
 	{
 		var battle = CreateBattle(new Coord(1, 1, 1));
+		StateMountTestKit.GrantHeat(battle.Engine.World.StateOf("player"), 100);
 		var jump = new RoadsWeDontNeedRoadsAction("player", Origin + Coord.Up * 4);
 		battle.Engine.Commit(jump, new HighVelocityRodAction("player", ESpatialOrientation.Ventral));
 		var state = battle.Engine.World.StateOf("player");
@@ -423,13 +436,14 @@ public sealed class RogueAbilityTests
 		var restored = SaveDtoMapper.RestoreBattleUnitState(
 			JsonSerializer.Deserialize<BattleUnitStateDto>(json, options)!);
 		Assert.Equal(state.Position, restored.Position);
-		Assert.Equal(40, restored.Heat);
-		Assert.Equal(3, restored.CooldownRemaining(JumpMount));
+		Assert.Equal(state.Heat, restored.Heat);
+		Assert.Equal(state.PendingHeatRefund(JumpMount), restored.PendingHeatRefund(JumpMount));
 		Assert.Equal(1, restored.UsesRemaining(EAbilityKind.HighVelocityRod));
 		var registry = PersistenceRegistry.CreateDefault();
 		Assert.Equal(jump, registry.Read(registry.Write(jump)));
-		var reset = new Record<CooldownResetOnKillFacts>(new("player", JumpMount));
-		Assert.Equal(reset, registry.Read(registry.Write(reset)));
+		var refund = new Record<HeatChangedFacts>(new(
+			"player", 70, false, false, EHeatChangeReason.KillRefund, JumpMount, 70, 0));
+		Assert.Equal(refund, registry.Read(registry.Write(refund)));
 	}
 
 	private static BattleOrchestrator CreateBattle(

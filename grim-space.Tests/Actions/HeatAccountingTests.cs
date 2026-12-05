@@ -4,6 +4,7 @@ using GrimSpace.Battle.Encounter;
 using GrimSpace.Battle.Effects;
 using GrimSpace.Battle.PilotCapabilities;
 using GrimSpace.Battle.Player;
+using GrimSpace.Battle.Runtime;
 using GrimSpace.Battle.Units;
 using GrimSpace.Battle.Statuses;
 using GrimSpace.Math.Grid;
@@ -126,11 +127,11 @@ public sealed class HeatAccountingTests
 		});
 		using var battle = BattleTestFixture.BeginSimulation(player, BattleTestFixture.Enemy(Coord.Zero));
 		var state = player.State;
-		var abilityHeat = state.FindInstalled(mount.Kind, mount.Facet)!.Spec.HeatCost;
-		Assert.Equal(13m, System.Math.Round(abilityHeat, MidpointRounding.AwayFromZero));
-		Assert.Equal(6m, System.Math.Round(state.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
-		Assert.Equal(16m, System.Math.Round(state.HeatProfile.PilotAbilityHeatCost, MidpointRounding.AwayFromZero));
-		Assert.Equal(20m, ship.Loadout.InstalledAbilities.Single(a => a.Mount == mount).Spec.HeatCost);
+		var abilityHeat = state.FindInstalled(mount.Kind, mount.Facet)!.Spec.HeatGenerated;
+		Assert.Equal(19m, System.Math.Round(abilityHeat, MidpointRounding.AwayFromZero));
+		Assert.Equal(10m, System.Math.Round(state.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
+		Assert.Equal(24m, System.Math.Round(state.HeatProfile.PilotAbilityHeatCost, MidpointRounding.AwayFromZero));
+		Assert.Equal(20m, ship.Loadout.InstalledAbilities.Single(a => a.Mount == mount).Spec.HeatGenerated);
 
 		var restored = SaveDtoMapper.RestoreBattleUnitState(SaveDtoMapper.CaptureBattleUnitState(state));
 		var registry = PersistenceRegistry.CreateDefault();
@@ -139,7 +140,7 @@ public sealed class HeatAccountingTests
 		var world = SaveDtoMapper.RestoreBattleWorld(worldDto, registry);
 		foreach (var saved in new[] { restored, world.StateOf(PlayerId), state.Clone() })
 		{
-			Assert.Equal(abilityHeat, saved.FindInstalled(mount.Kind, mount.Facet)!.Spec.HeatCost);
+			Assert.Equal(abilityHeat, saved.FindInstalled(mount.Kind, mount.Facet)!.Spec.HeatGenerated);
 			Assert.Equal(state.Maneuverability.HeatPerActionPoint, saved.Maneuverability.HeatPerActionPoint);
 			Assert.Equal(state.HeatProfile.PilotAbilityHeatCost, saved.HeatProfile.PilotAbilityHeatCost);
 		}
@@ -147,12 +148,12 @@ public sealed class HeatAccountingTests
 		var effect = Assert.IsType<HeatChangeEffect>(
 			LightningCannonDef.Instance.Resolve(LightningCannonDef.Instance.Bind(PlayerId, mount.Facet), battle.Engine.World, runtime)[0]);
 		effect.Apply(battle.Engine.World, runtime, PlayerId);
-		Assert.Equal(13, state.Heat);
+		Assert.Equal(19, state.Heat);
 		effect.Undo(battle.Engine.World, runtime, PlayerId);
 		var pilotEffect = Assert.IsType<HeatChangeEffect>(
 			ShieldsUpDef.Instance.Resolve(new ShieldsUpAction(PlayerId), battle.Engine.World, runtime)[0]);
 		pilotEffect.Apply(battle.Engine.World, runtime, PlayerId);
-		Assert.Equal(16, state.Heat);
+		Assert.Equal(24, state.Heat);
 	}
 
 	[Theory]
@@ -169,7 +170,7 @@ public sealed class HeatAccountingTests
 		var state = GrimSpace.Battle.Units.State.FromShipInstance(ship, Coord.Zero);
 		var mounts = state.Loadout.InstalledAbilities.Where(a => a.Kind == ability).ToArray();
 		Assert.Equal(2, mounts.Length);
-		Assert.All(mounts, mounted => Assert.Equal(16m, mounted.Spec.HeatCost));
+		Assert.All(mounts, mounted => Assert.Equal(16m, mounted.Spec.HeatGenerated));
 	}
 
 	[Fact]
@@ -180,7 +181,7 @@ public sealed class HeatAccountingTests
 		var saved = SaveDtoMapper.CaptureBattleUnitState(state);
 		var costs = saved.AbilityHeatCosts.Select(cost =>
 			cost.Kind == EAbilityKind.ScrapDroneSwarm && cost.MountedOn == ESpatialOrientation.Port
-				? cost with { HeatCost = cost.HeatCost + 1 }
+				? cost with { HeatGenerated = cost.HeatGenerated + 1 }
 				: cost).ToArray();
 
 		Assert.Throws<InvalidDataException>(() =>
@@ -209,7 +210,7 @@ public sealed class HeatAccountingTests
 	{
 		var battle = BattleTestFixture.BeginSimulation(new Coord(5, 5, 5));
 		var state = battle.Engine.World.StateOf(PlayerId);
-		state.Heat = 100;
+		state.Heat = 0;
 		state.Overheat = true;
 		
 		Assert.True(BattleTestApply.TryApplyOne(
@@ -218,7 +219,7 @@ public sealed class HeatAccountingTests
 			battle.Engine.ActorRuntimes.For(PlayerId),
 			PlayerId));
 
-		Assert.Equal(100, state.Heat);
+		Assert.Equal(0, state.Heat);
 		Assert.False(state.Overdrive);
 	}
 
@@ -253,5 +254,121 @@ public sealed class HeatAccountingTests
 
 		Assert.Equal(2, state.CurrentActionPoints);
 		Assert.Equal(0, state.Heat);
+	}
+
+	[Fact]
+	public void SecondaryAvailabilityTracksHeatSpendPreviewAndUndo()
+	{
+		var player = Factory.Create(
+			ShipInstance.FromCatalog(PlayerId, EType.IndustrialGooper),
+			ETeam.Player,
+			new Coord(5, 5, 5),
+			new UserExecutionAgent());
+		using var battle = BattleTestFixture.BeginSimulation(
+			player,
+			BattleTestFixture.Enemy(new Coord(5, 5, 11)),
+			BattleTestFixture.Grid(size: 30));
+		var sim = battle.PlayerAgent.Sim;
+		var state = sim.World.StateOf(PlayerId);
+		var goop = state.FindInstalled(EAbilityKind.GoopGun)!;
+		var cost = goop.Spec.HeatCost;
+		StateMountTestKit.GrantHeat(state, cost - HeatChangeEffect.PerApSpent);
+		Assert.Equal(0, UnitDisplayState.Capture(state, ActorRuntime.From(null)).ReadyMounts(EAbilityKind.GoopGun));
+
+		var generate = new MoveStepAction(PlayerId);
+		var preview = sim.Peek(generate)!.Value.World.StateOf(PlayerId);
+		Assert.True(preview.Heat >= cost);
+		Assert.Equal(1, UnitDisplayState.Capture(preview, ActorRuntime.From(null)).ReadyMounts(EAbilityKind.GoopGun));
+		Assert.Equal(0, UnitDisplayState.Capture(state, ActorRuntime.From(null)).ReadyMounts(EAbilityKind.GoopGun));
+
+		Assert.True(sim.TryEnqueue(true, generate));
+		Assert.Equal(1, UnitDisplayState.Capture(sim.World.StateOf(PlayerId), ActorRuntime.From(null))
+			.ReadyMounts(EAbilityKind.GoopGun));
+
+		Assert.True(sim.TryEnqueue(true, GoopGunDef.Instance.Bind(PlayerId, goop.MountedOn)));
+		Assert.Equal(0, UnitDisplayState.Capture(sim.World.StateOf(PlayerId), ActorRuntime.From(null))
+			.ReadyMounts(EAbilityKind.GoopGun));
+
+		Assert.True(battle.PlayerAgent.Undo());
+		Assert.Equal(1, UnitDisplayState.Capture(sim.World.StateOf(PlayerId), ActorRuntime.From(null))
+			.ReadyMounts(EAbilityKind.GoopGun));
+	}
+
+	[Fact]
+	public void OverdriveCoolingPreviewClearsBonusAndSecondaryGate()
+	{
+		var player = Factory.Create(
+			ShipInstance.FromCatalog(PlayerId, EType.IndustrialGooper),
+			ETeam.Player,
+			new Coord(5, 5, 5),
+			new UserExecutionAgent());
+		using var battle = BattleTestFixture.BeginSimulation(
+			player,
+			BattleTestFixture.Enemy(new Coord(5, 5, 11)));
+		var state = battle.Engine.World.StateOf(PlayerId);
+		var capacity = state.HeatProfile.EffectiveCapacity;
+		state.Heat = capacity;
+		state.Overdrive = true;
+		battle.Engine.World.Timeline.Schedule(1, new EnterOverheatAction(PlayerId));
+		Assert.Equal(0, UnitDisplayState.Capture(state, ActorRuntime.From(null)).ReadyMounts(EAbilityKind.GoopGun));
+
+		var cooling = new HeatChangeEffect(-10);
+		cooling.Apply(battle.Engine.World, battle.Engine.ActorRuntimes.For(PlayerId), PlayerId);
+
+		Assert.False(state.Overdrive);
+		Assert.Equal(capacity - 10, state.Heat);
+		Assert.False(battle.Engine.World.Timeline.ContainsPending(
+			action => action is EnterOverheatAction enter && enter.ActorId == PlayerId));
+		Assert.True(UnitDisplayState.Capture(state, ActorRuntime.From(null)).ReadyMounts(EAbilityKind.GoopGun) > 0);
+	}
+
+	[Fact]
+	public void DisplayAndSaveRoundTripPendingHeatRefund()
+	{
+		var state = Factory.Create(
+			ShipInstance.FromCatalog(PlayerId, EType.Rogue),
+			ETeam.Player,
+			Coord.Zero,
+			new UserExecutionAgent()).State;
+		var mount = state.FindInstalled(EAbilityKind.RoadsWeDontNeedRoads)!.Mount;
+		state.MountRuntimeFor(mount).PendingHeatRefund = 70;
+		StateMountTestKit.GrantHeat(state, 10);
+
+		var display = UnitDisplayState.Capture(state, ActorRuntime.From(null));
+		var fromDisplay = display.ToState();
+		Assert.Equal(70, fromDisplay.PendingHeatRefund(mount));
+		Assert.Equal(10, fromDisplay.Heat);
+
+		var restored = SaveDtoMapper.RestoreBattleUnitState(SaveDtoMapper.CaptureBattleUnitState(state));
+		Assert.Equal(70, restored.PendingHeatRefund(mount));
+		Assert.Equal(10, restored.Heat);
+	}
+
+	[Fact]
+	public void RestoreBattleUnit_RejectsMutuallyExclusiveHeatPhases()
+	{
+		var state = BattleTestFixture.Player(Coord.Zero).State;
+		state.Heat = state.HeatProfile.EffectiveCapacity;
+		state.Overdrive = true;
+		var saved = SaveDtoMapper.CaptureBattleUnitState(state);
+
+		Assert.Throws<InvalidDataException>(() =>
+			SaveDtoMapper.RestoreBattleUnitState(saved with { Overheat = true, Heat = 0 }));
+	}
+
+	[Fact]
+	public void RestoreBattleUnit_RejectsPendingRefundOnIneligibleMount()
+	{
+		var state = BattleTestFixture.Player(Coord.Zero).State;
+		var mount = state.FindInstalled(EAbilityKind.LightningCannon)!.Mount;
+		var saved = SaveDtoMapper.CaptureBattleUnitState(state);
+		var runtime = saved.MountRuntime
+			.Select(entry => entry.Kind == mount.Kind && entry.MountedOn == mount.Facet
+				? entry with { PendingHeatRefund = 5 }
+				: entry)
+			.ToArray();
+
+		Assert.Throws<InvalidDataException>(() =>
+			SaveDtoMapper.RestoreBattleUnitState(saved with { MountRuntime = runtime }));
 	}
 }

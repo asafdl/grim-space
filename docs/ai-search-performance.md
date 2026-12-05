@@ -134,7 +134,7 @@ The fingerprint includes:
 - Identity and parent, team/faction/type/initiative, position and orientation basis.
 - Hull, directional shields and base capacities; fuel and projectile parameters.
 - Exact heat, Overdrive, and Overheat.
-- Ability uses/cooldowns and activation flags, including shields, vents, brace, engine overcharge, and weakspot.
+- Ability uses, pending heat-refund entitlements on refundable mounts, and activation flags, including shields, vents, brace, engine overcharge, and weakspot. Pilot cooldowns remain independent.
 - Defensive-maneuver use, shield dynamo, scrap/reactive stacks, and cooled cryo-plume IDs.
 - Other units' AP/MP; the acting unit's AP, MP, and negative actor action count remain separate dominance dimensions.
 - Ordered statuses, priority, polarity, action tags, callback semantics, and payload state.

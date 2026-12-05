@@ -78,13 +78,14 @@ public sealed class IonStormTests
 		Assert.Equal(grantOrder, TemporaryShields.ExtractGrants(actor).Select(grant => grant.GrantId));
 		Assert.Single(records.OfType<Record<ShieldsChangedFacts>>());
 		Assert.Equal(100, actor.Heat);
+		Assert.True(actor.Overdrive);
 		Assert.Equal(1, world.Timeline.CountPending(a => a is EnterOverheatAction));
 
 		reentry.Undo(world, runtime, PlayerId);
 		Assert.Equal(initial + 2, TemporaryShields.TotalOnFace(actor, face));
 		Assert.Equal(70, actor.Heat);
-		Assert.True(actor.Overdrive);
-		Assert.Equal(1, world.Timeline.CountPending(a => a is EnterOverheatAction));
+		Assert.False(actor.Overdrive);
+		Assert.Equal(0, world.Timeline.CountPending(a => a is EnterOverheatAction));
 	}
 
 	[Fact]

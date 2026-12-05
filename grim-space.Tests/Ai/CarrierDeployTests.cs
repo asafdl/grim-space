@@ -20,6 +20,7 @@ public sealed class CarrierDeployTests
 		var player = BattleTestFixture.Player(new Coord(0, 5, 5));
 		var carrier = BattleTestFixture.Carrier(new Coord(5, 5, 5));
 		carrier.State.CurrentActionPoints = 0;
+		StateMountTestKit.GrantHeat(carrier.State, CatalogExpectations.DefaultMinerBaySpec().HeatCost);
 
 		var battle = BattleTestFixture.BeginSimulation(player, carrier);
 		var actions = await BattleTestFixture.AwaitUnitActions(battle, carrier);
@@ -28,12 +29,13 @@ public sealed class CarrierDeployTests
 	}
 
 	[Fact]
-	public async Task BuildTurnActions_SkipsDeployWhileCooldownActive()
+	public async Task BuildTurnActions_SkipsDeployWhenHeatInsufficient()
 	{
 		var player = BattleTestFixture.Player(new Coord(0, 5, 5));
 		var carrier = BattleTestFixture.Carrier(new Coord(5, 5, 5));
 		carrier.State.CurrentActionPoints = 0;
-		StateMountTestKit.SetCooldownRemaining(carrier.State, GrimSpace.Units.Loadouts.Abilities.EAbilityKind.MinerBay, 1);
+		// Below MinerBay price even after a primary generate (20); no need to strip charges.
+		carrier.State.Heat = 0;
 
 		var battle = BattleTestFixture.BeginSimulation(player, carrier);
 		var actions = await BattleTestFixture.AwaitUnitActions(battle, carrier);
@@ -48,6 +50,7 @@ public sealed class CarrierDeployTests
 		var player = BattleTestFixture.Player(new Coord(0, 5, 5));
 		var carrier = BattleTestFixture.Carrier(carrierPos);
 		carrier.State.CurrentActionPoints = 0;
+		StateMountTestKit.GrantHeat(carrier.State, CatalogExpectations.DefaultMinerBaySpec().HeatCost);
 
 		var frame = BodyFrame.From(carrier.State);
 		var blockedBay = carrierPos + frame.Step(ESpatialOrientation.Ventral);
@@ -67,6 +70,7 @@ public sealed class CarrierDeployTests
 		var player = BattleTestFixture.Player(new Coord(0, 5, 5));
 		var carrier = BattleTestFixture.Carrier(new Coord(5, 5, 5));
 		carrier.State.CurrentActionPoints = 0;
+		StateMountTestKit.GrantHeat(carrier.State, CatalogExpectations.DefaultMinerBaySpec().HeatCost);
 
 		var battle = BattleTestFixture.BeginSimulation(player, carrier);
 		FillLivingRepurposedMiners(

@@ -7,6 +7,7 @@ using GrimSpace.Core.Actions;
 using GrimSpace.Math.Grid;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
+using GrimSpace.Units.Loadouts.Abilities;
 
 namespace GrimSpace.Tests.Presentation;
 
@@ -156,6 +157,13 @@ public sealed class AbilityDisplacementPreviewTests
 		var player = Factory.Create(
 			ShipInstance.FromCatalog("player", ability == "roads" ? EType.Rogue : EType.IndustrialGooper),
 			ETeam.Player, Origin, new UserExecutionAgent());
+		if (ability is "roads" or "goop")
+		{
+			var kind = ability == "roads" ? EAbilityKind.RoadsWeDontNeedRoads : EAbilityKind.GoopGun;
+			var cost = player.State.FindInstalled(kind)!.Spec.HeatCost;
+			StateMountTestKit.GrantHeat(player.State, cost);
+		}
+
 		return BattleTestFixture.BeginSimulation(
 			player, BattleTestFixture.Enemy(Origin + Coord.Forward * (enemyOffset ?? (ability == "ram" ? 3 : 6))),
 			BattleTestFixture.Grid(size: 30));

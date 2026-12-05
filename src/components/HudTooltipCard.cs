@@ -156,10 +156,10 @@ public sealed partial class HudTooltipCard : PanelContainer
 			child.QueueFree();
 		}
 
-		if (headerIcon is not null)
-			_content.AddChild(CreateFormattedText($"[icon: {headerIcon}]"));
-		else if (!string.IsNullOrWhiteSpace(tooltip.Title))
+		if (!string.IsNullOrWhiteSpace(tooltip.Title))
 			_content.AddChild(CreateTitle(tooltip.Title));
+		else if (headerIcon is not null)
+			_content.AddChild(CreateFormattedText($"[icon: {headerIcon}]"));
 		AddSections(tooltip.Details);
 		AddSections(tooltip.Body);
 		if (tooltip.InlineRows is not null)
@@ -261,7 +261,10 @@ public sealed partial class HudTooltipCard : PanelContainer
 			CustomMaximumSize = new Vector2(TooltipContentWidth, -1f),
 		};
 		ApplyTextStyle(label, BoldFont, _palette.Title, rich: true);
-		label.AddText(text);
+		if (HudIconMarkup.Contains(text))
+			HudIconMarkup.Append(label, text, _palette.Title, TooltipIconSize);
+		else
+			label.AddText(text);
 		return label;
 	}
 

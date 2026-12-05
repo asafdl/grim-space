@@ -274,54 +274,54 @@ public sealed class PilotQuirkCatalogTests
 	}
 
 	[Fact]
-	public void IceGears_GrantsHeatGainReduction()
+	public void IceGears_GrantsHeatGainBonus()
 	{
 		var definition = PilotQuirkCatalog.Get(EPilotQuirkId.IceGears);
 
 		Assert.Equal(EPilotQuirkPolarity.Positive, definition.Polarity);
-		Assert.Equal([EPilotCapabilityId.HeatGainReduction], definition.CapabilityIds);
+		Assert.Equal([EPilotCapabilityId.HeatGainBonus], definition.CapabilityIds);
 		Assert.Equal("Ice Gears", definition.Name);
 		Assert.Contains(
-			PilotSkillPercents.PodRacer.HeatGainReductionPercent.ToString(),
+			PilotSkillPercents.PodRacer.HeatGainBonusPercent.ToString(),
 			definition.Description);
 	}
 
 	[Fact]
-	public void RadiatorFanatic_GrantsHeatClearBonus()
+	public void RadiatorFanatic_GrantsHeatGainBonus()
 	{
 		var definition = PilotQuirkCatalog.Get(EPilotQuirkId.RadiatorFanatic);
 
 		Assert.Equal(EPilotQuirkPolarity.Positive, definition.Polarity);
-		Assert.Equal([EPilotCapabilityId.HeatClearBonus], definition.CapabilityIds);
+		Assert.Equal([EPilotCapabilityId.HeatGainBonus], definition.CapabilityIds);
 		Assert.Equal("Radiator Fanatic", definition.Name);
 		Assert.Contains(
-			PilotSkillPercents.RadiatorFanatic.HeatClearBonusPercent.ToString(),
+			PilotSkillPercents.RadiatorFanatic.HeatGainBonusPercent.ToString(),
 			definition.Description);
 	}
 
 	[Fact]
-	public void FurnaceCore_GrantsHeatGainBonus()
+	public void FurnaceCore_GrantsHeatCapacityPenalty()
 	{
 		var definition = PilotQuirkCatalog.Get(EPilotQuirkId.FurnaceCore);
 
 		Assert.Equal(EPilotQuirkPolarity.Negative, definition.Polarity);
-		Assert.Equal([EPilotCapabilityId.HeatGainBonus], definition.CapabilityIds);
+		Assert.Equal([EPilotCapabilityId.HeatCapacityPenalty], definition.CapabilityIds);
 		Assert.Equal("Furnace Core", definition.Name);
 		Assert.Contains(
-			PilotSkillPercents.SynthSinger.HeatGainBonusPercent.ToString(),
+			PilotSkillPercents.FurnaceCore.HeatCapacityPenaltyPercent.ToString(),
 			definition.Description);
 	}
 
 	[Fact]
-	public void CloggedVents_GrantsHeatClearPenalty()
+	public void CloggedVents_GrantsHeatGainReduction()
 	{
 		var definition = PilotQuirkCatalog.Get(EPilotQuirkId.CloggedVents);
 
 		Assert.Equal(EPilotQuirkPolarity.Negative, definition.Polarity);
-		Assert.Equal([EPilotCapabilityId.HeatClearPenalty], definition.CapabilityIds);
+		Assert.Equal([EPilotCapabilityId.HeatGainReduction], definition.CapabilityIds);
 		Assert.Equal("Clogged Vents", definition.Name);
 		Assert.Contains(
-			(100 - PilotSkillPercents.CloggedVents.HeatClearTakenPercent).ToString(),
+			(100 - PilotSkillPercents.CloggedVents.HeatGainTakenPercent).ToString(),
 			definition.Description);
 	}
 

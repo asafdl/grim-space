@@ -15,6 +15,7 @@ using GrimSpace.Math.Grid;
 using GrimSpace.Pilots;
 using GrimSpace.Run.Persistence;
 using GrimSpace.Units.Enums;
+using GrimSpace.Units.Loadouts.Abilities;
 using GrimSpace.World.Factions;
 
 namespace GrimSpace.Tests.Effects;
@@ -148,6 +149,7 @@ public sealed class OneWithTheVoidTests
 		};
 
 		var battle = BattleOrchestrator.FromEncounter(encounter, gridSize: 12);
+		StateMountTestKit.FundAbility(battle.Engine.World.StateOf(PlayerId), EAbilityKind.VoidBombLauncher);
 		battle.Engine.Commit(VoidBombDef.Instance.Bind(PlayerId, ESpatialOrientation.Ventral));
 		var torpedo = Assert.Single(
 			UnitRegistry.For(battle.Engine.World).All,

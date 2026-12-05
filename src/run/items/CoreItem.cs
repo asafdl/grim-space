@@ -95,7 +95,6 @@ public sealed class CoreItem : IItem
 		if ((modifier.Kind is ECoreModifierKind.ShieldPercent
 			or ECoreModifierKind.HullPercent
 			or ECoreModifierKind.HeatCapacityPercent
-			or ECoreModifierKind.HeatRecoveryPercent
 			or ECoreModifierKind.OverdriveDamagePercent
 			or ECoreModifierKind.WeaponDamagePercent
 			or ECoreModifierKind.AbilityDamagePercent

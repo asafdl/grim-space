@@ -53,52 +53,27 @@ public static class Factory
 
 		var profile = state.HeatProfile;
 		var capacity = profile.Capacity;
-		var gainMultiplier = 1f;
-		var clearPerTurn = profile.ClearPerTurn;
+		var gainMultiplier = 1m;
 
-		var heatGainReductionStacks = pilot.CapabilityGrants.Count(grant =>
-			grant.CapabilityId == EPilotCapabilityId.HeatGainReduction);
-		if (heatGainReductionStacks > 0)
-		{
-			var reductionPercent = PilotSkillPercents.PodRacer.HeatGainReductionPercent;
-			ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(reductionPercent, 100);
-			var retainedFraction = (100 - reductionPercent) / 100f;
-			for (var i = 0; i < heatGainReductionStacks; i++)
-				gainMultiplier *= retainedFraction;
-		}
-
-		var heatGainBonusStacks = pilot.CapabilityGrants.Count(grant =>
-			grant.CapabilityId == EPilotCapabilityId.HeatGainBonus);
-		if (heatGainBonusStacks > 0)
-		{
-			var gainBonusPercent =
-				heatGainBonusStacks * PilotSkillPercents.SynthSinger.HeatGainBonusPercent;
-			gainMultiplier *= (100 + gainBonusPercent) / 100f;
-		}
-
-		var clearBonusPercent = 0;
 		foreach (var grant in pilot.CapabilityGrants)
 		{
-			if (grant.CapabilityId != EPilotCapabilityId.HeatClearBonus)
+			if (grant.CapabilityId != EPilotCapabilityId.HeatGainReduction)
 				continue;
-			clearBonusPercent += grant.Source.Kind == EPilotCapabilitySourceKind.Quirk
-				&& grant.Source.Id == nameof(EPilotQuirkId.RadiatorFanatic)
-				? PilotSkillPercents.RadiatorFanatic.HeatClearBonusPercent
-				: PilotSkillPercents.CyberJunkie.HeatClearBonusPercent;
-		}
-		if (clearBonusPercent > 0)
-			clearPerTurn = ScalePercent(clearPerTurn, 100 + clearBonusPercent);
-
-		var heatClearPenaltyStacks = pilot.CapabilityGrants.Count(grant =>
-			grant.CapabilityId == EPilotCapabilityId.HeatClearPenalty);
-		if (heatClearPenaltyStacks > 0)
-		{
-			var retainPercent = PilotSkillPercents.CloggedVents.HeatClearTakenPercent;
+			var retainPercent = PilotSkillPercents.CloggedVents.HeatGainTakenPercent;
 			ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(retainPercent, 0);
 			ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(retainPercent, 100);
-			for (var i = 0; i < heatClearPenaltyStacks; i++)
-				clearPerTurn = ScalePercent(clearPerTurn, retainPercent);
+			gainMultiplier *= retainPercent / 100m;
 		}
+
+		var gainBonusPercent = 0;
+		foreach (var grant in pilot.CapabilityGrants)
+		{
+			if (grant.CapabilityId != EPilotCapabilityId.HeatGainBonus)
+				continue;
+			gainBonusPercent += HeatGainBonusPercentFor(grant);
+		}
+		if (gainBonusPercent > 0)
+			gainMultiplier *= (100 + gainBonusPercent) / 100m;
 
 		var heatCapacityBonusStacks = pilot.CapabilityGrants.Count(grant =>
 			grant.CapabilityId == EPilotCapabilityId.HeatCapacityBonus);
@@ -109,23 +84,47 @@ public static class Factory
 			capacity = ScalePercent(capacity.Value, 100 + capacityBonusPercent);
 		}
 
-		if (gainMultiplier == 1f
-			&& clearPerTurn == profile.ClearPerTurn
-			&& capacity == profile.Capacity)
+		var heatCapacityPenaltyStacks = pilot.CapabilityGrants.Count(grant =>
+			grant.CapabilityId == EPilotCapabilityId.HeatCapacityPenalty);
+		if (heatCapacityPenaltyStacks > 0 && capacity is > 0)
+		{
+			var penaltyPercent = PilotSkillPercents.FurnaceCore.HeatCapacityPenaltyPercent;
+			ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(penaltyPercent, 100);
+			for (var i = 0; i < heatCapacityPenaltyStacks; i++)
+				capacity = ScalePercent(capacity.Value, 100 - penaltyPercent);
+		}
+
+		if (gainMultiplier == 1m && capacity == profile.Capacity)
 			return;
 
-		var gain = (decimal)(double)gainMultiplier;
+		var gain = gainMultiplier;
 		state.Loadout = state.Loadout with
 		{
 			InstalledAbilities = state.Loadout.InstalledAbilities
-				.Select(ability => ability.WithHeatCost(ability.Spec.HeatCost * gain))
+				.Select(ability => ability.WithHeatAmounts(
+					ability.Spec.HeatGenerated * gain,
+					ability.Spec.HeatCost))
 				.ToArray(),
 		};
 		state.Maneuverability = state.Maneuverability.WithHeatCosts(
 			state.Maneuverability.HeatPerActionPoint * gain,
 			state.Maneuverability.HeatPerManeuverPoint * gain);
-		state.HeatProfile = new HeatSpec(capacity, clearPerTurn, profile.PilotAbilityHeatCost * gain);
+		state.HeatProfile = new HeatSpec(capacity, profile.ClearPerTurn, profile.PilotAbilityHeatCost * gain);
 	}
+
+	private static int HeatGainBonusPercentFor(PilotCapabilityGrant grant) =>
+		grant.Source switch
+		{
+			{ Kind: EPilotCapabilitySourceKind.Quirk, Id: nameof(EPilotQuirkId.RadiatorFanatic) } =>
+				PilotSkillPercents.RadiatorFanatic.HeatGainBonusPercent,
+			{ Kind: EPilotCapabilitySourceKind.Background, Id: nameof(EPilotBackgroundId.CyberJunkie) } =>
+				PilotSkillPercents.CyberJunkie.HeatGainBonusPercent,
+			{ Kind: EPilotCapabilitySourceKind.Background, Id: nameof(EPilotBackgroundId.PodRacer) } =>
+				PilotSkillPercents.PodRacer.HeatGainBonusPercent,
+			{ Kind: EPilotCapabilitySourceKind.Quirk, Id: nameof(EPilotQuirkId.IceGears) } =>
+				PilotSkillPercents.PodRacer.HeatGainBonusPercent,
+			_ => PilotSkillPercents.SynthSinger.HeatGainBonusPercent,
+		};
 
 	private static void ApplyBaseHullPenalty(State state, PilotBattleSnapshot pilot)
 	{

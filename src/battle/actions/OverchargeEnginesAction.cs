@@ -56,8 +56,7 @@ public sealed class OverchargeEnginesDef
 			return false;
 
 		var state = world.StateOf(action.ActorId);
-		return !state.Overheat
-			&& state.OverchargeEnginesCooldownRemaining == 0;
+		return state.OverchargeEnginesCooldownRemaining == 0;
 	}
 
 	public IReadOnlyList<IEffect<BattleWorld, ActorRuntime>> Resolve(

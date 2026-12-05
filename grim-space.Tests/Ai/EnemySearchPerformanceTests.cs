@@ -107,6 +107,8 @@ public sealed class EnemySearchPerformanceTests(ITestOutputHelper output)
 		Assert.Equal(rawIds.BestScore, canonical.BestScore);
 		Assert.True(canonical.EvaluatedFrames < rawIds.EvaluatedFrames * 2 / 3,
 			$"Expected at least one third fewer evaluations: raw={rawIds.EvaluatedFrames}, canonical={canonical.EvaluatedFrames}.");
+		Assert.True(timer.Elapsed < TimeSpan.FromSeconds(15),
+			$"Canonical search took {timer.Elapsed} (raw_ms={rawMilliseconds:F1}).");
 		var replay = simulation.Fork();
 		foreach (var action in Assert.Single(canonical.Frames).Path)
 			Assert.True(replay.TryEnqueue(action));

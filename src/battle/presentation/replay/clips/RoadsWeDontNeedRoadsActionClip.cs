@@ -17,10 +17,9 @@ public sealed class RoadsWeDontNeedRoadsActionClip : IReplayClip
 		var state = context.ReplayState.StateOf(jump.ActorId);
 		var installed = state.FindInstalled(EAbilityKind.RoadsWeDontNeedRoads)
 			?? throw new InvalidOperationException("Jump replay actor has no jump installed.");
-		if (installed.Spec is not RoadsWeDontNeedRoadsSpec spec)
+		if (installed.Spec is not RoadsWeDontNeedRoadsSpec)
 			throw new InvalidOperationException("Jump replay spec missing.");
 		state.Position = moved.To;
-		state.MountRuntimeFor(installed.Mount).CooldownRemaining = spec.CooldownTurns;
 		var speed = context.PlaybackSpeed;
 		context.UnitViews[jump.ActorId].AnimateTeleport(state, speed);
 		return ClipPlayback.Pause(ReplayTiming.AtSpeed(PixelTeleportEffect.DurationSeconds, speed));

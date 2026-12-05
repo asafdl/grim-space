@@ -14,61 +14,50 @@ namespace GrimSpace.Tests.PilotCapabilities;
 public sealed class HeatQuirkTests
 {
 	[Fact]
-	public void IceGears_AppliesHeatGainReduction()
+	public void IceGears_AppliesHeatGainBonus()
 	{
 		var spawn = QuirkSpawn(EPilotQuirkId.IceGears);
-		var unit = Factory.Create(spawn);
-		Assert.Equal(8, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
-	}
-
-	[Fact]
-	public void FurnaceCore_AppliesHeatGainBonus()
-	{
-		var spawn = QuirkSpawn(EPilotQuirkId.FurnaceCore);
 		var unit = Factory.Create(spawn);
 		Assert.Equal(12, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
 	}
 
 	[Fact]
-	public void RadiatorFanatic_AppliesFifteenPercentHeatClearBonus()
+	public void FurnaceCore_AppliesHeatCapacityPenalty()
+	{
+		var spawn = QuirkSpawn(EPilotQuirkId.FurnaceCore);
+		var unit = Factory.Create(spawn);
+		var expected = (int)System.Math.Round(
+			spawn.Ship.Spec.Heat.EffectiveCapacity
+			* (100 - PilotSkillPercents.FurnaceCore.HeatCapacityPenaltyPercent)
+			/ 100m,
+			MidpointRounding.AwayFromZero);
+		Assert.Equal(expected, unit.State.HeatProfile.EffectiveCapacity);
+	}
+
+	[Fact]
+	public void RadiatorFanatic_AppliesFifteenPercentHeatGainBonus()
 	{
 		var spawn = QuirkSpawn(EPilotQuirkId.RadiatorFanatic);
 		var unit = Factory.Create(spawn);
-		var baselineClear = spawn.Ship.Spec.Heat.ClearPerTurn;
-		var expectedClear = (int)System.Math.Round(
-			baselineClear * (100 + PilotSkillPercents.RadiatorFanatic.HeatClearBonusPercent) / 100m,
-			MidpointRounding.AwayFromZero);
-
-		Assert.Equal(expectedClear, unit.State.HeatProfile.ClearPerTurn);
-		Assert.NotEqual(
-			(int)System.Math.Round(
-				baselineClear * (100 + PilotSkillPercents.CyberJunkie.HeatClearBonusPercent) / 100m,
-				MidpointRounding.AwayFromZero),
-			unit.State.HeatProfile.ClearPerTurn);
+		Assert.Equal(12, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
 	}
 
 	[Fact]
-	public void CloggedVents_AppliesHeatClearPenaltyMultiplicatively()
+	public void CloggedVents_AppliesHeatGainReductionMultiplicatively()
 	{
 		var spawn = QuirkSpawn(EPilotQuirkId.CloggedVents);
 		var unit = Factory.Create(spawn);
-		var expectedClear = (int)System.Math.Round(
-			spawn.Ship.Spec.Heat.ClearPerTurn
-			* PilotSkillPercents.CloggedVents.HeatClearTakenPercent
-			/ 100m,
-			MidpointRounding.AwayFromZero);
-
-		Assert.Equal(expectedClear, unit.State.HeatProfile.ClearPerTurn);
+		Assert.Equal(8, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
 	}
 
 	[Fact]
-	public void CloggedVents_StacksHeatClearPenaltyMultiplicatively()
+	public void CloggedVents_StacksHeatGainReductionMultiplicatively()
 	{
 		var grant = Assert.Single(
 			PilotCapabilityGrant.FromQuirks(
 				"pilot-a",
 				[EPilotQuirkId.CloggedVents],
-				id => id == EPilotCapabilityId.HeatClearPenalty));
+				id => id == EPilotCapabilityId.HeatGainReduction));
 		var spawn = new BattleSpawn
 		{
 			Ship = ShipInstance.FromCatalog("fighter-a", EType.Fighter),
@@ -80,13 +69,7 @@ public sealed class HeatQuirkTests
 		};
 
 		var unit = Factory.Create(spawn);
-		var retain = PilotSkillPercents.CloggedVents.HeatClearTakenPercent;
-		var once = (int)System.Math.Round(
-			spawn.Ship.Spec.Heat.ClearPerTurn * retain / 100m,
-			MidpointRounding.AwayFromZero);
-		var twice = (int)System.Math.Round(once * retain / 100m, MidpointRounding.AwayFromZero);
-
-		Assert.Equal(twice, unit.State.HeatProfile.ClearPerTurn);
+		Assert.Equal(6, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
 	}
 
 	private static BattleSpawn QuirkSpawn(EPilotQuirkId quirkId)

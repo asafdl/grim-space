@@ -101,17 +101,21 @@ public sealed record UnitDisplayState(
 	public int ReadyMounts(EAbilityKind kind) =>
 		Mounts.Count(mount =>
 			mount.Mount.Kind == kind
-			&& mount.CooldownRemaining == 0);
+			&& CanUseMountedAbility(mount));
 
 	public int MountCount(EAbilityKind kind) =>
 		Mounts.Count(mount => mount.Mount.Kind == kind);
 
-	public int CooldownTurnsRemaining(EAbilityKind kind)
+	public bool CanUseMountedAbility(MountDisplayState mount)
 	{
-		var ofKind = Mounts.Where(mount => mount.Mount.Kind == kind).ToArray();
-		if (ofKind.Length == 0 || ofKind.Any(mount => mount.CooldownRemaining == 0))
-			return 0;
-		return ofKind.Min(mount => mount.CooldownRemaining);
+		var installed = Loadout.InstalledAbilities.FirstOrDefault(ability => ability.Mount == mount.Mount);
+		if (installed is null)
+			return false;
+		if (installed.Spec is IPerTurnAbility)
+			return mount.UsesRemaining > 0;
+		return !Overdrive
+			&& installed.Spec.HeatCost > 0
+			&& Heat >= installed.Spec.HeatCost;
 	}
 
 	public int PerTurnUsesCooldownRemaining(EAbilityKind kind) =>
@@ -156,7 +160,7 @@ public sealed record UnitDisplayState(
 			state.MountRuntime[mount.Mount] = new MountRuntimeCounters
 			{
 				UsesRemaining = mount.UsesRemaining,
-				CooldownRemaining = mount.CooldownRemaining,
+				PendingHeatRefund = mount.PendingHeatRefund,
 			};
 		}
 

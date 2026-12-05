@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using GrimSpace.Battle.Actions;
 using GrimSpace.Battle.Runtime;
 using GrimSpace.Battle.Statuses;
 using GrimSpace.Battle.Units;
@@ -13,9 +12,10 @@ using GrimSpace.Units.Loadouts.Abilities;
 namespace GrimSpace.Battle.Ai;
 
 // Heat is part of the key, not the budget: a cooler state with more AP/MP cannot always reproduce a
-// hotter state's Overdrive shot, and higher heat is not uniformly better.
-// TODO: exact heat multiplies frames (~9.6x on DevGooper). Replace with a shortcut heuristic, e.g. key exact
-// heat only while Overdrive is still reachable this turn, otherwise collapse it to zero / non-zero.
+// hotter state's Overdrive shot, and higher heat is not uniformly better. PendingHeatRefund is also
+// keyed per mount so equal pose/heat with different refund entitlement cannot merge.
+// TODO: exact heat multiplies frames (~9.6x on DevGooper). A zero/nonzero heat bucket is even less
+// valid now that several secondary affordability thresholds matter; defer any shortcut heuristic.
 internal readonly record struct CapabilitySearchState(
 	Coord Position,
 	Coord Fore,
@@ -69,26 +69,35 @@ internal static class BattleSearchVisit
 
 	public static Func<BattleSimulation, string, SearchVisitState> ForCapabilitySearch(BattleSimulation anchor)
 	{
-		var start = anchor.Actions.Count;
 		var originalIds = anchor.World.UnitRegistry.Ids.ToHashSet(StringComparer.Ordinal);
 		var terrain = anchor.World.NonUnits.ToDictionary();
 		return (simulation, actorId) =>
 		{
-			var aliases = new Dictionary<string, string>(StringComparer.Ordinal);
-			foreach (var action in simulation.Actions.Skip(start).OfType<VoidBombAction>())
+			// Engine ids are bookkeeping. Shot-like units (void bombs) are keyed like a weapon
+			// effect: type/pose/projectile params only. Other search-spawned units omit the
+			// generated id the same way. Pre-existing ships keep stable original:id keys.
+			string Identity(string id)
 			{
-				if (!originalIds.Contains(action.SpawnedUnitId)
-					&& simulation.World.UnitRegistry.Contains(action.SpawnedUnitId))
-					aliases.TryAdd(action.SpawnedUnitId, $"spawn:{aliases.Count}");
+				if (string.IsNullOrEmpty(id))
+					return id;
+				if (IsShotLike(simulation.World, id))
+					return "shot";
+				return originalIds.Contains(id) ? $"original:{id}" : "spawn";
 			}
-			string Identity(string id) =>
-				aliases.TryGetValue(id, out var alias) ? alias : $"original:{id}";
 
 			var actor = simulation.StateOf<ActorState>(actorId);
-			var fingerprint = new StringBuilder();
 			var rules = new List<object?>();
+			var segments = new List<string>();
 			foreach (var unit in simulation.World.UnitRegistry.All)
-				AppendUnit(fingerprint, rules, unit, actorId, Identity);
+			{
+				var segment = new StringBuilder();
+				AppendUnit(segment, rules, unit, actorId, Identity);
+				segments.Add(segment.ToString());
+			}
+			segments.Sort(StringComparer.Ordinal);
+			var fingerprint = new StringBuilder();
+			foreach (var segment in segments)
+				fingerprint.Append(segment);
 			AppendTerrainChanges(fingerprint, simulation.World, terrain, Identity);
 			return new SearchVisitState(
 				new CapabilitySearchWorldState(fingerprint.ToString(), rules),
@@ -99,6 +108,12 @@ internal static class BattleSearchVisit
 				]);
 		};
 	}
+
+	private static bool IsShotLike(BattleWorld world, string unitId) =>
+		world.UnitRegistry.TryGet(unitId, out var unit) && IsShotLike(unit);
+
+	private static bool IsShotLike(Unit unit) =>
+		unit.State.Type == EType.VoidBomb || unit.State.Projectile is not null;
 
 	public static SearchVisitState ForCapabilities(BattleSimulation sim, string actorId)
 	{
@@ -162,17 +177,29 @@ internal static class BattleSearchVisit
 
 	private static string DamageFingerprint(BattleSimulation sim)
 	{
-		var fingerprint = new StringBuilder();
-		foreach (var unit in sim.World.UnitRegistry.All.OrderBy(unit => unit.State.Id, StringComparer.Ordinal))
+		var segments = new List<string>();
+		foreach (var unit in sim.World.UnitRegistry.All)
 		{
 			var state = unit.State;
-			fingerprint.Append(CultureInfo.InvariantCulture,
-				$"{state.Id.Length}:{state.Id}:{state.CurrentHullPoints}");
+			var segment = new StringBuilder();
+			if (IsShotLike(unit))
+			{
+				segment.Append(CultureInfo.InvariantCulture,
+					$"shot:{state.Type}:{state.Position}:{state.Fore}:{state.Dorsal}:{state.Starboard}"
+					+ $":{state.CurrentHullPoints}:{state.FuelRemaining}:{state.Projectile}");
+			}
+			else
+			{
+				segment.Append(CultureInfo.InvariantCulture,
+					$"{state.Id.Length}:{state.Id}:{state.CurrentHullPoints}");
+			}
 			foreach (var face in Faces)
-				fingerprint.Append(CultureInfo.InvariantCulture, $":{state.CurrentShieldPoints[face]}");
-			fingerprint.Append('|');
+				segment.Append(CultureInfo.InvariantCulture, $":{state.CurrentShieldPoints[face]}");
+			segment.Append('|');
+			segments.Add(segment.ToString());
 		}
-		return fingerprint.ToString();
+		segments.Sort(StringComparer.Ordinal);
+		return string.Concat(segments);
 	}
 
 	private static void AppendText(StringBuilder fingerprint, string value) =>
@@ -268,6 +295,6 @@ internal static class BattleSearchVisit
 			actor.Loadout.InstalledAbilities.Select(installed =>
 			{
 				var runtime = actor.MountRuntimeFor(installed.Mount);
-				return $"{installed.Spec.Kind}:{installed.MountedOn}:{runtime.UsesRemaining}:{runtime.CooldownRemaining}";
+				return $"{installed.Spec.Kind}:{installed.MountedOn}:{runtime.UsesRemaining}:{runtime.PendingHeatRefund}";
 			}));
 }

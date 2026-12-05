@@ -360,7 +360,7 @@ public static class SaveDtoMapper
 				Kind = pair.Key.Kind,
 				MountedOn = pair.Key.Facet,
 				pair.Value.UsesRemaining,
-				pair.Value.CooldownRemaining,
+				pair.Value.PendingHeatRefund,
 			}).ToArray(),
 		});
 	}
@@ -411,8 +411,9 @@ public static class SaveDtoMapper
 				new MountRuntimeCounters
 				{
 					UsesRemaining = runtime.UsesRemaining,
-					CooldownRemaining = runtime.CooldownRemaining,
+					PendingHeatRefund = runtime.PendingHeatRefund,
 				};
+		ValidateMountHeatRuntime(state);
 		return state;
 	}
 
@@ -504,7 +505,7 @@ public static class SaveDtoMapper
 					Kind = pair.Key.Kind,
 					MountedOn = pair.Key.Facet,
 					pair.Value.UsesRemaining,
-					pair.Value.CooldownRemaining,
+					pair.Value.PendingHeatRefund,
 				}).ToArray(),
 			});
 		}).ToArray();
@@ -1074,8 +1075,9 @@ public static class SaveDtoMapper
 					new MountRuntimeCounters
 					{
 						UsesRemaining = runtime.UsesRemaining,
-						CooldownRemaining = runtime.CooldownRemaining,
+						PendingHeatRefund = runtime.PendingHeatRefund,
 					};
+			ValidateMountHeatRuntime(state);
 			return BattleFactory.Create(state, unitDto.Team, unitDto.Faction, unitDto.AgentKind);
 		}).ToArray();
 		var nonUnits = dto.Hazards.ToDictionary(
@@ -1131,18 +1133,22 @@ public static class SaveDtoMapper
 
 	private static BattleAbilityHeatDto[] CaptureAbilityHeatCosts(BattleUnitState state) =>
 		state.Loadout.InstalledAbilities
-			.Select(ability => new BattleAbilityHeatDto(ability.Kind, ability.MountedOn, ability.Spec.HeatCost))
+			.Select(ability => new BattleAbilityHeatDto(
+				ability.Kind,
+				ability.MountedOn,
+				ability.Spec.HeatGenerated,
+				ability.Spec.HeatCost))
 			.ToArray();
 
 	private static void RestoreAbilityHeatCosts(BattleUnitState state, IReadOnlyList<BattleAbilityHeatDto> costs)
 	{
 		if (costs is null || costs.Count != state.Loadout.InstalledAbilities.Count)
 			throw new InvalidDataException("Saved battle ability heat costs do not match the loadout.");
-		var byMount = new Dictionary<AbilityMount, decimal>();
+		var byMount = new Dictionary<AbilityMount, BattleAbilityHeatDto>();
 		foreach (var cost in costs)
 		{
-			if (cost is null || cost.HeatCost < 0
-				|| !byMount.TryAdd(new AbilityMount(cost.Kind, cost.MountedOn), cost.HeatCost))
+			if (cost is null || cost.HeatGenerated < 0 || cost.HeatCost < 0
+				|| !byMount.TryAdd(new AbilityMount(cost.Kind, cost.MountedOn), cost))
 				throw new InvalidDataException("Saved battle ability heat costs are invalid.");
 		}
 		var abilities = new List<InstalledAbility>();
@@ -1150,7 +1156,7 @@ public static class SaveDtoMapper
 		{
 			if (!byMount.TryGetValue(ability.Mount, out var cost))
 				throw new InvalidDataException("Saved battle ability heat costs do not match the loadout.");
-			abilities.Add(ability.WithHeatCost(cost));
+			abilities.Add(ability.WithHeatAmounts(cost.HeatGenerated, cost.HeatCost));
 		}
 		try
 		{
@@ -1219,10 +1225,46 @@ public static class SaveDtoMapper
 		bool overdrive,
 		bool overheat)
 	{
+		state.HeatProfile = new HeatSpec(heatCapacity, heatClearPerTurn, pilotAbilityHeatCost);
+		if (heat < 0)
+			throw new InvalidDataException("Saved heat cannot be negative.");
+		if (state.HeatProfile.Participates && heat > state.HeatProfile.EffectiveCapacity)
+			throw new InvalidDataException("Saved heat exceeds capacity.");
+		if (overdrive && overheat)
+			throw new InvalidDataException("Saved heat phases Overdrive and Overheat are mutually exclusive.");
+		if (overheat && heat != 0)
+			throw new InvalidDataException("Saved Overheat state must have zero heat.");
+		if (overdrive
+			&& state.HeatProfile.Participates
+			&& heat != state.HeatProfile.EffectiveCapacity)
+			throw new InvalidDataException("Saved Overdrive state must match heat capacity.");
 		state.Heat = heat;
 		state.Overdrive = overdrive;
 		state.Overheat = overheat;
-		state.HeatProfile = new HeatSpec(heatCapacity, heatClearPerTurn, pilotAbilityHeatCost);
+	}
+
+	private static void ValidateMountHeatRuntime(BattleUnitState state)
+	{
+		foreach (var ability in state.Loadout.InstalledAbilities)
+		{
+			if (ability.Spec is IPerTurnAbility)
+				continue;
+			if (ability.Spec.HeatCost <= 0)
+				throw new InvalidDataException(
+					$"Saved secondary '{ability.Spec.Kind}' must have a positive heat cost.");
+		}
+
+		foreach (var (mount, runtime) in state.MountRuntime)
+		{
+			if (runtime.PendingHeatRefund < 0)
+				throw new InvalidDataException("Saved pending heat refund cannot be negative.");
+			if (runtime.PendingHeatRefund == 0)
+				continue;
+			var installed = state.FindInstalled(mount.Kind, mount.Facet);
+			if (installed?.Spec.RefundsHeatOnKill != true)
+				throw new InvalidDataException(
+					$"Saved pending heat refund on '{mount.Kind}' is not refund-eligible.");
+		}
 	}
 
 	private static FaceShieldDto CaptureFaces(FaceShieldPoints points) =>

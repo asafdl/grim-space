@@ -54,17 +54,17 @@ public static class PilotQuirkCatalog
 			[EPilotQuirkId.IceGears] = new(
 				EPilotQuirkId.IceGears,
 				EPilotQuirkPolarity.Positive,
-				[EPilotCapabilityId.HeatGainReduction],
+				[EPilotCapabilityId.HeatGainBonus],
 				new HudTooltipContent(
 					"Ice Gears",
-					$"[icon: Heat, text: -{PilotSkillPercents.PodRacer.HeatGainReductionPercent}%] generation.")),
+					$"[icon: Heat, text: +{PilotSkillPercents.PodRacer.HeatGainBonusPercent}%] generation.")),
 			[EPilotQuirkId.RadiatorFanatic] = new(
 				EPilotQuirkId.RadiatorFanatic,
 				EPilotQuirkPolarity.Positive,
-				[EPilotCapabilityId.HeatClearBonus],
+				[EPilotCapabilityId.HeatGainBonus],
 				new HudTooltipContent(
 					"Radiator Fanatic",
-					$"[icon: Heat, text: +{PilotSkillPercents.RadiatorFanatic.HeatClearBonusPercent}%] cleared / turn.")),
+					$"[icon: Heat, text: +{PilotSkillPercents.RadiatorFanatic.HeatGainBonusPercent}%] generation.")),
 			[EPilotQuirkId.NeuroDrugAddict] = new(
 				EPilotQuirkId.NeuroDrugAddict,
 				EPilotQuirkPolarity.Negative,
@@ -113,17 +113,17 @@ public static class PilotQuirkCatalog
 			[EPilotQuirkId.FurnaceCore] = new(
 				EPilotQuirkId.FurnaceCore,
 				EPilotQuirkPolarity.Negative,
-				[EPilotCapabilityId.HeatGainBonus],
+				[EPilotCapabilityId.HeatCapacityPenalty],
 				new HudTooltipContent(
 					"Furnace Core",
-					$"[icon: Heat, text: +{PilotSkillPercents.SynthSinger.HeatGainBonusPercent}%] generation.")),
+					$"[icon: Heat, text: -{PilotSkillPercents.FurnaceCore.HeatCapacityPenaltyPercent}%] max heat.")),
 			[EPilotQuirkId.CloggedVents] = new(
 				EPilotQuirkId.CloggedVents,
 				EPilotQuirkPolarity.Negative,
-				[EPilotCapabilityId.HeatClearPenalty],
+				[EPilotCapabilityId.HeatGainReduction],
 				new HudTooltipContent(
 					"Clogged Vents",
-					$"[icon: Heat, text: -{100 - PilotSkillPercents.CloggedVents.HeatClearTakenPercent}%] cleared / turn.")),
+					$"[icon: Heat, text: -{100 - PilotSkillPercents.CloggedVents.HeatGainTakenPercent}%] generation.")),
 		};
 
 	public static IReadOnlyList<EPilotQuirkId> Ids { get; } =

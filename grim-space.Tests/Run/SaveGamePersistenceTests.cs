@@ -135,11 +135,12 @@ public sealed class SaveGamePersistenceTests
 	public void SaveLoadResult_RejectsPreviousFormatVersion()
 	{
 		var document = SaveGameDocument.Create("0.1.0", "map", new { marker = "version" })
-			with { FormatVersion = 16 };
+			with { FormatVersion = SaveGameDocument.CurrentFormatVersion - 1 };
 
 		Assert.Equal(
 			LoadResult.UnsupportedFormat,
 			SaveLoadResult.Classify(SaveStorageResult.Success, document));
+		Assert.Equal(18, SaveGameDocument.CurrentFormatVersion);
 	}
 
 	[Fact]
@@ -839,8 +840,10 @@ public sealed class SaveGamePersistenceTests
 			},
 			gridSize: 30);
 
-		var action = GoopGunDef.Instance.Bind(playerId, ESpatialOrientation.Retro);
 		var world = battle.Engine.World;
+		var player = world.StateOf(playerId);
+		StateMountTestKit.GrantHeat(player, player.FindInstalled(EAbilityKind.GoopGun)!.Spec.HeatCost);
+		var action = GoopGunDef.Instance.Bind(playerId, ESpatialOrientation.Retro);
 		var runtime = new ActorRuntime();
 		Assert.True(BattleTestApply.TryApplyOne(action, world, runtime, action.ActorId));
 

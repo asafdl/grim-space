@@ -11,6 +11,7 @@ using GrimSpace.Core.Engine;
 using GrimSpace.Math.Grid;
 using GrimSpace.Units;
 using GrimSpace.Units.Enums;
+using GrimSpace.Units.Loadouts.Abilities;
 
 namespace GrimSpace.Tests.Actions;
 
@@ -184,6 +185,7 @@ public sealed class TimelineTests
 	public void CommitAppendsActionThenSpawnRecord()
 	{
 		var battle = BattleTestFixture.BeginSimulation(new Coord(5, 5, 5));
+		StateMountTestKit.FundAbility(battle.Engine.World.StateOf(battle.PlayerId), EAbilityKind.VoidBombLauncher);
 		battle.Engine.Commit(VoidBombDef.Instance.Bind(battle.PlayerId, ESpatialOrientation.Ventral));
 
 		var history = battle.Engine.History();

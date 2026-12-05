@@ -82,10 +82,9 @@ public sealed class ReplayState
 		state.Heat = heat.Heat;
 		state.Overdrive = heat.Overdrive;
 		state.Overheat = heat.Overheat;
+		if (heat.PendingHeatRefund is { } pending && heat.Mount is { } mount)
+			state.MountRuntimeFor(mount).PendingHeatRefund = pending;
 	}
-
-	public void ApplyCooldownResetOnKill(CooldownResetOnKillFacts reset) =>
-		_states[reset.ActorId].MountRuntimeFor(reset.Mount).CooldownRemaining = 0;
 
 	public void ApplyThirstForScrap(ThirstForScrapChangedFacts changed)
 	{

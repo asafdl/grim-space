@@ -5,7 +5,7 @@ using GrimSpace.Units.Loadouts.Abilities;
 
 namespace GrimSpace.Battle.Effects;
 
-public sealed class ResetCooldownOnKillReaction : IEffectReaction<BattleWorld, ActorRuntime>
+public sealed class RefundHeatOnKillReaction : IEffectReaction<BattleWorld, ActorRuntime>
 {
 	public IReadOnlyList<IEffect<BattleWorld, ActorRuntime>> React(
 		BattleEffectContext context,
@@ -17,10 +17,11 @@ public sealed class ResetCooldownOnKillReaction : IEffectReaction<BattleWorld, A
 			return [];
 
 		return KillCredit.Credited(context.World, impact)
+			.Where(state => !state.Overheat)
 			.SelectMany(state => state.Loadout.InstalledAbilities
-				.Where(installed => installed.Spec is ICooldownAbility { ResetsCooldownOnKill: true }
-					&& state.MountRuntimeFor(installed.Mount).CooldownRemaining > 0)
-				.Select(installed => new ResetCooldownOnKillEffect(state.Id, installed.Mount)))
+				.Where(installed => installed.Spec.RefundsHeatOnKill
+					&& state.MountRuntimeFor(installed.Mount).PendingHeatRefund > 0)
+				.Select(installed => new RefundHeatOnKillEffect(state.Id, installed.Mount)))
 			.ToArray();
 	}
 }

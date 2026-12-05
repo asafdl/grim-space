@@ -9,6 +9,7 @@ using GrimSpace.Battle.World;
 using GrimSpace.Core.Actions;
 using GrimSpace.Math.Grid;
 using GrimSpace.Units.Enums;
+using GrimSpace.Units.Loadouts.Abilities;
 
 namespace GrimSpace.Tests.Actions;
 
@@ -20,6 +21,10 @@ public sealed class CarrierRepurposedMinerIntegrationTests
 	{
 		var battle = BattleTestFixture.BeginCarrierVsPlayer(new Coord(0, 5, 5), new Coord(8, 5, 5));
 		var carrierId = BattleTestFixture.FirstEnemyId(battle);
+		var carrier = battle.Engine.World.StateOf(carrierId);
+		carrier.CurrentActionPoints = 0;
+		carrier.CurrentManeuverPoints = 0;
+		StateMountTestKit.GrantHeat(carrier, CatalogExpectations.DefaultMinerBaySpec().HeatCost);
 
 		var replay = BattleTestActions.CommitAndResolve(battle);
 
@@ -63,6 +68,9 @@ public sealed class CarrierRepurposedMinerIntegrationTests
 		player.State.Position = repurposedMinerFrame.ToWorld(0, 1, 0);
 
 		var battle = BattleTestFixture.BeginSimulation(player, carrier, grid);
+		StateMountTestKit.GrantHeat(
+			battle.Engine.World.StateOf(carrier.State.Id),
+			CatalogExpectations.DefaultMinerBaySpec().HeatCost);
 		var replay = BattleTestActions.CommitAndResolve(battle);
 
 		var repurposedMiner = Assert.Single(

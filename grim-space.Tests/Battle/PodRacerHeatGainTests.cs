@@ -14,7 +14,7 @@ namespace GrimSpace.Tests.PilotCapabilities;
 public sealed class PodRacerHeatGainTests
 {
 	[Fact]
-	public void CreateBattleUnit_AppliesHeatGainReductionMultiplicatively()
+	public void CreateBattleUnit_AppliesHeatGainBonusAdditively()
 	{
 		var pilotId = "pilot-a";
 		var spawn = new BattleSpawn
@@ -33,13 +33,13 @@ public sealed class PodRacerHeatGainTests
 		};
 
 		var unit = Factory.Create(spawn);
-		Assert.Equal(8, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
-		Assert.Equal(16, (int)System.Math.Round(unit.State.HeatProfile.PilotAbilityHeatCost, MidpointRounding.AwayFromZero));
+		Assert.Equal(12, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
+		Assert.Equal(24, (int)System.Math.Round(unit.State.HeatProfile.PilotAbilityHeatCost, MidpointRounding.AwayFromZero));
 		Assert.Equal(20m, spawn.Ship.Spec.Heat.PilotAbilityHeatCost);
 	}
 
 	[Fact]
-	public void CreateBattleUnit_StacksHeatGainReductionMultiplicatively()
+	public void CreateBattleUnit_StacksHeatGainBonusAdditively()
 	{
 		var pilotId = "pilot-a";
 		var grant = Assert.Single(
@@ -58,7 +58,7 @@ public sealed class PodRacerHeatGainTests
 		};
 
 		var unit = Factory.Create(spawn);
-		Assert.Equal(6, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
-		Assert.Equal(13, (int)System.Math.Round(unit.State.HeatProfile.PilotAbilityHeatCost, MidpointRounding.AwayFromZero));
+		Assert.Equal(14, (int)System.Math.Round(unit.State.Maneuverability.HeatPerActionPoint, MidpointRounding.AwayFromZero));
+		Assert.Equal(28, (int)System.Math.Round(unit.State.HeatProfile.PilotAbilityHeatCost, MidpointRounding.AwayFromZero));
 	}
 }

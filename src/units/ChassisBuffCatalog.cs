@@ -10,14 +10,14 @@ public enum EChassisBuffOffer
 	ShieldPercent,
 	HullPercent,
 	HeatCapacity,
-	HeatRecovery,
+	HeatGain,
 	OverdriveDamage,
 	WeaponDamage,
 	ShieldFlatHeavy,
 	ShieldPercentHeavy,
 	HullPercentHeavy,
 	HeatCapacityHeavy,
-	HeatRecoveryHeavy,
+	HeatGainHeavy,
 	OverdriveDamageHeavy,
 	WeaponDamageHeavy,
 	WeaponRange,
@@ -33,7 +33,7 @@ internal readonly record struct LegacyChassisBuffTotals(
 	PercentStack ShieldPercent,
 	PercentStack HullPercent,
 	PercentStack HeatCapacityPercent,
-	PercentStack HeatRecoveryPercent,
+	PercentStack HeatGainPercent,
 	PercentStack OverdrivePoints,
 	PercentStack WeaponDamagePercent,
 	int RangeSteps,
@@ -63,13 +63,13 @@ internal static class ChassisBuffCatalog
 
 	public static bool TouchesHeat(EChassisBuffOffer offer) =>
 		offer is EChassisBuffOffer.HeatCapacity
-			or EChassisBuffOffer.HeatRecovery
+			or EChassisBuffOffer.HeatGain
 			or EChassisBuffOffer.OverdriveDamage
 			or EChassisBuffOffer.ShieldFlatHeavy
 			or EChassisBuffOffer.ShieldPercentHeavy
 			or EChassisBuffOffer.HullPercentHeavy
 			or EChassisBuffOffer.HeatCapacityHeavy
-			or EChassisBuffOffer.HeatRecoveryHeavy
+			or EChassisBuffOffer.HeatGainHeavy
 			or EChassisBuffOffer.OverdriveDamageHeavy
 			or EChassisBuffOffer.WeaponDamageHeavy
 			or EChassisBuffOffer.WeaponRangeHeat
@@ -104,7 +104,7 @@ internal static class ChassisBuffCatalog
 		var shieldPercent = new PercentStack();
 		var hullPercent = new PercentStack();
 		var heatCapacityPercent = new PercentStack();
-		var heatRecoveryPercent = new PercentStack();
+		var heatGainPercent = new PercentStack();
 		var overdrivePoints = new PercentStack();
 		var weaponDamagePercent = new PercentStack();
 		var rangeSteps = 0;
@@ -129,8 +129,8 @@ internal static class ChassisBuffCatalog
 				case EChassisBuffOffer.HeatCapacity:
 					heatCapacityPercent = heatCapacityPercent.Add(20);
 					break;
-				case EChassisBuffOffer.HeatRecovery:
-					heatRecoveryPercent = heatRecoveryPercent.Add(20);
+				case EChassisBuffOffer.HeatGain:
+					heatGainPercent = heatGainPercent.Add(20);
 					break;
 				case EChassisBuffOffer.OverdriveDamage:
 					overdrivePoints = overdrivePoints.Add(20);
@@ -144,7 +144,7 @@ internal static class ChassisBuffCatalog
 					break;
 				case EChassisBuffOffer.ShieldPercentHeavy:
 					shieldPercent = shieldPercent.Add(40);
-					heatRecoveryPercent = heatRecoveryPercent.Add(-15);
+					heatCapacityPercent = heatCapacityPercent.Add(-15);
 					break;
 				case EChassisBuffOffer.HullPercentHeavy:
 					hullPercent = hullPercent.Add(40);
@@ -154,8 +154,8 @@ internal static class ChassisBuffCatalog
 					heatCapacityPercent = heatCapacityPercent.Add(50);
 					shieldPercent = shieldPercent.Add(-15);
 					break;
-				case EChassisBuffOffer.HeatRecoveryHeavy:
-					heatRecoveryPercent = heatRecoveryPercent.Add(50);
+				case EChassisBuffOffer.HeatGainHeavy:
+					heatGainPercent = heatGainPercent.Add(50);
 					hullPercent = hullPercent.Add(-15);
 					break;
 				case EChassisBuffOffer.OverdriveDamageHeavy:
@@ -197,7 +197,7 @@ internal static class ChassisBuffCatalog
 			shieldPercent,
 			hullPercent,
 			heatCapacityPercent,
-			heatRecoveryPercent,
+			heatGainPercent,
 			overdrivePoints,
 			weaponDamagePercent,
 			rangeSteps,

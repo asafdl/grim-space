@@ -93,12 +93,8 @@ public sealed class VoidBombDef
 	public bool IsLegal(VoidBombAction action, BattleWorld world, ActorRuntime runtime)
 	{
 		var state = world.StateOf(action.ActorId);
-		if (state.Overheat)
-			return false;
 		var installed = state.FindInstalled(EAbilityKind.VoidBombLauncher, action.MountedOn);
-		if (installed is null)
-			return false;
-		if (state.MountRuntimeFor(installed.Mount).CooldownRemaining > 0)
+		if (installed is null || !state.CanUseMountedAbility(installed.Mount))
 			return false;
 
 		return IsPossible(action, world, runtime);
@@ -112,14 +108,10 @@ public sealed class VoidBombDef
 		var state = world.StateOf(action.ActorId);
 		var installed = state.FindInstalled(EAbilityKind.VoidBombLauncher, action.MountedOn)
 			?? throw new InvalidOperationException("VoidBomb launcher not installed for actor.");
-		var cooldown = installed.Spec is ICooldownAbility cooldownAbility
-			? cooldownAbility.CooldownTurns
-			: throw new InvalidOperationException("VoidBomb launcher spec missing cooldown.");
 		return
 		[
-			new HeatChangeEffect(installed.Spec.HeatCost),
+			new SpendHeatEffect(installed.Mount),
 			new SpawnVoidBombEffect(installed.Mount, action.SpawnedUnitId),
-			new MountCooldownEffect(installed.Mount, cooldown),
 		];
 	}
 

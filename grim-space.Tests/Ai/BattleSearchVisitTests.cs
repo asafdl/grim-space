@@ -7,6 +7,7 @@ using GrimSpace.Battle.Units;
 using GrimSpace.Core.Dfs;
 using GrimSpace.Math.Grid;
 using GrimSpace.Tests.Dfs;
+using GrimSpace.Units.Loadouts.Abilities;
 using BattleDef = GrimSpace.Core.Actions.IActionDef<GrimSpace.Core.Actions.IAction, GrimSpace.Battle.World.BattleWorld, GrimSpace.Battle.Runtime.ActorRuntime, GrimSpace.Core.Actions.IEffect<GrimSpace.Battle.World.BattleWorld, GrimSpace.Battle.Runtime.ActorRuntime>>;
 
 namespace GrimSpace.Tests.Ai;
@@ -24,10 +25,21 @@ public sealed class BattleSearchVisitTests
 
 		Assert.Equal(visit(first, "player").State, visit(second, "player").State);
 		Assert.Equal(visit(first, "player").Budget, visit(second, "player").Budget);
-		Assert.NotEqual(BattleSearchVisit.ForCapabilities(first, "player").State,
+		Assert.Equal(BattleSearchVisit.ForCapabilities(first, "player").State,
 			BattleSearchVisit.ForCapabilities(second, "player").State);
 		Assert.Equal("first", Assert.IsType<VoidBombAction>(Assert.Single(first.Actions)).SpawnedUnitId);
 		Assert.Equal("second", Assert.IsType<VoidBombAction>(Assert.Single(second.Actions)).SpawnedUnitId);
+	}
+
+	[Fact]
+	public void ForCapabilitiesDamageFingerprintIgnoresBombEngineIds()
+	{
+		var first = Launch(CreateSource(), "bomb-a");
+		var second = Launch(CreateSource(), "bomb-b");
+
+		Assert.Equal(
+			BattleSearchVisit.ForCapabilities(first, "player").State,
+			BattleSearchVisit.ForCapabilities(second, "player").State);
 	}
 
 	[Theory]
@@ -38,6 +50,7 @@ public sealed class BattleSearchVisitTests
 	[InlineData("temporary-shield")]
 	[InlineData("cooldown")]
 	[InlineData("heat-vents")]
+	[InlineData("pending-heat-refund")]
 	[InlineData("cover")]
 	public void DifferentGameplayStatesAreNotMerged(string difference)
 	{
@@ -72,12 +85,34 @@ public sealed class BattleSearchVisitTests
 			case "heat-vents":
 				actor.HeatVentsUsedThisTurn = true;
 				break;
+			case "pending-heat-refund":
+				actor.MountRuntimeFor(actor.FindInstalled(EAbilityKind.VoidBombLauncher)!.Mount)
+					.PendingHeatRefund = 60;
+				break;
 			case "cover":
 				second.World.AddNonUnit(AsteroidBelt.Create("cover", actor.Position, second.World.Grid, 40));
 				break;
 		}
 
 		Assert.NotEqual(visit(first, "player").State, visit(second, "player").State);
+	}
+
+	[Fact]
+	public void CapabilityVisitKeepsPendingRefundDistinctAtEqualHeat()
+	{
+		var anchor = CreateSource();
+		var first = anchor.Fork();
+		var second = anchor.Fork();
+		var firstActor = first.World.StateOf("player");
+		var secondActor = second.World.StateOf("player");
+		firstActor.Heat = 40;
+		secondActor.Heat = 40;
+		var mount = firstActor.FindInstalled(EAbilityKind.VoidBombLauncher)!.Mount;
+		secondActor.MountRuntimeFor(mount).PendingHeatRefund = 60;
+
+		Assert.NotEqual(
+			BattleSearchVisit.ForCapabilities(first, "player").State,
+			BattleSearchVisit.ForCapabilities(second, "player").State);
 	}
 
 	[Fact]
@@ -114,15 +149,19 @@ public sealed class BattleSearchVisitTests
 	}
 
 	[Fact]
-	public void BombIdentitiesAlreadyInTheAnchorAreNotCanonicalized()
+	public void EquivalentBombsShareVisitKeyEvenWhenAlreadyOnTheAnchor()
 	{
-		var anchor = CreateSource();
-		var first = Launch(anchor, "first");
-		var second = Launch(anchor, "second");
+		// Bombs are keyed like a shot: combat parameters only. Engine ids stay for bookkeeping
+		// but must not split otherwise-identical boards — including bombs that already exist
+		// when the search visit is created (no "search-local spawn alias" special case).
+		var first = Launch(CreateSource(), "first");
+		var second = Launch(CreateSource(), "second");
 
-		Assert.NotEqual(
+		Assert.Equal(
 			BattleSearchVisit.ForCapabilitySearch(first)(first, "player").State,
 			BattleSearchVisit.ForCapabilitySearch(second)(second, "player").State);
+		Assert.Equal("first", first.World.StateOf("first").Id);
+		Assert.Equal("second", second.World.StateOf("second").Id);
 	}
 
 	[Fact]
@@ -146,7 +185,9 @@ public sealed class BattleSearchVisitTests
 		using var battle = BattleTestFixture.BeginSimulation(
 			BattleTestFixture.Player(new Coord(5, 5, 5)),
 			BattleTestFixture.Enemy(new Coord(5, 2, 5)));
-		battle.Engine.World.StateOf("player").CurrentActionPoints = 3;
+		var player = battle.Engine.World.StateOf("player");
+		player.CurrentActionPoints = 3;
+		StateMountTestKit.GrantHeat(player, 60);
 		return (BattleSimulation)battle.Engine.CreateSimulation();
 	}
 

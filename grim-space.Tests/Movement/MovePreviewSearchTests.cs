@@ -6,6 +6,7 @@ using GrimSpace.Core.Actions;
 using GrimSpace.Math.Grid;
 using GrimSpace.Pilots;
 using GrimSpace.Units.Enums;
+using GrimSpace.Units.Loadouts.Abilities;
 
 namespace GrimSpace.Tests.Movement;
 
@@ -176,6 +177,8 @@ public sealed class MovePreviewSearchTests
 	{
 		var origin = new Coord(5, 5, 5);
 		var battle = BattleTestFixture.BeginSimulation(origin);
+		StateMountTestKit.FundAbility(battle.Engine.World.StateOf(PlayerId), EAbilityKind.VoidBombLauncher);
+		BattleTestFixture.ResetPlayerPlanning(battle);
 		var sim = battle.PlayerAgent.Sim;
 		var cache = new MovePreviewCache();
 		var initial = cache.GetPaths(sim, PlayerId);

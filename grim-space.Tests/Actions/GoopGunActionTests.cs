@@ -29,7 +29,7 @@ public sealed class GoopGunActionTests
 	private const string PlayerId = "player";
 
 	[Fact]
-	public void ResolveSetsCooldownToUnavailableTurnsPlusOne()
+	public void ResolveSpendsHeatWithoutArmingRefund()
 	{
 		var origin = new Coord(5, 5, 5);
 		var player = Factory.Create(
@@ -42,14 +42,17 @@ public sealed class GoopGunActionTests
 			BattleTestFixture.Enemy(Coord.Zero),
 			BattleTestFixture.Grid(size: 30));
 		var spec = CatalogExpectations.DefaultGoopGunSpec();
+		var state = battle.PlayerAgent.Sim.StateOf<ActorState>(PlayerId);
+		StateMountTestKit.GrantHeat(state, spec.HeatCost);
 		var action = GoopGunDef.Instance.Bind(PlayerId, ESpatialOrientation.Retro);
 
 		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(action));
 
+		Assert.Equal(0, state.Heat);
 		Assert.Equal(
-			spec.UnavailableTurns + 1,
-			StateMountTestKit.CooldownRemaining(
-				battle.PlayerAgent.Sim.StateOf<ActorState>(PlayerId),
+			0,
+			StateMountTestKit.PendingHeatRefund(
+				state,
 				EAbilityKind.GoopGun,
 				ESpatialOrientation.Retro));
 	}
@@ -95,6 +98,7 @@ public sealed class GoopGunActionTests
 			player,
 			BattleTestFixture.Enemy(Coord.Zero),
 			BattleTestFixture.Grid(size: 30));
+		StateMountTestKit.GrantHeat(battle.PlayerAgent.Sim.World.StateOf(PlayerId), 40);
 
 		var goop = Assert.IsType<GoopGunAction>(
 			Capabilities.LegalCapabilities(battle.PlayerAgent.Sim, PlayerId)
@@ -111,6 +115,7 @@ public sealed class GoopGunActionTests
 		var action = GoopGunDef.Instance.Bind(PlayerId, ESpatialOrientation.Retro);
 		var expectedCells = GoopGunDef.Instance.AffectedCells(action, battle.PlayerAgent.Sim.World);
 
+		StateMountTestKit.GrantHeat(battle.PlayerAgent.Sim.World.StateOf(PlayerId), 40);
 		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(keepRecords: true, action));
 		Assert.True(battle.PlayerAgent.Sim.World.NonUnits.TryGetValue(action.GoopHazardId, out var nonUnit));
 		var hazard = Assert.IsType<GoopHazard>(nonUnit);
@@ -140,6 +145,7 @@ public sealed class GoopGunActionTests
 		var spec = CatalogExpectations.DefaultGoopGunSpec();
 		var action = GoopGunDef.Instance.Bind(PlayerId, ESpatialOrientation.Retro);
 
+		StateMountTestKit.GrantHeat(battle.PlayerAgent.Sim.World.StateOf(PlayerId), 40);
 		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(keepRecords: true, action));
 
 		var state = battle.PlayerAgent.Sim.StateOf<ActorState>(PlayerId);
@@ -160,6 +166,7 @@ public sealed class GoopGunActionTests
 		var battle = CreateGoopGunOrchestrator(playerPos, playerPos + Coord.Forward * 2);
 		var action = GoopGunDef.Instance.Bind(PlayerId, ESpatialOrientation.Retro);
 
+		StateMountTestKit.GrantHeat(battle.PlayerAgent.Sim.World.StateOf(PlayerId), 40);
 		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(action));
 
 		Assert.Equal(
@@ -193,6 +200,8 @@ public sealed class GoopGunActionTests
 		var battle = CreateGoopGunOrchestrator(playerPos, playerPos + Coord.Forward * 10);
 		var action = GoopGunDef.Instance.Bind(PlayerId, ESpatialOrientation.Retro);
 
+		StateMountTestKit.GrantHeat(battle.Engine.World.StateOf(PlayerId), 40);
+		StateMountTestKit.GrantHeat(battle.PlayerAgent.Sim.World.StateOf(PlayerId), 40);
 		Assert.True(battle.PlayerAgent.Sim.TryEnqueue(action));
 		BattleTestActions.CommitAndResolve(battle);
 
@@ -216,18 +225,21 @@ public sealed class GoopGunActionTests
 				new CoreModifier(ECoreModifierKind.GoopArea, 1),
 				new CoreModifier(ECoreModifierKind.GoopDurationTicks, 1),
 				new CoreModifier(ECoreModifierKind.GoopRecoilCells, 1),
-				new CoreModifier(ECoreModifierKind.GoopCooldownReduction, 1),
+				new CoreModifier(ECoreModifierKind.GoopHeatCostReductionPercent, 1),
 			], EAbilityKind.GoopGun));
 		var battle = CreateGoopGunOrchestrator(origin, origin + Coord.Forward * 10, ship);
 		var sim = battle.PlayerAgent.Sim;
 		var action = GoopGunDef.Instance.Bind(PlayerId, mount.Facet);
 		var state = sim.World.StateOf(PlayerId);
+		StateMountTestKit.GrantHeat(battle.Engine.World.StateOf(PlayerId), 40);
+		StateMountTestKit.GrantHeat(state, 40);
 		Assert.True(sim.TryEnqueue(action));
 		var hazard = Assert.IsType<GoopHazard>(sim.World.NonUnits[action.GoopHazardId]);
 		Assert.Equal(origin - Coord.Forward * 4, hazard.Center);
 		Assert.Equal(25, hazard.Cells.Count);
 		Assert.Equal(origin + Coord.Forward * 4, state.Position);
-		Assert.Equal(2, state.CooldownRemaining(mount));
+		Assert.Equal(0, state.PendingHeatRefund(mount));
+		Assert.Equal(0, state.Heat);
 		var restored = SaveDtoMapper.RestoreBattleUnitState(SaveDtoMapper.CaptureBattleUnitState(state));
 		Assert.Equal(state.FindInstalled(mount.Kind, mount.Facet)!.Spec, restored.FindInstalled(mount.Kind, mount.Facet)!.Spec);
 
