@@ -46,6 +46,8 @@ public sealed class BattleSearchVisitTests
 	[InlineData("position")]
 	[InlineData("facing")]
 	[InlineData("projectile")]
+	[InlineData("fuel")]
+	[InlineData("hull")]
 	[InlineData("status")]
 	[InlineData("temporary-shield")]
 	[InlineData("cooldown")]
@@ -72,6 +74,12 @@ public sealed class BattleSearchVisitTests
 				break;
 			case "projectile":
 				bomb.Projectile = bomb.RequireProjectile() with { BlastRadius = 9 };
+				break;
+			case "fuel":
+				bomb.FuelRemaining++;
+				break;
+			case "hull":
+				bomb.CurrentHullPoints++;
 				break;
 			case "status":
 				bomb.Statuses.Add(new SpawnedAllyDamageBuff());

@@ -649,18 +649,25 @@ public partial class MapController : Node3D
 
 	private void SaveGame()
 	{
-		var result = Session.Instance.TrySaveGame();
+		var result = Session.Instance.TrySaveBeforeLeavingRun();
 		if (result == GrimSpace.Run.Persistence.SaveStorageResult.Success)
 			_pauseMenu.ShowSaveConfirmation();
 		else
+		{
+			_pauseMenu.ShowSaveFailure();
 			GD.PrintErr($"Failed to save game: {result}");
+		}
 	}
 
 	private void ReturnToMainMenu()
 	{
 		var result = Session.Instance.TrySaveBeforeLeavingRun();
 		if (result != SaveStorageResult.Success)
+		{
+			_pauseMenu.ShowSaveFailure();
 			GD.PrintErr($"Failed to save game before returning to main menu: {result}");
+			return;
+		}
 		Session.Instance.ChangeSceneToFile("res://scenes/main.tscn");
 	}
 

@@ -47,7 +47,8 @@ public sealed partial class MoveGhostView : Node3D
 		UnitDisplayState pathTemplate,
 		IReadOnlySet<Coord> reachableHeadings,
 		Color color,
-		bool selected)
+		bool selected,
+		Coord? requiredHeading = null)
 	{
 		ApplyPath(checkpoints, pathTemplate);
 		_axisGuides.Visible = ShowAxisGuides && state is not null;
@@ -57,7 +58,7 @@ public sealed partial class MoveGhostView : Node3D
 		{
 			if (_view is not null)
 				_view.HideVisual();
-			_orientationOverlay.Apply(null, NoHeadings, null);
+			_orientationOverlay.Apply(null, NoHeadings, null, null);
 			Visible = _activePathViews.Count > 0;
 			return;
 		}
@@ -78,7 +79,8 @@ public sealed partial class MoveGhostView : Node3D
 		_orientationOverlay.Apply(
 			selected ? state.Position : null,
 			selected ? reachableHeadings : NoHeadings,
-			selected ? state.Fore : null);
+			selected ? state.Fore : null,
+			requiredHeading);
 		Visible = true;
 	}
 
@@ -90,6 +92,9 @@ public sealed partial class MoveGhostView : Node3D
 
 	public void NudgeHeadingAttention() =>
 		_orientationOverlay.NudgeAttention();
+
+	public void NudgeRollAttention() =>
+		_orientationOverlay.NudgeRollAttention();
 
 	private static MultiMeshInstance3D CreateAxisGuides()
 	{

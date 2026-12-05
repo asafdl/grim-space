@@ -181,8 +181,8 @@ public sealed class SaveGamePersistenceTests
 			SaveBlockReason.UncommittedPlayerBatch,
 			SaveLoadPolicy.CanSave(stable with { StrategicHasUncommittedPlayerBatch = true }));
 		Assert.Equal(
-			SaveBlockReason.BattleTurnInProgress,
-			SaveLoadPolicy.CanSave(stable with { BattleTurnInProgress = true }));
+			SaveBlockReason.ReplayingBattle,
+			SaveLoadPolicy.CanSave(stable with { BattleReplaying = true }));
 	}
 
 	[Fact]

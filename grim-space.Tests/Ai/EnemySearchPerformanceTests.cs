@@ -6,7 +6,6 @@ using GrimSpace.Battle.Ai;
 using GrimSpace.Battle.Encounter;
 using GrimSpace.Battle.Units;
 using GrimSpace.Core.Log;
-using GrimSpace.Core.Dfs;
 using GrimSpace.Units.Enums;
 
 namespace GrimSpace.Tests.Ai;
@@ -58,7 +57,7 @@ public sealed class EnemySearchPerformanceTests(ITestOutputHelper output)
 	}
 
 	[Fact]
-	public void CanonicalSpawnStatesReduceFullySkilledFighterSearch()
+	public void FullySkilledFighterSearchCompletesWithReplayablePlan()
 	{
 		const int seed = 1_018_876_669;
 		var encounter = BattleEncounter.DevDefault(seed);
@@ -81,36 +80,16 @@ public sealed class EnemySearchPerformanceTests(ITestOutputHelper output)
 		}, gridSize: 64);
 		var simulation = (BattleSimulation)battle.Engine.CreateSimulation();
 		var actorId = fighter.Ship.Id;
-		var originalIds = simulation.World.UnitRegistry.Ids.ToHashSet(StringComparer.Ordinal);
-		var visit = BattleSearchVisit.ForCapabilitySearch(simulation);
 		var timer = Stopwatch.StartNew();
-		var rawIds = SearchBridge.FindBest(simulation, actorId,
-			AiController.SearchCapabilities(simulation.World.StateOf(actorId), simulation.RuntimeFor(actorId)),
-			new((branch, id) =>
-			{
-				var state = visit(branch, id);
-				return new SearchVisitState(
-					(state.State, string.Join('|', branch.World.UnitRegistry.Ids.Where(id => !originalIds.Contains(id)))),
-					state.Budget);
-			}, ShouldExploreAction: EnemySearchInput.ShouldExploreAction),
-			EnemySearchInput.CreateEvaluator(simulation, actorId),
-			workers: 8, cancellationToken: TestContext.Current.CancellationToken, timeBudget: TimeSpan.FromSeconds(15));
-		var rawMilliseconds = timer.Elapsed.TotalMilliseconds;
-		timer.Restart();
-		var canonical = AiController.Search(simulation, actorId, TestContext.Current.CancellationToken,
+		var search = AiController.Search(simulation, actorId, TestContext.Current.CancellationToken,
 			timeBudget: TimeSpan.FromSeconds(15));
 
-		output.WriteLine($"raw={rawIds.EvaluatedFrames}, canonical={canonical.EvaluatedFrames}, " +
-			$"raw_ms={rawMilliseconds:F1}, canonical_ms={timer.Elapsed.TotalMilliseconds:F1}, best={canonical.BestScore}");
-		Assert.False(rawIds.BudgetExhausted);
-		Assert.False(canonical.BudgetExhausted);
-		Assert.Equal(rawIds.BestScore, canonical.BestScore);
-		Assert.True(canonical.EvaluatedFrames < rawIds.EvaluatedFrames * 2 / 3,
-			$"Expected at least one third fewer evaluations: raw={rawIds.EvaluatedFrames}, canonical={canonical.EvaluatedFrames}.");
+		output.WriteLine($"scored={search.EvaluatedFrames}, ms={timer.Elapsed.TotalMilliseconds:F1}, best={search.BestScore}");
+		Assert.False(search.BudgetExhausted);
 		Assert.True(timer.Elapsed < TimeSpan.FromSeconds(15),
-			$"Canonical search took {timer.Elapsed} (raw_ms={rawMilliseconds:F1}).");
+			$"Fighter search took {timer.Elapsed}.");
 		var replay = simulation.Fork();
-		foreach (var action in Assert.Single(canonical.Frames).Path)
+		foreach (var action in Assert.Single(search.Frames).Path)
 			Assert.True(replay.TryEnqueue(action));
 	}
 

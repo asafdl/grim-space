@@ -59,7 +59,8 @@ public sealed partial class UserIntentTranslator : Node
 		Coord? Destination,
 		IReadOnlyList<GridBasis> ReachableBases,
 		IReadOnlyList<Coord> ReachableHeadings,
-		bool IsPoseSelectionActive);
+		bool IsPoseSelectionActive,
+		GridBasis? RequiredBasis);
 
 	public UserIntentTranslator(
 		string actorId,
@@ -95,6 +96,7 @@ public sealed partial class UserIntentTranslator : Node
 	public event Action<GridBasis>? MovePoseRequested;
 	public event Action? MoveSelectionCanceled;
 	public event Action? HeadingPickAttentionRequested;
+	public event Action<MovePose.Mismatch>? RequiredMovePoseAttentionRequested;
 	public event Action? MoveSelectionCompleted;
 	public event Action<int?, int>? AbilityHoverChanged;
 	public event Action? CycleEnemyRequested;
@@ -114,6 +116,9 @@ public sealed partial class UserIntentTranslator : Node
 	public event Action<string>? FacePickRequested;
 	public event Action? FacePickUndoRequested;
 
+	public bool IsMovePoseLocked =>
+		_moveInput.IsPoseSelectionActive && _moveInput.RequiredBasis is not null;
+
 	public void SetPresentation(
 		bool enabled,
 		bool canIssueActions,
@@ -132,7 +137,8 @@ public sealed partial class UserIntentTranslator : Node
 		bool requiresFacePickAfterTargets = false,
 		bool facePickActive = false,
 		Func<Coord, MovementPickPreference>? movementPickPreference = null,
-		IReadOnlySet<Coord>? isolatedMoveCells = null)
+		IReadOnlySet<Coord>? isolatedMoveCells = null,
+		GridBasis? requiredMoveBasis = null)
 	{
 		_enabled = enabled;
 		_canIssueActions = canIssueActions;
@@ -167,13 +173,15 @@ public sealed partial class UserIntentTranslator : Node
 			.Select(basis => basis.Forward)
 			.Distinct()
 			.ToList(),
-			movePoseSelectionActive);
+			movePoseSelectionActive,
+			requiredMoveBasis);
 
 		if (!enabled || mode != EPlayerMode.Move)
 			_moveHoveredCell = null;
 
 		UpdateDisplayedHoverSnapshot();
-		_camera.SetGestureInputBlocked(false);
+		if (_camera.GestureInputBlocked != IsMovePoseLocked)
+			_camera.SetGestureInputBlocked(IsMovePoseLocked);
 	}
 
 	public void OnCameraManualInputStarted()
@@ -253,6 +261,10 @@ public sealed partial class UserIntentTranslator : Node
 		if (_isolatedMoveCells is not null)
 			@event = GameInputBindings.WithoutHeldActionModifiers(@event, "battle_isolate_movement");
 
+		if (@event is InputEventMouse hintPointer
+			&& Session.Instance.HintDialogHost.ContainsPoint(hintPointer.Position))
+			return;
+
 		if (!_hud.IsPauseMenuOpen
 			&& @event is InputEventKey { Pressed: true, Echo: false } cycleEnemy
 			&& cycleEnemy.IsActionPressed("battle_cycle_enemy", false, true))
@@ -263,6 +275,7 @@ public sealed partial class UserIntentTranslator : Node
 		}
 
 		if (_mode == EPlayerMode.Move
+			&& !_hud.IsPauseMenuOpen
 			&& _rollButton.IsVisibleInTree()
 			&& @event is InputEventMouse pointer
 			&& _rollButton.GetGlobalRect().HasPoint(pointer.Position))
@@ -450,6 +463,9 @@ public sealed partial class UserIntentTranslator : Node
 				return true;
 			case Key.Escape when _mode != EPlayerMode.Move:
 				return TryCancelAbilityMode();
+			case Key.Escape when IsMovePoseLocked:
+				_hud.TogglePauseMenu();
+				return true;
 			case Key.Escape when _moveInput.Destination is not null:
 				CancelMoveSelection();
 				return true;
@@ -724,12 +740,34 @@ public sealed partial class UserIntentTranslator : Node
 			&& Input.IsActionPressed("battle_isolate_movement");
 	}
 
-	private void CancelMoveSelection() => MoveSelectionCanceled?.Invoke();
+	private void CancelMoveSelection()
+	{
+		if (IsMovePoseLocked)
+		{
+			NudgeRequiredMovePose();
+			return;
+		}
+
+		MoveSelectionCanceled?.Invoke();
+	}
+
+	public void NudgeRequiredMovePose()
+	{
+		if (IsMovePoseLocked && _moveInput.Selected is { } selected)
+			RequiredMovePoseAttentionRequested?.Invoke(
+				MovePose.RequiredMismatch(_moveInput.RequiredBasis, selected.EndBasis));
+	}
 
 	private void QueueMoveSelection()
 	{
 		if (_moveInput.Selected is not { } selected)
 			return;
+
+		if (MovePose.RequiredMismatch(_moveInput.RequiredBasis, selected.EndBasis) != MovePose.Mismatch.None)
+		{
+			NudgeRequiredMovePose();
+			return;
+		}
 
 		if (!_actions.TryEnqueue(selected.Steps.Cast<IAction>().ToArray()))
 		{
@@ -808,7 +846,8 @@ public sealed partial class UserIntentTranslator : Node
 		_canIssueActions && _actions.TryEnqueue(actions);
 
 	private bool IsPointerOverHud() =>
-		GetViewport().GuiGetHoveredControl() is { } hovered && _hud.IsAncestorOf(hovered);
+		Session.Instance.HintDialogHost.ContainsPoint(GetViewport().GetMousePosition())
+		|| (GetViewport().GuiGetHoveredControl() is { } hovered && _hud.IsAncestorOf(hovered));
 
 	private void ClearMoveHover()
 	{

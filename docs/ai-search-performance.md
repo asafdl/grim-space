@@ -6,7 +6,6 @@ Session findings recorded on 2026-11-24. This document distinguishes implemented
 
 - Enemy search has a **two-second cooperative wall-clock budget per decision**, with a warning when exhausted.
 - Search-local void-bomb identities no longer prevent equivalent states from being merged.
-- A controlled synthetic stress test fell from **171,884 to 73,320 evaluations**, with the same best score of **3700**. That run took **3651.6 ms versus 1483.7 ms**.
 - This is not a reproduction or a complete fix of the originally reported 49-second turn. Repeated scoring replay remains expensive, and an observed upper-bound correctness problem remains unresolved.
 - A returned plan is the best eligible plan evaluated, not a guarantee of globally optimal play.
 
@@ -19,16 +18,6 @@ Enemy DFS (fighter-enemy-dev-1018876669): backend=Go workers=8/8 scored=2632207 
 ```
 
 Rebuilding the initial deployment from seed `1018876669` alone was fast. The exact slow battle snapshot was unavailable; the seed does not capture subsequent movement, damage, resource use, or status changes.
-
-The committed stress fixture in [EnemySearchPerformanceTests.cs](../grim-space.Tests/Ai/EnemySearchPerformanceTests.cs), `CanonicalSpawnStatesReduceFullySkilledFighterSearch`, uses that seed with:
-
-- The fully skilled development pilots and original world hazards.
-- A 64-cell grid.
-- The entire player formation translated so its first ship is 14 cells forward of the enemy fighter.
-- Identical search capabilities, scoring, and action filtering for both variants.
-- A 15-second diagnostic budget for each variant, asserting neither exhausts it.
-
-The control uses the same rich canonical state key **plus raw newly spawned unit IDs**. It does not compare the new key against the weaker legacy key, which would confound identity deduplication with additional state distinctions.
 
 For a future slow-turn report, preserve the search anchor: world, actor, queued-action prefix, AP/MP, pose, installed abilities and counters, pilot capabilities, heat, statuses, spawned units, and terrain. A seed and final score are insufficient.
 
@@ -162,21 +151,13 @@ The existing heat-key TODO cites approximately 9.6 times more frames on DevGoope
 | Experiment | Observation | Qualification |
 |------------|-------------|---------------|
 | Original report | 2,632,207 scored; 49,300 ms; best 4000 | Exact snapshot unavailable. |
-| Earlier diagnostic canonicalization | About 154k to 65k evaluations; warm 1.82 s to 0.77 s; best 3700 | Temporary prototype, not final richer key. |
-| Final controlled stress comparison | 171,884 to 73,320 evaluations; 3651.6 to 1483.7 ms; best 3700 | Same rich key/scoring, differing only in raw spawned-ID discrimination. |
-| Repeated final-key runs | Roughly 73k-74k canonical evaluations; about 1.3-2.1 s | Scheduling, warmup, GC, and machine contention affect results. |
 | Default-budget regression after increase | 2000.7 ms | Deliberately oversized 100-AP search; verifies exhaustion and replayability. |
-
-The controlled comparison removed approximately **57% of evaluations**. Its timing is a sample, not a latency guarantee or a direct before/after measurement of the original deployment. Parallel incumbent timing can also change evaluation counts.
-
-The original small fixtures exercised only 29 and 124 evaluations. Passing them did not demonstrate resistance to fully skilled, combinatorial encounters.
 
 ## Performance and correctness testing
 
 Committed coverage:
 
 - [BattleSearchVisitTests.cs](../grim-space.Tests/Ai/BattleSearchVisitTests.cs): equivalent spawned identities, unchanged action IDs, distinct gameplay state, anchor identities, Overdrive closure equivalence through status copying, conservative custom callbacks, and comparison with a small exhaustive traversal.
-- [EnemySearchPerformanceTests.cs](../grim-space.Tests/Ai/EnemySearchPerformanceTests.cs): controlled stress comparison, equal best score, at least one third fewer evaluations, completed searches, replayable winner, default deadline, and warning/non-warning cases.
 - [SearchBridgeTests.cs](../grim-space.Tests/Dfs/SearchBridgeTests.cs): partial incumbent, legal root on immediate expiry, source/prefix preservation, replay, and cancellation/error propagation.
 - [ActionSearchExhaustive.cs](../grim-space.Tests/Dfs/ActionSearchExhaustive.cs): small unpruned C# oracle. Use tiny fixtures; exhaustive traversal is not a production fallback.
 - Status persistence, temporary shields, heat effects, and save persistence were included in the broader targeted validation because status copying changed.
@@ -184,12 +165,10 @@ Committed coverage:
 Testing principles:
 
 1. Separate deadline compliance from algorithmic improvement. A fast timeout does not prove a smaller search space.
-2. Compare identical fixtures, scoring, capabilities, and budgets; require both searches to finish for complete-result comparisons.
-3. Check score and replay legality, not counts alone. Equal stress scores do not prove global optimality, especially with the known bound problem.
-4. Prefer evaluation-reduction thresholds for regression stability; retain elapsed-time output and explicit budget tests.
-5. Collect warm/repeated timings, managed allocations, and time to the last incumbent improvement when profiling. Distinguish managed allocations from native allocations and process memory.
-6. Avoid timing-test contention. The performance collection disables parallelization; global log scopes also require isolation.
-7. Test domain C# and fixtures, not Godot framework behavior; framework-dependent tests have previously caused segmentation faults.
+2. Check score and replay legality, not counts alone. Equal scores do not prove global optimality, especially with the known bound problem.
+3. Collect warm/repeated timings, managed allocations, and time to the last incumbent improvement when profiling. Distinguish managed allocations from native allocations and process memory.
+4. Avoid timing-test contention. The performance collection disables parallelization; global log scopes also require isolation.
+5. Test domain C# and fixtures, not Godot framework behavior; framework-dependent tests have previously caused segmentation faults.
 
 ### Reliable commands
 

@@ -22,6 +22,7 @@ public partial class GameSettingsMenu : Control
 	private UiSlider _battleCameraSensitivity = null!;
 	private Label _battleCameraSensitivityValue = null!;
 	private UiToggle _showTutorials = null!;
+	private UiToggle _showHints = null!;
 	private UiToggle _battleMouseCameraPan = null!;
 	private UiToggle _starMapMouseCameraPan = null!;
 	private UiToggle _invertHorizontalCameraMovement = null!;
@@ -306,6 +307,8 @@ public partial class GameSettingsMenu : Control
 		AddSettingsSection(rows, "General");
 		_showTutorials = new UiToggle(palette: HudPalettes.PurpleRed);
 		rows.AddChild(CreateSettingRow("Show tutorials", _showTutorials));
+		_showHints = new UiToggle(palette: HudPalettes.PurpleRed);
+		rows.AddChild(CreateSettingRow("Show hints", _showHints));
 
 		AddSettingsSection(rows, "World Map");
 		_starMapMouseCameraPan = new UiToggle(palette: HudPalettes.PurpleRed);
@@ -438,6 +441,7 @@ public partial class GameSettingsMenu : Control
 			RefreshFooterActions();
 		};
 		_showTutorials.Toggled += _ => RefreshFooterActions();
+		_showHints.Toggled += _ => RefreshFooterActions();
 		_battleMouseCameraPan.Toggled += _ => RefreshFooterActions();
 		_battleCameraRecenterAfterMovement.Toggled += _ => RefreshFooterActions();
 		_starMapMouseCameraPan.Toggled += _ => RefreshFooterActions();
@@ -527,6 +531,7 @@ public partial class GameSettingsMenu : Control
 		if (current.Video != _baselineSnapshot.Video
 			|| current.Audio != _baselineSnapshot.Audio
 			|| current.ShowTutorials != _baselineSnapshot.ShowTutorials
+			|| current.ShowHints != _baselineSnapshot.ShowHints
 			|| current.BattleMouseCameraPan != _baselineSnapshot.BattleMouseCameraPan
 			|| current.StarMapMouseCameraPan != _baselineSnapshot.StarMapMouseCameraPan
 			|| current.InvertHorizontalCameraMovement != _baselineSnapshot.InvertHorizontalCameraMovement
@@ -560,6 +565,7 @@ public partial class GameSettingsMenu : Control
 		_musicVolume.Value = audio.MusicVolume * 100f;
 		_sfxVolume.Value = audio.SfxVolume * 100f;
 		_showTutorials.Value = GameSettings.ReadShowTutorials();
+		_showHints.Value = GameSettings.ReadShowHints();
 		_battleMouseCameraPan.Value = GameSettings.ReadBattleMouseCameraPan();
 		_starMapMouseCameraPan.Value = GameSettings.ReadStarMapMouseCameraPan();
 		_invertHorizontalCameraMovement.Value = GameSettings.ReadInvertHorizontalCameraMovement();
@@ -575,6 +581,7 @@ public partial class GameSettingsMenu : Control
 			SelectedVideoConfig(),
 			SelectedAudioConfig(),
 			_showTutorials.Value,
+			_showHints.Value,
 			_battleMouseCameraPan.Value,
 			_starMapMouseCameraPan.Value,
 			_invertHorizontalCameraMovement.Value,
@@ -659,6 +666,7 @@ public partial class GameSettingsMenu : Control
 				break;
 			case SettingsTab.Gameplay:
 				_showTutorials.Value = true;
+				_showHints.Value = true;
 				_battleMouseCameraPan.Value = false;
 				_starMapMouseCameraPan.Value = true;
 				_invertHorizontalCameraMovement.Value = false;

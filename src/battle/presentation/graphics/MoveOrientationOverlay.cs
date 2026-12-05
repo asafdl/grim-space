@@ -2,6 +2,7 @@ using Godot;
 using GrimSpace.Battle.Presentation.Domains.Move;
 using GrimSpace.Battle.Presentation.Ui;
 using GrimSpace.Math.Grid;
+using GrimSpace.Ui.Components;
 
 namespace GrimSpace.Battle.Presentation.Graphics;
 
@@ -13,11 +14,14 @@ public sealed partial class MoveOrientationOverlay : Node2D
 	private Coord? _destination;
 	private IReadOnlySet<Coord> _reachableHeadings = new HashSet<Coord>();
 	private Coord? _selectedHeading;
+	private Coord? _requiredHeading;
 	private Coord? _heldHeading;
 	private Vector2? _shellCenter;
 	private float _holdProgress;
+	private float _trailPhase;
 	private Vector2 _buzzOffset;
 	private Tween? _buzzTween;
+	private Tween? _rollTween;
 	private readonly RandomNumberGenerator _buzzRng = new();
 	private readonly Dictionary<Coord, ArrowView> _arrows = [];
 
@@ -46,11 +50,16 @@ public sealed partial class MoveOrientationOverlay : Node2D
 		}
 	}
 
-	public void Apply(Coord? destination, IReadOnlySet<Coord> reachableHeadings, Coord? selectedHeading)
+	public void Apply(
+		Coord? destination,
+		IReadOnlySet<Coord> reachableHeadings,
+		Coord? selectedHeading,
+		Coord? requiredHeading)
 	{
 		_destination = destination;
 		_reachableHeadings = reachableHeadings;
 		_selectedHeading = selectedHeading;
+		_requiredHeading = requiredHeading;
 		Visible = destination is not null;
 		if (destination is null)
 			ClearBuzz();
@@ -77,10 +86,25 @@ public sealed partial class MoveOrientationOverlay : Node2D
 		});
 	}
 
+	public void NudgeRollAttention()
+	{
+		if (!_rollIcon.Visible)
+			return;
+
+		_rollTween?.Kill();
+		_rollIcon.Modulate = Colors.White;
+		_rollTween = CreateTween().SetLoops(3);
+		_rollTween.TweenProperty(_rollIcon, "modulate", Colors.Gold, 0.15);
+		_rollTween.TweenProperty(_rollIcon, "modulate", Colors.White, 0.15);
+	}
+
 	public override void _Process(double delta)
 	{
 		if (Visible)
+		{
+			_trailPhase = (_trailPhase + (float)(delta / CommandTrail.PeriodSeconds)) % 1f;
 			UpdateArrows();
+		}
 	}
 
 	private void UpdateArrows()
@@ -116,6 +140,7 @@ public sealed partial class MoveOrientationOverlay : Node2D
 				handle.Kind,
 				handle.Rotation,
 				selected: handle.Heading == _selectedHeading,
+				trailPhase: handle.Heading == _requiredHeading ? _trailPhase : null,
 				progress: handle.Heading == _heldHeading ? _holdProgress : 0f);
 		}
 
@@ -138,6 +163,9 @@ public sealed partial class MoveOrientationOverlay : Node2D
 	{
 		_buzzTween?.Kill();
 		_buzzTween = null;
+		_rollTween?.Kill();
+		_rollTween = null;
+		_rollIcon.Modulate = Colors.White;
 		_buzzOffset = Vector2.Zero;
 	}
 
@@ -146,6 +174,7 @@ public sealed partial class MoveOrientationOverlay : Node2D
 		private MovementSelection.HeadingHandleKind _kind;
 		private float _rotation;
 		private bool _selected;
+		private float? _trailPhase;
 		private float _progress;
 		private Color _color;
 
@@ -155,17 +184,20 @@ public sealed partial class MoveOrientationOverlay : Node2D
 			MovementSelection.HeadingHandleKind kind,
 			float rotation,
 			bool selected,
+			float? trailPhase,
 			float progress)
 		{
 			_kind = kind;
 			_rotation = rotation;
 			_selected = selected;
+			_trailPhase = trailPhase;
 			_progress = progress;
 			QueueRedraw();
 		}
 
 		public override void _Draw()
-			=> ProjectedDirectionHandleRenderer.Draw(
+		{
+			ProjectedDirectionHandleRenderer.Draw(
 				this,
 				Vector2.Zero,
 				_rotation,
@@ -173,7 +205,8 @@ public sealed partial class MoveOrientationOverlay : Node2D
 				_color,
 				enabled: true,
 				emphasized: _selected,
-				_progress);
-
+				_progress,
+				_trailPhase);
+		}
 	}
 }

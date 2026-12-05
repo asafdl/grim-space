@@ -73,6 +73,58 @@ public sealed class BattleTutorialMovementMatchTests
 	}
 
 	[Fact]
+	public void FindKillingShot_ReturnsAReachableLethalPoseWithoutChangingThePlan()
+	{
+		using var battle = CreateBattle();
+		var agent = battle.PlayerAgent;
+		var start = agent.Sim.StateOf<GrimSpace.Battle.Units.State>(battle.PlayerId).Position;
+
+		var objective = Assert.IsType<BattleTutorialObjective>(
+			BattleTutorialObjectives.FindKillingShot(agent.Sim, battle.PlayerId, "target"));
+
+		Assert.Empty(agent.Sim.Actions);
+		Assert.Equal(start, agent.Sim.StateOf<GrimSpace.Battle.Units.State>(battle.PlayerId).Position);
+		var path = MovePathEndpoints.DiscoverExtensions(agent.Sim, battle.PlayerId)
+			.First(candidate => candidate.EndPosition == objective.Destination
+				&& candidate.EndBasis == objective.RequiredBasis);
+		Assert.True(agent.TryEnqueue(path.Steps));
+		Assert.True(agent.TryEnqueue([new LightningCannonAction(battle.PlayerId)]));
+		Assert.True(BattleTutorialObjectives.HasQueuedKill(agent.Sim, battle.PlayerId, objective.TargetId));
+	}
+
+	[Fact]
+	public void FindKillingShot_UsesCurrentPoseWhenItAlreadyHasALethalShot()
+	{
+		using var battle = CreateBattle();
+		var agent = battle.PlayerAgent;
+		var path = MovePathEndpoints.DiscoverExtensions(agent.Sim, battle.PlayerId)
+			.First(candidate => candidate.EndPosition == new Coord(12, 9, 12)
+				&& candidate.EndBasis.Forward == new Coord(0, 1, 0));
+		Assert.True(agent.TryEnqueue(path.Steps));
+		var actions = agent.Sim.Actions.ToArray();
+
+		var objective = Assert.IsType<BattleTutorialObjective>(
+			BattleTutorialObjectives.FindKillingShot(agent.Sim, battle.PlayerId, "target"));
+
+		Assert.Equal(path.EndPosition, objective.Destination);
+		Assert.Equal(path.EndBasis, objective.RequiredBasis);
+		Assert.Equal(actions, agent.Sim.Actions);
+	}
+
+	[Fact]
+	public void FindKillingShot_CanSearchTheAnchorWhenThePlanSpentTheCannon()
+	{
+		using var battle = CreateBattle();
+		var agent = battle.PlayerAgent;
+		Assert.True(agent.TryEnqueue([new LightningCannonAction(battle.PlayerId)]));
+
+		Assert.Null(BattleTutorialObjectives.FindKillingShot(agent.Sim, battle.PlayerId, "target"));
+		Assert.NotNull(BattleTutorialObjectives.FindKillingShot(
+			agent.Sim.ForkFromAnchor(), battle.PlayerId, "target"));
+		Assert.Single(agent.Sim.Actions);
+	}
+
+	[Fact]
 	public void ResolveShieldApproach_RestoresFromAnchorWithAnExistingPlan()
 	{
 		using var battle = CreateBattle();

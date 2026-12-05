@@ -323,7 +323,32 @@ public sealed class StarSystemOrchestrator : IDisposable
 		IReadOnlyList<string> shipIds)
 	{
 		var members = shipIds.Select(id => new FleetMember(id)).ToArray();
-		var position = map.DocksByPoiId[SupplySystemPlan.Copper.TradeHubPoiId].Position;
+		var plan = map.Blueprint.SupplyPlan;
+		var hubDock = map.DocksByPoiId[plan.TradeHubPoiId];
+		var refineryDock = map.DocksByPoiId[plan.RefineryPoiId];
+		var route = map.RoutesById.Values.Single(route =>
+			(route.DockAId == hubDock.Id && route.DockBId == refineryDock.Id)
+			|| (route.DockBId == hubDock.Id && route.DockAId == refineryDock.Id));
+		const int spawnDistance = 20;
+		var pathfinder = new GridPathfinder(map.PathfindingTerrain);
+		var position = route.Centerline
+			.Where(point =>
+			{
+				var dx = (long)point.X - hubDock.Position.X;
+				var dz = (long)point.Z - hubDock.Position.Z;
+				return dx * dx + dz * dz >= spawnDistance * spawnDistance
+					&& map.PathfindingTerrain.IsTraversable(point);
+			})
+			.OrderBy(point =>
+			{
+				var dx = (long)point.X - hubDock.Position.X;
+				var dz = (long)point.Z - hubDock.Position.Z;
+				return dx * dx + dz * dz;
+			})
+			.Where(point => pathfinder.FindPath(point, hubDock.Position) is PathfindingResult.Found)
+			.Select(point => (Coord?)point)
+			.FirstOrDefault()
+			?? throw new InvalidOperationException("No reachable player spawn near the trade hub.");
 		var spawn = new Spawn(
 			playerFleetUnitId,
 			EType.PlayerFleet,

@@ -20,6 +20,7 @@ using GrimSpace.Battle.NonUnits;
 using GrimSpace.Run;
 using GrimSpace.Run.Persistence;
 using GrimSpace.Math.Grid;
+using GrimSpace.Math.Camera;
 using GrimSpace.Battle.Objectives;
 using GrimSpace.Components;
 using GrimSpace.Education;
@@ -46,6 +47,7 @@ public partial class BattleController : Node3D
 {
 	private const double OpeningCameraHoldSeconds = 1.0;
 	private const float ActivePlayerFocusDistance = 20f;
+	private const float TutorialMoveFocusDistance = 10f;
 
 	private BattleOrchestrator _battle = null!;
 	private UserExecutionAgent _agent = null!;
@@ -76,6 +78,7 @@ public partial class BattleController : Node3D
 	private Controller _camera = null!;
 	private HazardProximityOverlay _hazardProximityOverlay = null!;
 	private BattleCameraDirector _cameraDirector = null!;
+	private OrbitPose? _preTutorialMovePose;
 	private MoveGhostView _moveGhost = null!;
 	private MoveRouteRibbonView _moveRouteRibbon = null!;
 	private MoveCandidateOutlineView _moveCandidateOutlines = null!;
@@ -175,10 +178,7 @@ public partial class BattleController : Node3D
 				StrategicHasUncommittedPlayerBatch: false,
 				BattleResolving: _battle.Phase == EBattlePhase.Resolving,
 				BattleReplaying: _battle.Phase == EBattlePhase.Replaying,
-				SceneTransitioning: false,
-				BattleTurnInProgress:
-					_battle.Phase == EBattlePhase.PlayerTurn
-					&& !_battle.IsAtTurnStart));
+				SceneTransitioning: false));
 		Session.Instance.DevMenu.SetBattleActions(
 			() => _battle.CanForceOutcome,
 			() => ForceOutcome(EBattleResult.Win),
@@ -483,6 +483,7 @@ public partial class BattleController : Node3D
 		tutorials.StepPresented += OnTutorialStepPresented;
 		_battleTutorial.Attach(
 			host.Dialog,
+			Session.Instance.HintDialogHost,
 			new BattleWorldFocus(
 				_camera,
 				_battle.Layout,
@@ -508,6 +509,8 @@ public partial class BattleController : Node3D
 
 		if (_cameraDirector.NeedsTick)
 			_cameraDirector.Tick((float)delta, GetPlayerRenderedPosition());
+		if (_translator.IsMovePoseLocked && _currentFrame.MoveDestination is { } destination)
+			_battleTutorial?.PositionMoveHint(MoveHintPosition(destination, _currentFrame.ReachableMoveHeadings));
 		if (_battle.Phase == EBattlePhase.PlayerTurn && _firstPlayerCameraMoveStarted
 			&& _firstPlayerEntryPending && !_cameraDirector.IsOpeningPlayerFocusMoving
 			&& !_requestedSimulationVisuals)
@@ -547,13 +550,20 @@ public partial class BattleController : Node3D
 	private void SaveGame()
 	{
 		if (_battle.Phase != EBattlePhase.PlayerTurn || _replayPlayer.IsPlaying)
+		{
+			_battleHud.PauseMenu.ShowSaveFailure();
+			GD.PrintErr("Failed to save game: battle is not ready for player input.");
 			return;
+		}
 
-		var result = Session.Instance.TrySaveGame(_battle.Engine.World);
+		var result = Session.Instance.TrySaveBeforeLeavingRun(_battle.Engine.World);
 		if (result == GrimSpace.Run.Persistence.SaveStorageResult.Success)
 			_battleHud.PauseMenu.ShowSaveConfirmation();
 		else
+		{
+			_battleHud.PauseMenu.ShowSaveFailure();
 			GD.PrintErr($"Failed to save game: {result}");
+		}
 	}
 
 	private void WireTranslator()
@@ -595,19 +605,31 @@ public partial class BattleController : Node3D
 		_translator.MovePoseRequested += basis =>
 		{
 			_frames.Interaction.SetMovePose(basis);
+			_battleTutorial?.NotifyMovePoseChanged(basis);
 			RefreshPresentation();
 		};
 		_translator.MoveSelectionCanceled += () =>
 		{
 			_frames.Interaction.ClearMoveSelection();
 			_battleTutorial?.NotifyMoveSelectionCanceled();
+			EndTutorialMoveFocus(completed: false);
 			RefreshPresentation();
 		};
 		_translator.HeadingPickAttentionRequested += () =>
 			_moveGhost.NudgeHeadingAttention();
+		_translator.RequiredMovePoseAttentionRequested += mismatch =>
+		{
+			_battleTutorial?.NotifyMovePoseMismatch(mismatch);
+			if (mismatch == MovePose.Mismatch.Roll)
+				_moveGhost.NudgeRollAttention();
+			else
+				_moveGhost.NudgeHeadingAttention();
+		};
 		_translator.MoveSelectionCompleted += () =>
 		{
 			_frames.Interaction.CompleteMoveSelection();
+			_battleTutorial?.NotifyMoveSelectionCompleted();
+			EndTutorialMoveFocus(completed: true);
 			moveConfirmationSound.Stream = moveConfirmationSounds[Random.Shared.Next(moveConfirmationSounds.Length)];
 			moveConfirmationSound.Play();
 			RefreshPresentation();
@@ -715,6 +737,12 @@ public partial class BattleController : Node3D
 		if (!AcceptsCommands)
 			return;
 
+		if (_translator.IsMovePoseLocked)
+		{
+			_translator.NudgeRequiredMovePose();
+			return;
+		}
+
 		if (_frames.Interaction.ActiveAbilitySpec?.Mode == spec.Mode
 			&& _currentFrame.TargetPick is { RequiresManualCommit: true, CanLockIn: true })
 		{
@@ -754,6 +782,12 @@ public partial class BattleController : Node3D
 		if (!AcceptsCommands)
 			return;
 
+		if (_translator.IsMovePoseLocked)
+		{
+			_translator.NudgeRequiredMovePose();
+			return;
+		}
+
 		_frames.Interaction.SetMode(mode);
 		RefreshPresentation();
 	}
@@ -761,8 +795,51 @@ public partial class BattleController : Node3D
 	private void OnMoveSelectionStarted(Coord destination, GridBasis basis)
 	{
 		_frames.Interaction.BeginMoveSelection(destination, basis);
-		_battleTutorial?.NotifyMoveSelectionStarted();
+		var requiredMove = _battleTutorial?.RequiredMoveBasis(destination) is not null;
+		if (requiredMove)
+		{
+			_preTutorialMovePose = _camera.CurrentPose;
+			_cameraDirector.EnterManual();
+		}
 		RefreshPresentation();
+		_battleTutorial?.NotifyMoveSelectionStarted(
+			destination, MoveHintPosition(destination, _currentFrame.ReachableMoveHeadings));
+		if (requiredMove)
+		{
+			var pose = BattleCameraPoses.TutorialSide(
+				_battle.Engine.World.StateOf(_battle.ActivePlayerId), ActivePlayerFocusDistance);
+			_camera.TweenFocusOn(
+				WorldMapping.ToWorld(destination),
+				Mathf.Min(_camera.Distance, TutorialMoveFocusDistance),
+				pose.Yaw,
+				pose.Pitch);
+		}
+	}
+
+	private Vector2 MoveHintPosition(Coord destination, IReadOnlyCollection<Coord> headings)
+	{
+		var world = WorldMapping.ToWorld(destination);
+		var center = _camera.UnprojectPosition(world);
+		var top = center.Y - 50f;
+		foreach (var handle in MovementSelection.ProjectHeadingHandles(_camera, destination, headings))
+			top = Mathf.Min(top, handle.Position.Y - ProjectedDirectionHandleRenderer.HitRadius);
+
+		var cellWidth = center.DistanceTo(_camera.UnprojectPosition(
+			world + _camera.GlobalBasis.X * WorldMapping.CellSize));
+		top = Mathf.Min(top, center.Y - Mathf.Max(48f, cellWidth * 0.55f) - 16f);
+		return new Vector2(center.X, top - 24f);
+	}
+
+	private void EndTutorialMoveFocus(bool completed)
+	{
+		if (_preTutorialMovePose is not { } pose)
+			return;
+
+		_preTutorialMovePose = null;
+		var target = completed && GameSettings.BattleCameraRecenterAfterMovement
+			? WorldMapping.ToWorld(_agent.Sim.StateOf<ActorState>(_battle.PlayerId).Position)
+			: pose.Pivot;
+		_camera.TweenFocusOn(target, pose.Distance, pose.Yaw, pose.Pitch);
 	}
 
 	private void OnMoveReopenRequested(Coord clickedCell)
@@ -881,7 +958,10 @@ public partial class BattleController : Node3D
 				_frames.Interaction.ActiveAbilitySpec?.RequiresFacePickAfterTargets == true,
 			facePickActive: frame.FacePickTargetId is not null,
 			movementPickPreference: frame.MovementPickPreference,
-			isolatedMoveCells: frame.IsolatedMoveCells);
+			isolatedMoveCells: frame.IsolatedMoveCells,
+			requiredMoveBasis: frame.IsMovePoseSelectionActive
+				? _battleTutorial?.RequiredMoveBasis(frame.MoveDestination)
+				: null);
 		ApplyFrame(frame);
 		if (frame.TargetingFocusId is { } targetId
 			&& (previousFrame?.TargetingFocusId != targetId
@@ -997,6 +1077,12 @@ public partial class BattleController : Node3D
 
 	private bool TryApplyTopBarUnitFocus(string unitId)
 	{
+		if (_translator.IsMovePoseLocked)
+		{
+			_translator.NudgeRequiredMovePose();
+			return false;
+		}
+
 		if (_battle.Phase == EBattlePhase.Replaying)
 		{
 			if (!UnitRegistry.For(_battle.Engine.World).TryGet(unitId, out var liveUnit)
@@ -1218,6 +1304,12 @@ public partial class BattleController : Node3D
 		if (!_battle.AcceptsPlayerInput)
 			return;
 
+		if (_translator.IsMovePoseLocked)
+		{
+			_translator.NudgeRequiredMovePose();
+			return;
+		}
+
 		_frames.Interaction.ClearFocus();
 		RefreshPresentation();
 		FocusActivePlayer();
@@ -1266,7 +1358,10 @@ public partial class BattleController : Node3D
 			frame.FocusState,
 			frame.ReachableMoveHeadings,
 			ColorForFrameActor(frame, frame.FocusId),
-			selected: frame.SelectedMove is not null);
+			selected: frame.SelectedMove is not null,
+			requiredHeading: frame.IsMovePoseSelectionActive
+				? _battleTutorial?.RequiredMoveBasis(frame.MoveDestination)?.Forward
+				: null);
 		var lethalTargets = frame.AbilityDamage
 			.Where(entry => entry.Value.IsLethal)
 			.Select(entry => new PoseHitOpportunity(
@@ -1809,7 +1904,11 @@ public partial class BattleController : Node3D
 	{
 		var result = Session.Instance.TrySaveBeforeLeavingRun(_battle.Engine.World);
 		if (result != GrimSpace.Run.Persistence.SaveStorageResult.Success)
+		{
+			_battleHud.PauseMenu.ShowSaveFailure();
 			GD.PrintErr($"Failed to save game before returning to main menu: {result}");
+			return;
+		}
 		Session.Instance.ChangeSceneToFile("res://scenes/main.tscn");
 	}
 

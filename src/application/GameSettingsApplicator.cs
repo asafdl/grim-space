@@ -18,6 +18,7 @@ public static class GameSettingsApplicator
 			GameSettings.ReadVideoConfig(),
 			GameSettings.ReadAudioConfig(),
 			GameSettings.ReadShowTutorials(),
+			GameSettings.ReadShowHints(),
 			GameSettings.ReadBattleMouseCameraPan(),
 			GameSettings.ReadStarMapMouseCameraPan(),
 			GameSettings.ReadInvertHorizontalCameraMovement(),
@@ -57,6 +58,7 @@ public static class GameSettingsApplicator
 				snapshot.Video,
 				snapshot.Audio,
 				snapshot.ShowTutorials,
+				snapshot.ShowHints,
 				snapshot.BattleMouseCameraPan,
 				snapshot.StarMapMouseCameraPan,
 				snapshot.InvertHorizontalCameraMovement,
@@ -72,6 +74,8 @@ public static class GameSettingsApplicator
 		}
 
 		Preview(snapshot);
+		if (!snapshot.ShowHints)
+			Session.Instance.HintDialogHost.CloseHint();
 		if (tutorialsChanged && host == Host.MainMenu)
 		{
 			Session.Instance.DiscardPreparedRun();

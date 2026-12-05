@@ -58,6 +58,45 @@ public static class BattleTutorialObjectives
 	public static bool HasQueuedKill(BattleSimulation sim, string actorId, string targetId) =>
 		QueuedImpacts(sim, actorId, targetId).Any(impact => impact.IsLethal);
 
+	public static BattleTutorialObjective? FindKillingShot(
+		BattleSimulation sim, string actorId, string targetId)
+	{
+		var current = sim.Fork();
+		if (CanKill(current, actorId, targetId))
+		{
+			var actor = current.StateOf<State>(actorId);
+			return new BattleTutorialObjective(
+				targetId, actor.Position, GridBasis.From(actor.Fore, actor.Dorsal, actor.Starboard));
+		}
+
+		foreach (var path in MovePathEndpoints.DiscoverExtensions(sim, actorId))
+		{
+			var projection = sim.Fork();
+			if (!projection.TryEnqueue([.. path.Steps]))
+				throw new InvalidOperationException("A discovered tutorial movement path could not be simulated.");
+			if (CanKill(projection, actorId, targetId))
+				return new BattleTutorialObjective(targetId, path.EndPosition, path.EndBasis);
+		}
+
+		return null;
+	}
+
+	private static bool CanKill(BattleSimulation sim, string actorId, string targetId)
+	{
+		var actions = LightningCannonDef.Instance.Discover(sim.World, sim.RuntimeFor(actorId), actorId);
+		foreach (var action in actions)
+		{
+			if (sim.Peek(action) is not { } preview || !preview.Records.OfType<Record<ImpactFacts>>()
+				.Any(record => record.Value.TargetId == targetId && record.Value.IsLethal))
+				continue;
+
+			if (sim.TryEnqueue(keepRecords: true, action))
+				return true;
+		}
+
+		return false;
+	}
+
 	private static IEnumerable<ImpactFacts> QueuedImpacts(
 		BattleSimulation sim, string actorId, string targetId, bool cannonOnly = false) =>
 		Enumerable.Range(0, sim.Actions.Count)

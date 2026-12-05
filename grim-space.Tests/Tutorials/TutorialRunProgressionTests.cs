@@ -1,4 +1,5 @@
 using GrimSpace.Run;
+using GrimSpace.Education;
 using GrimSpace.Tutorials;
 using GrimSpace.Tests.World.StarSystem;
 using GrimSpace.Tests.World.StarSystem.Traffic;
@@ -15,6 +16,40 @@ namespace GrimSpace.Tests.Tutorials;
 [IntegrationTestSuite]
 public sealed class TutorialRunProgressionTests(StarMapFixture maps)
 {
+	[Theory]
+	[InlineData(0, 0)]
+	[InlineData(1, 0)]
+	[InlineData(2, 0)]
+	[InlineData(3, 0)]
+	[InlineData(4, 0)]
+	[InlineData(5, 5)]
+	public void BattleCheckpointExcludesUncommittedTutorialProgress(int stepIndex, int expected)
+	{
+		var map = maps.Fresh(42);
+		StarSystemTestHarness.AddPlayerFleet(map, State.PlayerFleetUnitId);
+		using var orchestrator = StarSystemOrchestrator.FromMap(map, State.PlayerFleetUnitId);
+		var state = new TutorialState();
+		using var controller = new TutorialController(orchestrator, state);
+		var targets = new[]
+		{
+			FirstBattleTutorial.ShieldApproachTargetId,
+			FirstBattleTutorial.ShieldShotTargetId,
+			FirstBattleTutorial.UndoTargetId,
+			FirstBattleTutorial.FindKillTargetId,
+			FirstBattleTutorial.ExecuteTargetId,
+			FirstBattleTutorial.GoodLuckPilot,
+		};
+		var flow = new TutorialFlow(
+			FirstBattleTutorial.Id,
+			targets.Select(target => new TutorialStep(
+				target, new TutorialDialogContent("Test", "Test"))).ToArray());
+		Assert.True(controller.TryStartFlow(flow));
+		state.ActiveStepIndex = stepIndex;
+
+		Assert.Equal(expected, controller.BattleCheckpointStepIndex);
+		Assert.Equal(stepIndex, state.ActiveStepIndex);
+	}
+
 	[Fact]
 	public void CreateNewRun_WithTutorialsEnabled_CreatesBeatA()
 	{

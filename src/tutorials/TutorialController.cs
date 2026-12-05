@@ -39,6 +39,12 @@ public sealed class TutorialController : IDisposable
 			? flow.Steps[_state.ActiveStepIndex]
 			: null;
 
+	internal int BattleCheckpointStepIndex =>
+		_activeFlow?.Id == FirstBattleTutorial.Id
+		&& ActiveStep?.TargetId != FirstBattleTutorial.GoodLuckPilot
+			? 0
+			: _state.ActiveStepIndex;
+
 	public bool IsActive => _activeFlow is not null;
 
 	public void InitializeBeatProgression()

@@ -6,6 +6,7 @@ public readonly record struct GameSettingsSessionSnapshot(
 	GameSettings.VideoConfig Video,
 	GameSettings.AudioConfig Audio,
 	bool ShowTutorials,
+	bool ShowHints,
 	bool BattleMouseCameraPan,
 	bool StarMapMouseCameraPan,
 	bool InvertHorizontalCameraMovement,

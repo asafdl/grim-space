@@ -4,6 +4,7 @@ using GrimSpace.Battle;
 using GrimSpace.Battle.Effects;
 using GrimSpace.Battle.Encounter;
 using GrimSpace.Battle.Objectives;
+using GrimSpace.Education;
 using GrimSpace.Math.Grid;
 using GrimSpace.Run;
 using GrimSpace.Run.Items;
@@ -124,6 +125,27 @@ public sealed class RunStatePersistenceTests
 		Assert.Equal(
 			battle.Engine.World.UnitRegistry.Ids.Order(),
 			restoredWorld.UnitRegistry.Ids.Order());
+	}
+
+	[Fact]
+	public void BattleSnapshotStoresTutorialCheckpointWithoutChangingLiveStep()
+	{
+		using var run = RunTestKit.CreateFighterSupportRun(tutorialsEnabled: true);
+		run.ActiveBattle = BattleEncounter.DevDefault(123);
+		using var battle = BattleOrchestrator.FromEncounter(run.ActiveBattle);
+		var flow = new TutorialFlow(
+			FirstBattleTutorial.Id,
+			[
+				new TutorialStep(FirstBattleTutorial.ShieldApproachTargetId, new TutorialDialogContent("Test", "Test")),
+				new TutorialStep(FirstBattleTutorial.ShieldShotTargetId, new TutorialDialogContent("Test", "Test")),
+			]);
+		Assert.True(run.Tutorials!.TryStartFlow(flow));
+		run.TutorialState!.ActiveStepIndex = 1;
+
+		var snapshot = run.CaptureSnapshot(PersistenceRegistry.CreateDefault(), battle.Engine.World);
+
+		Assert.Equal(0, snapshot.Tutorial!.ActiveStepIndex);
+		Assert.Equal(1, run.TutorialState.ActiveStepIndex);
 	}
 
 	[Fact]

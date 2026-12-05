@@ -1,5 +1,6 @@
 using GrimSpace.Battle.Effects;
 using System.Diagnostics;
+using GrimSpace.Battle.ActivationRound;
 using GrimSpace.Battle.Actions;
 using GrimSpace.Battle.World;
 using GrimSpace.Pilots;
@@ -31,6 +32,7 @@ public sealed class BattleOrchestrator : IDisposable
 	private readonly ActionBatchSink _actionSink = new();
 
 	private bool _resolveInProgress;
+	private bool _resumeSavedTurn;
 	private int _resolveVersion;
 	private readonly HashSet<string> _activatedThisTurn = new(StringComparer.Ordinal);
 	private RoundExecutionAgent? _roundExecutionAgent;
@@ -194,7 +196,19 @@ public sealed class BattleOrchestrator : IDisposable
 		var pilotsByActorId = encounter?.Spawns.ToDictionary(
 			spawn => spawn.Ship.Id,
 			spawn => spawn.Pilot);
-		return FromWorld(world, playerId, pilotsByActorId, start);
+		var orchestrator = FromWorld(world, playerId, pilotsByActorId, start: false);
+		orchestrator.PrepareTurn();
+		orchestrator._activatedThisTurn.UnionWith(
+			orchestrator._engine.History(orchestrator.TurnNumber)
+				.OfType<Record<UnitActivationRoundPhase>>()
+				.Where(record => record.Value.Phase == EUnitActivationPhase.End)
+				.Select(record => record.Value.UnitId));
+		orchestrator._resumeSavedTurn = true;
+		if (orchestrator.NextLivingActivation() is { ExecutionAgent: UserExecutionAgent } next)
+			orchestrator.ActivePlayerId = next.State.Id;
+		if (start)
+			orchestrator.Start("battle world restored");
+		return orchestrator;
 	}
 
 	private static BattleOrchestrator CreateFromWorld(
@@ -274,7 +288,10 @@ public sealed class BattleOrchestrator : IDisposable
 
 	private void BeginTurn(string reason)
 	{
-		PrepareTurn();
+		if (_resumeSavedTurn)
+			_resumeSavedTurn = false;
+		else
+			PrepareTurn();
 		ContinueTurn(reason);
 	}
 

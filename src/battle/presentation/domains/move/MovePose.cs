@@ -6,6 +6,8 @@ namespace GrimSpace.Battle.Presentation.Domains.Move;
 
 public static class MovePose
 {
+	public enum Mismatch { None, Heading, Roll }
+
 	private static readonly Coord[] CardinalHeadings =
 	[
 		new Coord(1, 0, 0),
@@ -17,6 +19,11 @@ public static class MovePose
 	];
 
 	public static IReadOnlyList<Coord> Headings => CardinalHeadings;
+
+	public static Mismatch RequiredMismatch(GridBasis? required, GridBasis actual) =>
+		required is not { } target || target == actual
+			? Mismatch.None
+			: target.Forward != actual.Forward ? Mismatch.Heading : Mismatch.Roll;
 
 	public static GridBasis For(Coord forward, int clockwiseRollQuarters)
 	{

@@ -1,10 +1,12 @@
 using Godot;
 using GrimSpace.Battle;
 using GrimSpace.Battle.Player;
+using GrimSpace.Battle.Presentation.Domains.Move;
 using GrimSpace.Battle.Presentation.Graphics;
 using GrimSpace.Battle.Presentation.Ui;
 using GrimSpace.Battle.Units;
 using GrimSpace.Education;
+using GrimSpace.Math.Grid;
 
 namespace GrimSpace.Tutorials;
 
@@ -15,9 +17,15 @@ public sealed class BattleTutorialAdapter : IDisposable
 	private readonly UserExecutionAgent _battleAgent;
 	private readonly PosedUnitGhostView _ghostView;
 	private TutorialPresentationBinding? _presentation;
+	private ITutorialDialog? _dialog;
+	private HintDialogHost? _hints;
 	private BattleTutorialObjective? _objective;
 	private PosedUnitGhostSpec? _ghostSpec;
 	private bool _ghostSuppressed;
+	private bool _pickingRequiredMove;
+	private bool _trackingKillStep;
+	private int _killStepUndosOrCancellations;
+	private int _lastKillStepActionCount;
 
 	public BattleTutorialAdapter(
 		TutorialController controller,
@@ -49,6 +57,14 @@ public sealed class BattleTutorialAdapter : IDisposable
 	public bool ResetsPlanOnUndo => IsActive
 		&& _controller.ActiveStep?.TargetId == FirstBattleTutorial.UndoTargetId;
 
+	public GridBasis? RequiredMoveBasis(Coord? destination) =>
+		IsActive
+		&& _controller.ActiveStep?.TargetId == FirstBattleTutorial.ShieldApproachTargetId
+		&& _objective is { } objective
+		&& destination == objective.Destination
+			? objective.RequiredBasis
+			: null;
+
 	public CommandHighlights Highlights => !IsActive ? default : _controller.ActiveStep?.TargetId switch
 	{
 		FirstBattleTutorial.ShieldShotTargetId => new(Ability: EPlayerMode.LightningCannon),
@@ -57,8 +73,14 @@ public sealed class BattleTutorialAdapter : IDisposable
 		_ => default,
 	};
 
-	public void Attach(ITutorialDialog dialog, IWorldFocus worldFocus, IWorldIndicator worldIndicator)
+	public void Attach(
+		ITutorialDialog dialog,
+		HintDialogHost hints,
+		IWorldFocus worldFocus,
+		IWorldIndicator worldIndicator)
 	{
+		_dialog = dialog;
+		_hints = hints;
 		_presentation = new TutorialPresentationBinding(
 			_controller,
 			dialog,
@@ -102,9 +124,15 @@ public sealed class BattleTutorialAdapter : IDisposable
 
 	public void Detach()
 	{
+		if (_pickingRequiredMove)
+			_hints?.CloseHint();
+		_pickingRequiredMove = false;
+		_trackingKillStep = false;
 		_controller.ReconcileFromWorldState(cancelBattleFlowWhenOffBattlefield: true);
 		_presentation?.Dispose();
 		_presentation = null;
+		_dialog = null;
+		_hints = null;
 		SetGhostSpec(null);
 	}
 
@@ -113,6 +141,19 @@ public sealed class BattleTutorialAdapter : IDisposable
 		if (flow.Id != FirstBattleTutorial.Id)
 			return;
 
+		if (step.TargetId == FirstBattleTutorial.FindKillTargetId)
+		{
+			if (!_trackingKillStep)
+			{
+				_trackingKillStep = true;
+				_killStepUndosOrCancellations = 0;
+				_lastKillStepActionCount = _battleAgent.Sim.Actions.Count;
+				SetGhostSpec(null);
+			}
+			return;
+		}
+
+		_trackingKillStep = false;
 		var showGhost = step.TargetId is FirstBattleTutorial.ShieldApproachTargetId
 			or FirstBattleTutorial.ShieldShotTargetId;
 		if (!showGhost || _objective is not { } objective)
@@ -135,10 +176,52 @@ public sealed class BattleTutorialAdapter : IDisposable
 		if (!IsActive || !_battleAgent.IsPlanning)
 			return;
 
+		if (_trackingKillStep)
+		{
+			var actionCount = _battleAgent.Sim.Actions.Count;
+			if (actionCount < _lastKillStepActionCount)
+				RecordKillStepUndoOrCancellation();
+			_lastKillStepActionCount = actionCount;
+		}
+
 		if (_battleAgent.Sim.Actions.Count == 0)
 			RestoreGhost();
 
 		AdvanceBattleStepIfReady();
+	}
+
+	private void RecordKillStepUndoOrCancellation()
+	{
+		_killStepUndosOrCancellations++;
+		if (_ghostSpec is not null)
+			RestoreGhost();
+		else if (_killStepUndosOrCancellations >= 3)
+			ShowKillingShotGhost();
+	}
+
+	private void ShowKillingShotGhost()
+	{
+		if (_objective is not { } objective)
+			return;
+
+		var sim = _battleAgent.Sim;
+		var solution = BattleTutorialObjectives.FindKillingShot(sim, _battle.PlayerId, objective.TargetId);
+		if (solution is null && sim.Actions.Count > 0)
+			solution = BattleTutorialObjectives.FindKillingShot(
+				sim.ForkFromAnchor(), _battle.PlayerId, objective.TargetId);
+		if (solution is null)
+		{
+			GD.PushWarning("First battle tutorial could not find a killing-shot position.");
+			return;
+		}
+
+		var player = sim.StateOf<State>(_battle.PlayerId);
+		SetGhostSpec(new PosedUnitGhostSpec(
+			player.Type,
+			solution.Destination,
+			solution.RequiredBasis.Forward,
+			solution.RequiredBasis.Up,
+			Colors.Cyan));
 	}
 
 	private void AdvanceBattleStepIfReady()
@@ -192,13 +275,76 @@ public sealed class BattleTutorialAdapter : IDisposable
 			GD.PushWarning("Tutorial could not undo the invalid battle plan.");
 	}
 
-	public void NotifyMoveSelectionStarted()
+	public void NotifyMoveSelectionStarted(Coord destination, Vector2 hintPosition)
 	{
-		_ghostSuppressed = true;
+		_pickingRequiredMove = RequiredMoveBasis(destination) is not null;
+		var keepMarkedGhost = IsActive
+			&& (_controller.ActiveStep?.TargetId == FirstBattleTutorial.ShieldApproachTargetId
+				|| _trackingKillStep);
+		_ghostSuppressed = !keepMarkedGhost || _ghostSpec?.Position == destination;
 		ApplyGhost();
+		if (!_pickingRequiredMove || _hints is null)
+			return;
+
+		if (_hints.ShowHint(
+			TutorialCopy.PickMoveHeading,
+			hintPosition,
+			new Vector2(0.5f, 1f)))
+			_dialog?.Close();
 	}
 
-	public void NotifyMoveSelectionCanceled() => RestoreGhost();
+	public void PositionMoveHint(Vector2 position)
+	{
+		if (_pickingRequiredMove)
+			_hints?.MoveHint(position);
+	}
+
+	public void NotifyMoveSelectionCanceled()
+	{
+		if (IsActive && _trackingKillStep)
+			RecordKillStepUndoOrCancellation();
+
+		if (_pickingRequiredMove)
+		{
+			_hints?.CloseHint();
+			_pickingRequiredMove = false;
+			_controller.RepresentActiveStep();
+		}
+		RestoreGhost();
+	}
+
+	public void NotifyMoveSelectionCompleted()
+	{
+		if (_trackingKillStep && _ghostSpec is { } ghost)
+		{
+			var player = _battleAgent.Sim.StateOf<State>(_battle.PlayerId);
+			_ghostSuppressed = player.Position == ghost.Position
+				&& player.Fore == ghost.Fore
+				&& player.Dorsal == ghost.Dorsal;
+			ApplyGhost();
+		}
+
+		if (!_pickingRequiredMove)
+			return;
+
+		_hints?.CloseHint();
+		_pickingRequiredMove = false;
+	}
+
+	public void NotifyMovePoseChanged(GridBasis basis)
+	{
+		if (_pickingRequiredMove && _objective is { } objective)
+			NotifyMovePoseMismatch(MovePose.RequiredMismatch(objective.RequiredBasis, basis));
+	}
+
+	public void NotifyMovePoseMismatch(MovePose.Mismatch mismatch) =>
+		_hints?.UpdateHint(
+			mismatch switch
+			{
+				MovePose.Mismatch.Heading => TutorialCopy.FixMoveHeading,
+				MovePose.Mismatch.Roll => TutorialCopy.FixMoveRoll,
+				_ => TutorialCopy.ConfirmMoveHeading,
+			});
 
 	public void NotifyBattlePhaseChanged(EBattlePhase phase)
 	{

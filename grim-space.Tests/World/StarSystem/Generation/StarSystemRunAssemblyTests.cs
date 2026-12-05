@@ -3,6 +3,7 @@ using GrimSpace.Tests.World.StarSystem.Traffic;
 using GrimSpace.World.StarSystem;
 using GrimSpace.World.StarSystem.Actions;
 using GrimSpace.World.StarSystem.Generation;
+using GrimSpace.World.StarSystem.Pathfinding;
 using GrimSpace.World.StarSystem.Resources;
 using GrimSpace.World.StarSystem.Units;
 using RunState = GrimSpace.Run.State;
@@ -14,10 +15,13 @@ namespace GrimSpace.Tests.World.StarSystem.Generation;
 [IntegrationTestSuite]
 public sealed class StarSystemRunAssemblyTests(StarMapFixture maps)
 {
-	[Fact]
-	public void CreateSession_AddsPlayerFleetAtTradeHub()
+	[Theory]
+	[InlineData(0)]
+	[InlineData(7)]
+	[InlineData(42)]
+	public void CreateSession_AddsPlayerFleetInOpenSpaceNearTradeHub(int seed)
 	{
-		var starSystem = StarSystemOrchestrator.CreateSession(RunState.PlayerFleetUnitId, 42);
+		using var starSystem = StarSystemOrchestrator.CreateSession(RunState.PlayerFleetUnitId, seed);
 
 		Assert.Equal(27, starSystem.Map.FleetRegistry.Ids.Count());
 		var playerFleet = starSystem.Map.FleetRegistry.FleetOf(RunState.PlayerFleetUnitId);
@@ -25,9 +29,15 @@ public sealed class StarSystemRunAssemblyTests(StarMapFixture maps)
 		var member = Assert.Single(playerFleet.Members);
 		Assert.StartsWith("fighter-", member.Id);
 		Assert.Empty(playerFleet.State.ChoreDockIds);
-		Assert.Equal(
-			starSystem.Map.DocksByPoiId[SupplySystemPlan.Copper.TradeHubPoiId].Id,
-			starSystem.Map.DockAt(playerFleet.State)!.Id);
+		var position = Assert.IsType<FleetTravel.AtRest>(playerFleet.State.Travel).Position;
+		var dock = starSystem.Map.DocksByPoiId[SupplySystemPlan.Copper.TradeHubPoiId];
+		var dx = position.X - dock.Position.X;
+		var dz = position.Z - dock.Position.Z;
+		Assert.InRange(dx * dx + dz * dz, 13 * 13, 100 * 100);
+		Assert.Null(starSystem.Map.DockAt(playerFleet.State));
+		Assert.True(starSystem.Map.PathfindingTerrain.IsTraversable(position));
+		Assert.IsType<PathfindingResult.Found>(
+			new GridPathfinder(starSystem.Map.PathfindingTerrain).FindPath(position, dock.Position));
 	}
 
 	[Fact]
@@ -50,16 +60,16 @@ public sealed class StarSystemRunAssemblyTests(StarMapFixture maps)
 	}
 
 	[Fact]
-	public void CreateSession_RespawnsPlayerFleetAtTradeHub()
+	public void CreateSession_SpawnsPlayerFleetDeterministically()
 	{
-		var first = StarSystemOrchestrator.CreateSession(RunState.PlayerFleetUnitId, 7);
-		var second = StarSystemOrchestrator.CreateSession(RunState.PlayerFleetUnitId, 7);
+		using var first = StarSystemOrchestrator.CreateSession(RunState.PlayerFleetUnitId, 7);
+		using var second = StarSystemOrchestrator.CreateSession(RunState.PlayerFleetUnitId, 7);
 
 		var firstFleet = first.Map.FleetRegistry.FleetOf(RunState.PlayerFleetUnitId);
 		var secondFleet = second.Map.FleetRegistry.FleetOf(RunState.PlayerFleetUnitId);
 		Assert.Equal(
-			first.Map.DockAt(firstFleet.State)!.Id,
-			second.Map.DockAt(secondFleet.State)!.Id);
+			Assert.IsType<FleetTravel.AtRest>(firstFleet.State.Travel).Position,
+			Assert.IsType<FleetTravel.AtRest>(secondFleet.State.Travel).Position);
 		Assert.IsType<FleetTravel.AtRest>(secondFleet.State.Travel);
 	}
 

@@ -1,4 +1,5 @@
 using Godot;
+using GrimSpace.Ui.Components;
 
 namespace GrimSpace.Battle.Presentation.Ui;
 
@@ -57,7 +58,8 @@ internal static class ProjectedDirectionHandleRenderer
 		Color color,
 		bool enabled,
 		bool emphasized,
-		float progress = 0f)
+		float progress = 0f,
+		float? trailPhase = null)
 	{
 		color = enabled ? color : DisabledColor;
 		if (emphasized && enabled)
@@ -65,11 +67,11 @@ internal static class ProjectedDirectionHandleRenderer
 
 		if (kind == MovementSelection.HeadingHandleKind.Arrow)
 		{
-			DrawChevron(canvas, position, rotation, color, enabled, emphasized, progress);
+			DrawChevron(canvas, position, rotation, color, enabled, emphasized, progress, trailPhase);
 			return;
 		}
 
-		DrawDepthHandle(canvas, position, kind, color, enabled, emphasized, progress);
+		DrawDepthHandle(canvas, position, kind, color, enabled, emphasized, progress, trailPhase);
 	}
 
 	private static void DrawChevron(
@@ -79,7 +81,8 @@ internal static class ProjectedDirectionHandleRenderer
 		Color color,
 		bool enabled,
 		bool emphasized,
-		float progress)
+		float progress,
+		float? trailPhase)
 	{
 		var direction = Vector2.FromAngle(rotation);
 		var tangent = new Vector2(-direction.Y, direction.X);
@@ -104,17 +107,35 @@ internal static class ProjectedDirectionHandleRenderer
 			enabled ? emphasized ? 7f : 5f : 3f,
 			true);
 
-		if (progress <= 0f)
-			return;
+		if (progress > 0f)
+		{
+			var end = baseCenter.Lerp(apex, System.Math.Clamp(progress, 0f, 1f));
+			canvas.DrawLine(baseCenter, end, Shadow, 7f, true);
+			canvas.DrawLine(
+				baseCenter,
+				end,
+				color.Lerp(Colors.White, 0.35f),
+				4f,
+				true);
+		}
 
-		var end = baseCenter.Lerp(apex, System.Math.Clamp(progress, 0f, 1f));
-		canvas.DrawLine(baseCenter, end, Shadow, 7f, true);
-		canvas.DrawLine(
-			baseCenter,
-			end,
-			color.Lerp(Colors.White, 0.35f),
-			4f,
-			true);
+		if (enabled && trailPhase is { } phase)
+		{
+			var halfWidth = (emphasized ? 7f : 5f) * 0.5f;
+			var firstNormal = (points[1] - points[0]).Normalized().Orthogonal();
+			var secondNormal = (points[2] - points[1]).Normalized().Orthogonal();
+			var miter = direction * (halfWidth / firstNormal.Dot(direction));
+			Vector2[] outline =
+			[
+				points[0] + firstNormal * halfWidth,
+				apex + miter,
+				points[2] + secondNormal * halfWidth,
+				points[2] - secondNormal * halfWidth,
+				apex - miter,
+				points[0] - firstNormal * halfWidth,
+			];
+			CommandTrail.DrawPath(canvas, outline, phase);
+		}
 	}
 
 	private static void DrawDepthHandle(
@@ -124,7 +145,8 @@ internal static class ProjectedDirectionHandleRenderer
 		Color color,
 		bool enabled,
 		bool emphasized,
-		float progress)
+		float progress,
+		float? trailPhase)
 	{
 		var radius = DepthHandleRadius + (emphasized ? 3f : 0f);
 		canvas.DrawCircle(position + new Vector2(3f, 3f), radius, Shadow);
@@ -152,23 +174,25 @@ internal static class ProjectedDirectionHandleRenderer
 		}
 
 		if (kind == MovementSelection.HeadingHandleKind.TowardCamera)
-		{
 			canvas.DrawCircle(position, 5f, OutlineColor);
-			return;
+		else
+		{
+			canvas.DrawLine(
+				position + new Vector2(-7f, -7f),
+				position + new Vector2(7f, 7f),
+				OutlineColor,
+				3f,
+				true);
+			canvas.DrawLine(
+				position + new Vector2(-7f, 7f),
+				position + new Vector2(7f, -7f),
+				OutlineColor,
+				3f,
+				true);
 		}
 
-		canvas.DrawLine(
-			position + new Vector2(-7f, -7f),
-			position + new Vector2(7f, 7f),
-			OutlineColor,
-			3f,
-			true);
-		canvas.DrawLine(
-			position + new Vector2(-7f, 7f),
-			position + new Vector2(7f, -7f),
-			OutlineColor,
-			3f,
-			true);
+		if (enabled && trailPhase is { } phase)
+			CommandTrail.DrawPath(canvas, RegularPolygon(position, radius, 32, -Mathf.Pi / 2f), phase);
 	}
 
 	private static Vector2[] RegularPolygon(

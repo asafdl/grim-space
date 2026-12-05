@@ -4,7 +4,7 @@ namespace GrimSpace.Ui.Components;
 
 public sealed partial class CommandTrail : Control
 {
-	private const float PeriodSeconds = 1.15f;
+	internal const float PeriodSeconds = 1.15f;
 	private const float TrailFraction = 0.28f;
 	private const int SampleCount = 64;
 	private const float LineWidth = 2.4f;
@@ -52,49 +52,59 @@ public sealed partial class CommandTrail : Control
 			return;
 
 		var rect = new Rect2(new Vector2(Inset, Inset), Size - new Vector2(Inset * 2f, Inset * 2f));
-		var perimeter = 2f * (rect.Size.X + rect.Size.Y);
+		Vector2[] corners =
+		[
+			rect.Position,
+			rect.Position + new Vector2(rect.Size.X, 0f),
+			rect.End,
+			rect.Position + new Vector2(0f, rect.Size.Y),
+		];
+		DrawPath(this, corners, _phase);
+	}
+
+	internal static void DrawPath(CanvasItem canvas, IReadOnlyList<Vector2> points, float phase)
+	{
+		if (points.Count < 2)
+			return;
+
+		var perimeter = 0f;
+		for (var i = 0; i < points.Count; i++)
+			perimeter += points[i].DistanceTo(points[(i + 1) % points.Count]);
 		if (perimeter <= 0f)
 			return;
 
 		var trailLength = perimeter * TrailFraction;
-		var head = _phase * perimeter;
+		var head = phase * perimeter;
 
 		Vector2? previous = null;
 		for (var i = 0; i <= SampleCount; i++)
 		{
 			var alongTrail = trailLength * (i / (float)SampleCount);
 			var distance = (head - alongTrail + perimeter) % perimeter;
-			var point = PointOnRect(rect, distance);
+			var point = PointOnPath(points, distance);
 			if (previous is { } from)
 			{
 				var t = i / (float)SampleCount;
 				var color = HeadColor.Lerp(TailColor, t);
-				DrawLine(from, point, color, LineWidth, antialiased: true);
+				canvas.DrawLine(from, point, color, LineWidth, antialiased: true);
 			}
 
 			previous = point;
 		}
 	}
 
-	private static Vector2 PointOnRect(Rect2 rect, float distance)
+	private static Vector2 PointOnPath(IReadOnlyList<Vector2> points, float distance)
 	{
-		var w = rect.Size.X;
-		var h = rect.Size.Y;
-		var d = distance % (2f * (w + h));
-		var left = rect.Position.X;
-		var top = rect.Position.Y;
-		var right = left + w;
-		var bottom = top + h;
+		for (var i = 0; i < points.Count; i++)
+		{
+			var from = points[i];
+			var to = points[(i + 1) % points.Count];
+			var length = from.DistanceTo(to);
+			if (length > 0f && distance < length)
+				return from.Lerp(to, distance / length);
+			distance -= length;
+		}
 
-		if (d < w)
-			return new Vector2(left + d, top);
-		d -= w;
-		if (d < h)
-			return new Vector2(right, top + d);
-		d -= h;
-		if (d < w)
-			return new Vector2(right - d, bottom);
-		d -= w;
-		return new Vector2(left, bottom - d);
+		return points[0];
 	}
 }

@@ -65,6 +65,8 @@ public sealed partial class StarMapPauseMenuOverlay : Control
 
 	public void ShowSaveConfirmation() => _saveButton.Text = "✓ Saved";
 
+	public void ShowSaveFailure() => _saveButton.Text = "Save failed - try again";
+
 	public bool TryHandleInput(InputEvent @event)
 	{
 		if (!Visible && !_reportDialog.IsOpen && !_settings.IsOpen)

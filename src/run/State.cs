@@ -88,7 +88,9 @@ public sealed class State : IDisposable
 				_tutorialState.BeatAContractId,
 				_tutorialState.BeatBContractId,
 				Tutorials?.ActiveFlow?.Id,
-				_tutorialState.ActiveStepIndex,
+				battleWorld is null
+					? _tutorialState.ActiveStepIndex
+					: Tutorials?.BattleCheckpointStepIndex ?? _tutorialState.ActiveStepIndex,
 				_tutorialState.PendingTutorialGraduation,
 				_tutorialState.CaptureCompletedFlows()),
 			SaveDtoMapper.CaptureStarMap(StarSystem.Map, registry),
@@ -168,6 +170,8 @@ public sealed class State : IDisposable
 				run.Tutorials.RestoreActiveFlow(
 					tutorial.ActiveFlowId,
 					tutorial.ActiveStepIndex);
+			if (run.RestoredBattleWorld is not null)
+				run._tutorialState.ActiveStepIndex = run.Tutorials.BattleCheckpointStepIndex;
 			run.Tutorials.ReconcileFromWorldState(cancelBattleFlowWhenOffBattlefield: false);
 			run.Tutorials.FlowCompleted += run.OnTutorialFlowCompleted;
 		}

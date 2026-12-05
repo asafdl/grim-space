@@ -24,7 +24,7 @@ public sealed partial class BattlePauseMenuOverlay : CanvasLayer
 
 	public BattlePauseMenuOverlay()
 	{
-		Layer = 15;
+		Layer = 95;
 		Build();
 		Visible = false;
 	}
@@ -104,6 +104,8 @@ public sealed partial class BattlePauseMenuOverlay : CanvasLayer
 	}
 
 	public void ShowSaveConfirmation() => _saveButton.Text = "✓ Saved";
+
+	public void ShowSaveFailure() => _saveButton.Text = "Save failed - try again";
 
 	private void OnVisibilityChanged()
 	{

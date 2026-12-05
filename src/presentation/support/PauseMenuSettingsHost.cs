@@ -23,7 +23,9 @@ public sealed class PauseMenuSettingsHost
 		_menu.GrowHorizontal = Control.GrowDirection.Both;
 		_menu.GrowVertical = Control.GrowDirection.Both;
 		_menu.CloseRequested += () => _menu.Hide();
-		parent.AddChild(_menu);
+		var layer = new CanvasLayer { Layer = 160 };
+		parent.AddChild(layer);
+		layer.AddChild(_menu);
 	}
 
 	public void Open() => _menu.Open();

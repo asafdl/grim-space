@@ -33,6 +33,7 @@ public partial class Session : Node
 	private PackedScene? _battleScene;
 	private Task<State>? _preparedRunTask;
 	private TutorialDialogHost? _tutorialDialogHost;
+	private HintDialogHost? _hintDialogHost;
 	private readonly ISaveGameStorage _saveStorage;
 	private readonly PersistenceRegistry _persistenceRegistry;
 	private Func<BattleWorld?>? _autosaveBattleWorldProvider;
@@ -74,22 +75,36 @@ public partial class Session : Node
 		if (!IsRunReady())
 			return SaveStorageResult.Failed;
 
-		var activeScene = GetTree().CurrentScene?.SceneFilePath
-			?? MapScenePath;
-		var snapshot = Run.CaptureSnapshot(_persistenceRegistry, battleWorld);
-		var document = SaveGameDocument.Create(
-			GameVersion.Display,
-			activeScene,
-			snapshot,
-			options: _persistenceRegistry.Options);
-		return _saveStorage.TryWrite(document);
+		try
+		{
+			var activeScene = GetTree().CurrentScene?.SceneFilePath
+				?? MapScenePath;
+			var snapshot = Run.CaptureSnapshot(_persistenceRegistry, battleWorld);
+			var document = SaveGameDocument.Create(
+				GameVersion.Display,
+				activeScene,
+				snapshot,
+				options: _persistenceRegistry.Options);
+			return _saveStorage.TryWrite(document);
+		}
+		catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException)
+		{
+			GameLog.LogException(ex, "Failed to capture save game.");
+			return SaveStorageResult.Failed;
+		}
 	}
 
 	public SaveStorageResult TrySaveBeforeLeavingRun(BattleWorld? battleWorld = null)
 	{
-		if (_autosaveGateProvider is not null
-			&& SaveLoadPolicy.CanSave(_autosaveGateProvider()) != SaveBlockReason.None)
-			return SaveStorageResult.Failed;
+		if (_autosaveGateProvider is not null)
+		{
+			var reason = SaveLoadPolicy.CanSave(_autosaveGateProvider());
+			if (reason != SaveBlockReason.None)
+			{
+				GameLog.Log($"Save blocked: {reason}");
+				return SaveStorageResult.Failed;
+			}
+		}
 
 		return TrySaveGame(battleWorld ?? _autosaveBattleWorldProvider?.Invoke());
 	}
@@ -145,6 +160,9 @@ public partial class Session : Node
 
 	public TutorialDialogHost TutorialDialogHost =>
 		_tutorialDialogHost ?? throw new InvalidOperationException("Session tutorial host is not ready.");
+
+	public HintDialogHost HintDialogHost =>
+		_hintDialogHost ?? throw new InvalidOperationException("Session hint host is not ready.");
 
 	public override void _EnterTree()
 	{
@@ -208,6 +226,8 @@ public partial class Session : Node
 
 		_tutorialDialogHost = new TutorialDialogHost();
 		AddChild(_tutorialDialogHost);
+		_hintDialogHost = new HintDialogHost();
+		AddChild(_hintDialogHost);
 
 		var clickFeedbackLayer = new CanvasLayer { Layer = 128 };
 		AddChild(clickFeedbackLayer);
@@ -251,6 +271,7 @@ public partial class Session : Node
 		try
 		{
 			await FadeSceneOverlay(1f);
+			_hintDialogHost?.CloseHint();
 			changeScene();
 			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

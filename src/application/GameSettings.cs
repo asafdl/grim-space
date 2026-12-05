@@ -135,6 +135,7 @@ public static class GameSettings
 		VideoConfig video,
 		AudioConfig audio,
 		bool showTutorials,
+		bool showHints,
 		bool battleMouseCameraPanEnabled,
 		bool starMapMouseCameraPanEnabled,
 		bool invertHorizontalCameraMovement,
@@ -149,6 +150,7 @@ public static class GameSettings
 		WriteVideoConfig(config, video);
 		WriteAudioConfig(config, audio);
 		config.SetValue("gameplay", "show_tutorials", showTutorials);
+		config.SetValue("gameplay", "show_hints", showHints);
 		config.SetValue("gameplay", "battle_mouse_camera_pan", battleMouseCameraPanEnabled);
 		config.SetValue("gameplay", "starmap_mouse_camera_pan", starMapMouseCameraPanEnabled);
 		config.SetValue("gameplay", "invert_horizontal_camera_movement", invertHorizontalCameraMovement);
@@ -177,6 +179,14 @@ public static class GameSettings
 			return true;
 
 		return config!.GetValue("gameplay", "show_tutorials", true).AsBool();
+	}
+
+	public static bool ReadShowHints()
+	{
+		if (!TryLoad(out var config))
+			return true;
+
+		return config!.GetValue("gameplay", "show_hints", true).AsBool();
 	}
 
 	public static bool ReadBattleMouseCameraPan()
@@ -305,6 +315,13 @@ public static class GameSettings
 		var config = LoadOrCreate();
 		config.SetValue("gameplay", "show_tutorials", enabled);
 		config.Save(SettingsPath);
+	}
+
+	public static Error SaveShowHints(bool enabled)
+	{
+		var config = LoadOrCreate();
+		config.SetValue("gameplay", "show_hints", enabled);
+		return config.Save(SettingsPath);
 	}
 
 	public static Error SaveGameplayPreferences(

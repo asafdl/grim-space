@@ -9,6 +9,16 @@ internal static class TutorialCopy
 		$"You are in combat simulation mode, here you can plan out your actions and undo anything.\n\n" +
 		$"Move to the marked location {GameInputBindings.RichLabel("battle_primary_click")} and match its heading to face the enemy, an icon should appear.";
 
+	public const string PickMoveHeading =
+		"Navigating in 3d space needs 2 movement inputs. You now need to choose your heading and roll direction.";
+
+	public const string FixMoveHeading = "Choose the highlighted heading, then click it to confirm.";
+
+	public static string FixMoveRoll =>
+		$"Your ship is rolled. Use {GameInputBindings.RichLabel("battle_roll_clockwise")} to make it upright (gold part of ship on top), then click the highlighted heading.";
+
+	public const string ConfirmMoveHeading = "Click the highlighted heading to confirm your move.";
+
 	public static string CameraControls =>
 		$"3 Dimensional space is hard to navigate, make full use of the camera controls:\n- HOLD {GameInputBindings.RichLabel("battle_camera_orbit")} and drag to orbit.\n" +
 		$"- Move camera with {GameInputBindings.RichLabel("battle_pan_up")} {GameInputBindings.RichLabel("battle_pan_left")} " +
@@ -26,7 +36,7 @@ internal static class TutorialCopy
 		$"Press Undo {GameInputBindings.RichLabel("battle_undo")}.";
 
 	public static string FindKillShot =>
-		$"Go around the shields and queue a killing shot with the Lightning Cannon.\n\nCamera controls are pinned to the top of screen.";
+		$"Go around the shields and queue a killing shot with the Lightning Cannon.\nYou can Undo {GameInputBindings.RichLabel("battle_undo")} until you find the correct side.\nCamera controls are pinned to the top of screen.";
 
 	public static string ExecuteKillShot =>
 		$"The preview predicts a kill. Press Execute {GameInputBindings.RichLabel("battle_end_turn")} to commit your plan.";

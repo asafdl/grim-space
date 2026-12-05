@@ -177,6 +177,19 @@ public sealed class MoveUiTests
 	}
 
 	[Fact]
+	public void RequiredPoseDistinguishesHeadingAndRollWithoutRestrictingNormalMoves()
+	{
+		var required = MovePose.For(Coord.Forward, 0);
+		var wrongHeading = MovePose.For(-Coord.Forward, 1);
+		var wrongRoll = MovePose.For(Coord.Forward, 1);
+
+		Assert.Equal(MovePose.Mismatch.Heading, MovePose.RequiredMismatch(required, wrongHeading));
+		Assert.Equal(MovePose.Mismatch.Roll, MovePose.RequiredMismatch(required, wrongRoll));
+		Assert.Equal(MovePose.Mismatch.None, MovePose.RequiredMismatch(required, required));
+		Assert.Equal(MovePose.Mismatch.None, MovePose.RequiredMismatch(null, wrongRoll));
+	}
+
+	[Fact]
 	public void CancelMoveSelectionClearsStagedPose()
 	{
 		var state = new InteractionState();
