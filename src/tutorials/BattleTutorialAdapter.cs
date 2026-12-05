@@ -23,9 +23,12 @@ public sealed class BattleTutorialAdapter : IDisposable
 	private PosedUnitGhostSpec? _ghostSpec;
 	private bool _ghostSuppressed;
 	private bool _pickingRequiredMove;
+	private bool _pickingWrongMove;
 	private bool _trackingKillStep;
 	private int _killStepUndosOrCancellations;
 	private int _lastKillStepActionCount;
+
+	public event Action? MoveSelectionCancellationRequested;
 
 	public BattleTutorialAdapter(
 		TutorialController controller,
@@ -127,6 +130,7 @@ public sealed class BattleTutorialAdapter : IDisposable
 		if (_pickingRequiredMove)
 			_hints?.CloseHint();
 		_pickingRequiredMove = false;
+		_pickingWrongMove = false;
 		_trackingKillStep = false;
 		_controller.ReconcileFromWorldState(cancelBattleFlowWhenOffBattlefield: true);
 		_presentation?.Dispose();
@@ -271,18 +275,39 @@ public sealed class BattleTutorialAdapter : IDisposable
 
 	private void OnAssistanceRequested()
 	{
-		if (IsActive && !_battleAgent.Undo())
+		if (!IsActive)
+			return;
+
+		if (_pickingWrongMove)
+		{
+			MoveSelectionCancellationRequested?.Invoke();
+			return;
+		}
+
+		if (!_battleAgent.Undo())
 			GD.PushWarning("Tutorial could not undo the invalid battle plan.");
 	}
 
 	public void NotifyMoveSelectionStarted(Coord destination, Vector2 hintPosition)
 	{
 		_pickingRequiredMove = RequiredMoveBasis(destination) is not null;
+		_pickingWrongMove = IsActive
+			&& _controller.ActiveStep?.TargetId == FirstBattleTutorial.ShieldApproachTargetId
+			&& _objective is { } objective
+			&& destination != objective.Destination;
 		var keepMarkedGhost = IsActive
 			&& (_controller.ActiveStep?.TargetId == FirstBattleTutorial.ShieldApproachTargetId
 				|| _trackingKillStep);
 		_ghostSuppressed = !keepMarkedGhost || _ghostSpec?.Position == destination;
 		ApplyGhost();
+		if (_pickingWrongMove)
+		{
+			_ghostView.NudgeReticle();
+			_controller.ShowAssistance(new TutorialAssistanceContent(
+				$"{TutorialCopy.MoveToMarkedGhostAssistance}\n\n{TutorialCopy.UndoAndRetryAssistance} You can also press Esc.",
+				TutorialCopy.TryAgainAction));
+			return;
+		}
 		if (!_pickingRequiredMove || _hints is null)
 			return;
 
@@ -304,6 +329,11 @@ public sealed class BattleTutorialAdapter : IDisposable
 		if (IsActive && _trackingKillStep)
 			RecordKillStepUndoOrCancellation();
 
+		if (_pickingWrongMove)
+		{
+			_pickingWrongMove = false;
+			AdvanceBattleStepIfReady();
+		}
 		if (_pickingRequiredMove)
 		{
 			_hints?.CloseHint();
@@ -315,6 +345,12 @@ public sealed class BattleTutorialAdapter : IDisposable
 
 	public void NotifyMoveSelectionCompleted()
 	{
+		if (_pickingWrongMove)
+		{
+			_pickingWrongMove = false;
+			AdvanceBattleStepIfReady();
+		}
+
 		if (_trackingKillStep && _ghostSpec is { } ghost)
 		{
 			var player = _battleAgent.Sim.StateOf<State>(_battle.PlayerId);

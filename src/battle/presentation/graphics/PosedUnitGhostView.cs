@@ -13,11 +13,13 @@ public sealed partial class PosedUnitGhostView : Node3D
 	private const string ReticleTexturePath =
 		"res://assets/ui/components/runtime/reticle_hollow_neutral.png";
 	private const float ReticleTurnSpeed = 0.35f;
+	private const float ReticleScale = 2.21f;
 
 	private UnitView? _view;
 	private EType? _type;
 	private Color? _tint;
 	private Sprite3D? _reticle;
+	private Tween? _reticlePulse;
 	private float _reticleAngle;
 
 	public override void _Process(double delta)
@@ -36,6 +38,7 @@ public sealed partial class PosedUnitGhostView : Node3D
 	{
 		if (spec is null)
 		{
+			StopReticlePulse();
 			if (_view is not null)
 				_view.HideVisual();
 			Visible = false;
@@ -45,6 +48,7 @@ public sealed partial class PosedUnitGhostView : Node3D
 		var needsBinding = _view is null || _type != spec.Type || _tint != spec.Tint;
 		if (needsBinding)
 		{
+			StopReticlePulse();
 			_view?.QueueFree();
 			_view = new UnitView { Name = "PosedUnitGhost" };
 			AddChild(_view);
@@ -79,6 +83,27 @@ public sealed partial class PosedUnitGhostView : Node3D
 		Visible = true;
 	}
 
+	public void NudgeReticle()
+	{
+		if (!Visible || _reticle is null)
+			return;
+
+		StopReticlePulse();
+		_reticlePulse = CreateTween().SetLoops(2)
+			.SetTrans(Tween.TransitionType.Sine)
+			.SetEase(Tween.EaseType.InOut);
+		_reticlePulse.TweenProperty(_reticle, "scale", Vector3.One * ReticleScale * 1.35f, 0.18);
+		_reticlePulse.TweenProperty(_reticle, "scale", Vector3.One * ReticleScale, 0.18);
+	}
+
+	private void StopReticlePulse()
+	{
+		_reticlePulse?.Kill();
+		_reticlePulse = null;
+		if (IsInstanceValid(_reticle))
+			_reticle!.Scale = Vector3.One * ReticleScale;
+	}
+
 	private static Sprite3D CreateReticle()
 	{
 		return new Sprite3D
@@ -91,7 +116,7 @@ public sealed partial class PosedUnitGhostView : Node3D
 			NoDepthTest = true,
 			Shaded = false,
 			PixelSize = 0.0035f,
-			Scale = Vector3.One * 2.21f,
+			Scale = Vector3.One * ReticleScale,
 			Modulate = HudPalettes.PurpleRed.Primary,
 		};
 	}

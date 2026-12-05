@@ -479,6 +479,7 @@ public partial class BattleController : Node3D
 			tutorials,
 			_battle,
 			CreatePosedUnitGhost("TutorialGhost"));
+		_battleTutorial.MoveSelectionCancellationRequested += _translator.OnUndo;
 		tutorials.FlowCompleted += OnTutorialFlowCompleted;
 		tutorials.StepPresented += OnTutorialStepPresented;
 		_battleTutorial.Attach(
