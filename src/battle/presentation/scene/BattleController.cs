@@ -416,9 +416,9 @@ public partial class BattleController : Node3D
 		_cameraDirector.EnterManual();
 		if (_battle.Phase == EBattlePhase.PlayerTurn)
 			SyncAuthoritativeUnitViewsFromWorld();
-		_simulationVisualsEnabled = false;
 		_requestedSimulationVisuals = false;
 		RefreshPresentation();
+		ApplySimulationVisuals(false);
 		GetTree().CreateTimer(OpeningCameraHoldSeconds).Timeout += OnOpeningHoldElapsed;
 	}
 

@@ -66,7 +66,7 @@ public partial class BattleHud : Node
 	private CanvasLayer _bottomHud = null!;
 	private BattleControlHints _controlHints = null!;
 	private bool _simulationVisualsEnabled;
-	private bool _hideForReplay;
+	private bool _hideForReplay = true;
 	private bool _hideForOutcome;
 	private bool _turnFlowTransitionActive;
 	private CanvasLayer _actionLogLayer = null!;
@@ -224,6 +224,7 @@ public partial class BattleHud : Node
 		PauseMenu.ApplyTheme(MenuUi.Theme);
 		CommandHud.Theme = battleTheme;
 		_controlHints.Theme = battleTheme;
+		UpdateHudVisibility();
 	}
 
 	private void BuildReplayControls()
