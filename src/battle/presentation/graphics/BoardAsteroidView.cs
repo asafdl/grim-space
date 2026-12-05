@@ -19,8 +19,18 @@ public partial class BoardAsteroidView : Node3D
 	private static RockVariant[]? _rocks;
 	private static RockVariant[]? _metallicRocks;
 	private readonly List<MeshInstance3D> _asteroidVisuals = [];
+	private readonly List<AmbientDrift> _ambientDrifts = [];
 	private IReadOnlyList<Vector3> _occlusionTargets = [];
 	private Camera3D _camera = null!;
+	private float _ambientTime;
+
+	private readonly record struct AmbientDrift(
+		Node3D Target,
+		Vector3 BasePosition,
+		Vector3 BaseRotation,
+		Vector3 DriftVelocity,
+		Vector3 SpinAxis,
+		float SpinSpeed);
 
 	private static readonly Color[] RockBases =
 	[
@@ -222,11 +232,56 @@ public partial class BoardAsteroidView : Node3D
 	public void SetOcclusionTargets(IReadOnlyList<Vector3> targets) =>
 		_occlusionTargets = targets;
 
+	public void EnableAmbientDrift(ulong seed = 0xA57E80D1UL)
+	{
+		_ambientDrifts.Clear();
+		_ambientTime = 0f;
+		if (_asteroidVisuals.Count == 0)
+			return;
+
+		SetProcess(true);
+		var rng = new RandomNumberGenerator { Seed = seed };
+		foreach (var visual in _asteroidVisuals)
+		{
+			var motionRoll = rng.Randf();
+			var (spinSpeed, driftSpeed) = motionRoll < 0.78f
+				? (rng.RandfRange(0.008f, 0.035f), rng.RandfRange(0.006f, 0.025f))
+				: motionRoll < 0.93f
+					? (rng.RandfRange(0.07f, 0.14f), rng.RandfRange(0.05f, 0.12f))
+					: (rng.RandfRange(0.18f, 0.3f), rng.RandfRange(0.15f, 0.28f));
+			var pivot = new Node3D
+			{
+				Name = $"{visual.Name}Drift",
+				Position = visual.Transform * visual.Mesh.GetAabb().GetCenter(),
+			};
+			AddChild(pivot);
+			visual.Reparent(pivot, keepGlobalTransform: true);
+			_ambientDrifts.Add(new AmbientDrift(
+				pivot,
+				pivot.Position,
+				pivot.Rotation,
+				SpaceBackdrop.RandomUnit(rng) * WorldMapping.CellSize * driftSpeed,
+				SpaceBackdrop.RandomUnit(rng),
+				spinSpeed));
+		}
+	}
+
 	public int CountOccludedTargets(Vector3 cameraPosition, IReadOnlyList<Vector3> targets) =>
 		targets.Count(target => _asteroidVisuals.Any(visual => IntersectsVisual(visual, cameraPosition, target)));
 
 	public override void _Process(double delta)
 	{
+		if (_ambientDrifts.Count > 0)
+		{
+			_ambientTime += (float)delta;
+			foreach (var drift in _ambientDrifts)
+			{
+				drift.Target.Position = drift.BasePosition + drift.DriftVelocity * _ambientTime;
+				drift.Target.Rotation =
+					drift.BaseRotation + drift.SpinAxis * (_ambientTime * drift.SpinSpeed);
+			}
+		}
+
 		if (!IsInstanceValid(_camera))
 			return;
 

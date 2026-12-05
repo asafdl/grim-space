@@ -264,6 +264,7 @@ public partial class MenuBattleBackdrop : Node3D
 			return;
 
 		asteroidView.Reparent(this, keepGlobalTransform: false);
+		asteroidView.EnableAmbientDrift();
 		LogStartupStage("asteroids revealed");
 
 		_battleView = new BattleView { Name = "BattleView" };
