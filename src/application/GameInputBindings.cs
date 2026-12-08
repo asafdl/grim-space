@@ -74,7 +74,7 @@ public readonly record struct BindingPair(
 
 public static class GameInputBindings
 {
-	private const int BindingsVersion = 3;
+	private const int BindingsVersion = 4;
 	private static readonly Key[] AbilitySlotKeys =
 	[
 		Key.Key1,
@@ -439,6 +439,8 @@ public static class GameInputBindings
 	public static IReadOnlyDictionary<StringName, BindingPair> OverlaySavedBindings(ConfigFile config)
 	{
 		var result = Copy(DefaultBindings());
+		var migrateMovementDefault = OperatingSystem.IsMacOS()
+			&& config.GetValue("bindings", "version", 0).AsInt32() < 4;
 		foreach (var spec in Specs)
 		{
 			var primaryKey = $"{spec.Action}.primary";
@@ -446,7 +448,11 @@ public static class GameInputBindings
 				&& TryParseSlot(config.GetValue("bindings", primaryKey).AsString(), out var primary)
 				&& AllowsDevice(spec.CapturePolicy, primary.Device)
 				&& (spec.AllowModifierOnly || !IsModifierOnlyKey(primary.Key)))
-				result[spec.Action] = result[spec.Action] with { Primary = primary };
+				result[spec.Action] = result[spec.Action] with
+				{
+					Primary = migrateMovementDefault && spec.Action == "battle_isolate_movement"
+						&& primary == Log(Key.Ctrl) ? spec.Primary : primary,
+				};
 
 			var secondaryKey = $"{spec.Action}.secondary";
 			if (config.HasSectionKey("bindings", secondaryKey)
@@ -560,7 +566,7 @@ public static class GameInputBindings
 		BattleKey("battle_focus", "Focus camera", Log(Key.F)),
 		new BindingSpec(
 			"battle_isolate_movement", BindingContext.Battle, "Isolate movement choices (hold)",
-			Log(Key.Ctrl), AllowModifierOnly: true),
+			Log(OperatingSystem.IsMacOS() ? Key.Meta : Key.Ctrl), AllowModifierOnly: true),
 		BattleKey("battle_cycle_enemy", "Cycle enemy", Log(Key.Tab)),
 		BattleKey("battle_undo", "Undo", new(KeyKind.Logical, Key.Z, ModifierKind.Primary)),
 

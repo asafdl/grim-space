@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://besuqpv1yqdpf"]
+
+[ext_resource type="Script" path="res://scenes/dev/TrailerAtmospherePreview.cs" id="1_script"]
+
+[node name="TrailerAtmospherePreview" type="Node3D" unique_id=1002047978]
+script = ExtResource("1_script")

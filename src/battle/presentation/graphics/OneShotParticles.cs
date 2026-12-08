@@ -30,6 +30,12 @@ internal static class OneShotParticles
 	private const string ExplosionModelPath = "res://assets/vfx/sparksexplosion_clean.glb";
 	private const string BoomTextPath = "res://assets/vfx/boom-godot.glb";
 	private const string BoomTextNodeName = "BoomText";
+	private static readonly Color[] BoomColors =
+	[
+		new(0.86f, 1f, 0.94f),
+		new(0.11f, 0.51f, 0.43f),
+		new(0.35f, 0.86f, 0.69f),
+	];
 	private static readonly string[] WreckageModelPaths =
 	[
 		"res://assets/models/wreck_debris_pack/bent_armor.glb",
@@ -338,12 +344,16 @@ internal static class OneShotParticles
 			GeometryInstance3D.ShadowCastingSetting.Off;
 		PresentationLayers.MarkWorld(text);
 
+		if (text.Mesh.GetSurfaceCount() != BoomColors.Length)
+			throw new InvalidOperationException("Ship death text must have three material surfaces.");
 		for (var surface = 0; surface < text.Mesh.GetSurfaceCount(); surface++)
 		{
 			var source = text.GetActiveMaterial(surface) as BaseMaterial3D
 				?? throw new InvalidOperationException(
 					$"Ship death text surface {surface} has no 3D material.");
 			var material = (BaseMaterial3D)source.Duplicate();
+			material.AlbedoColor = BoomColors[surface];
+			material.Emission = BoomColors[surface];
 			material.BillboardMode =
 				BaseMaterial3D.BillboardModeEnum.Enabled;
 			material.BillboardKeepScale = true;

@@ -11,7 +11,6 @@ namespace GrimSpace.Dev;
 public partial class NebulaHazardPreview : Node3D
 {
 	private const string NebulaPath = "res://assets/textures/messier_17.jpg";
-	private const string CloudPath = "res://assets/models/spaceobjects/cloud.glb";
 	private static readonly Vector3 Center = WorldMapping.ToWorld(Coord.Zero);
 
 	private Camera3D _camera = null!;
@@ -36,86 +35,26 @@ public partial class NebulaHazardPreview : Node3D
 		var purple = GD.Load<Texture2D>(CryoPlumeView.PurpleNebulaPath)
 			?? throw new InvalidOperationException($"Could not load nebula texture '{CryoPlumeView.PurpleNebulaPath}'.");
 		var textures = new[] { nebula, purple };
-		var model = GD.Load<PackedScene>(CloudPath)
-			?? throw new InvalidOperationException($"Could not load cloud model '{CloudPath}'.");
 		var materials = new List<ShaderMaterial>();
-		var clouds = new List<(MeshInstance3D Instance, CloudFragmentMesh Fragments, int Slot, ShaderMaterial[] Materials)>();
-		var fragmentMeshes = new Dictionary<Mesh, CloudFragmentMesh>();
-		var seedLabels = new List<Label3D>();
-		for (var slot = 0; slot < 6; slot++)
+		for (var slot = 0; slot < 2; slot++)
 		{
-			var cloudCenter = Center + new Vector3((slot % 3 - 1) * 3.2f, (0.5f - slot / 3) * 2.8f, 0f);
-			var scene = model.Instantiate<Node3D>();
-			try
+			var cloudCenter = Center + new Vector3((slot == 0 ? -1f : 1f) * 1.6f, 0f, 0f);
+			var adjusted = slot == 1;
+			var cloud = CryoPlumeView.CreateCloud(0, source =>
 			{
-				var meshes = scene.FindChildren("*", "MeshInstance3D", true, false)
-					.OfType<MeshInstance3D>().ToArray();
-				if (meshes.Length == 0)
-					throw new InvalidOperationException($"Cloud model '{CloudPath}' has no meshes.");
-
-				var bounds = default(Aabb);
-				for (var i = 0; i < meshes.Length; i++)
-				{
-					if (meshes[i].Mesh is not { } mesh)
-						throw new InvalidOperationException($"Cloud model '{CloudPath}' has an empty mesh.");
-					var transform = Transform3D.Identity;
-					for (Node3D? node = meshes[i]; node is not null; node = node.GetParent() as Node3D)
-					{
-						transform = node.Transform * transform;
-						if (node == scene)
-							break;
-					}
-					var partBounds = transform * mesh.GetAabb();
-					bounds = i == 0 ? partBounds : bounds.Merge(partBounds);
-				}
-				var extent = Mathf.Max(bounds.Size.X, Mathf.Max(bounds.Size.Y, bounds.Size.Z));
-				if (extent <= 0f)
-					throw new InvalidOperationException($"Cloud model '{CloudPath}' has no extent.");
-
-				foreach (var meshInstance in meshes)
-				{
-					var mesh = meshInstance.Mesh;
-					var meshMaterials = new List<ShaderMaterial>();
-					for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
-					{
-						if (meshInstance.GetActiveMaterial(surface) is not StandardMaterial3D source)
-							throw new InvalidOperationException($"Cloud model '{CloudPath}' has an unsupported material.");
-						var material = new ShaderMaterial { Shader = CryoPlumeView.IonShader };
-						material.SetShaderParameter("nebula_texture", textures[0]);
-						material.SetShaderParameter("cloud_texture", source.AlbedoTexture);
-						material.SetShaderParameter("cloud_color", source.AlbedoColor);
-						material.SetShaderParameter("cloud_center", cloudCenter);
-						material.SetShaderParameter("cell_size", WorldMapping.CellSize);
-						material.SetShaderParameter("flash_period", 2.8f + slot * 0.37f);
-						material.SetShaderParameter("flash_offset", slot * 0.61f);
-						meshInstance.SetSurfaceOverrideMaterial(surface, material);
-						materials.Add(material);
-						meshMaterials.Add(material);
-					}
-					meshInstance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-					if (!fragmentMeshes.TryGetValue(mesh, out var fragments))
-					{
-						fragments = new CloudFragmentMesh(mesh, bounds.GetCenter(), extent);
-						fragmentMeshes.Add(mesh, fragments);
-					}
-					clouds.Add((meshInstance, fragments, slot, meshMaterials.ToArray()));
-				}
-
-				var scale = WorldMapping.CellSize / extent;
-				var cloud = new Node3D
-				{
-					Name = $"NebulaCloud{slot}",
-					Position = cloudCenter - bounds.GetCenter() * scale,
-					Scale = Vector3.One * scale,
-				};
-				cloud.AddChild(scene);
-				AddChild(cloud);
-			}
-			finally
-			{
-				if (scene.GetParent() is null)
-					scene.Free();
-			}
+				var material = new ShaderMaterial { Shader = CryoPlumeView.IonShader };
+				material.SetShaderParameter("nebula_texture", textures[0]);
+				material.SetShaderParameter("cloud_texture", source.AlbedoTexture);
+				material.SetShaderParameter("cloud_color", source.AlbedoColor);
+				material.SetShaderParameter("cloud_center", cloudCenter);
+				material.SetShaderParameter("cell_size", WorldMapping.CellSize);
+				material.SetShaderParameter("adjusted_color", adjusted);
+				materials.Add(material);
+				return material;
+			});
+			cloud.Name = adjusted ? "AdjustedCloud" : "OriginalCloud";
+			cloud.Position = cloudCenter;
+			AddChild(cloud);
 
 			var state = State.FromShipInstance(
 				ShipInstance.FromSpec($"nebula-preview-{slot}", FighterSpec.Instance, ShipCatalog.FullFighterLoadout()),
@@ -125,28 +64,15 @@ public partial class NebulaHazardPreview : Node3D
 			ship.Bind(state, Colors.White);
 			ship.Position += cloudCenter - Center;
 
-			var seedLabel = new Label3D
+			var comparisonLabel = new Label3D
 			{
 				Position = cloudCenter + new Vector3(0f, -1.15f, 0f),
 				Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
 				FontSize = 32,
 				PixelSize = 0.006f,
+				Text = adjusted ? "Adjusted" : "Original",
 			};
-			AddChild(seedLabel);
-			seedLabels.Add(seedLabel);
-		}
-
-		void Generate(int firstSeed)
-		{
-			var regions = Enumerable.Range(0, 6).Select(i => CloudPattern.Create(firstSeed + i)).ToArray();
-			foreach (var (instance, fragments, slot, meshMaterials) in clouds)
-			{
-				instance.Mesh = fragments.Build(regions[slot]);
-				for (var surface = 0; surface < meshMaterials.Length; surface++)
-					instance.SetSurfaceOverrideMaterial(surface, meshMaterials[surface]);
-			}
-			for (var slot = 0; slot < seedLabels.Count; slot++)
-				seedLabels[slot].Text = $"Seed {firstSeed + slot}";
+			AddChild(comparisonLabel);
 		}
 
 		var layer = new CanvasLayer();
@@ -154,7 +80,7 @@ public partial class NebulaHazardPreview : Node3D
 		var label = new Label
 		{
 			Position = new Vector2(24, 24),
-			Text = "Seeded 3D cloud variations\n"
+			Text = "Ion cloud color comparison\n"
 				+ "Left/Right: orbit | Up/Down: elevation | Mouse wheel: zoom",
 		};
 		label.AddThemeFontSizeOverride("font_size", 22);
@@ -162,13 +88,6 @@ public partial class NebulaHazardPreview : Node3D
 
 		var controls = new VBoxContainer { Position = new Vector2(24, 105) };
 		layer.AddChild(controls);
-		controls.AddChild(new Label { Text = "Starting seed" });
-		var seedInput = new SpinBox { MinValue = 0, MaxValue = int.MaxValue - 5, Step = 1, Value = 0 };
-		controls.AddChild(seedInput);
-		var generateButton = new Button { Text = "Generate six" };
-		generateButton.Pressed += () => Generate((int)seedInput.Value);
-		controls.AddChild(generateButton);
-
 		var texturePicker = new OptionButton { CustomMinimumSize = new Vector2(260, 0) };
 		texturePicker.AddItem("Messier 17");
 		texturePicker.AddItem("Purple Nebula 1");
@@ -195,7 +114,6 @@ public partial class NebulaHazardPreview : Node3D
 				material.SetShaderParameter("opacity", (float)value);
 		};
 		controls.AddChild(opacity);
-		Generate(0);
 	}
 
 	public override void _UnhandledKeyInput(InputEvent @event)

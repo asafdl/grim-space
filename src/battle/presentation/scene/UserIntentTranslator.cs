@@ -734,7 +734,9 @@ public sealed partial class UserIntentTranslator : Node
 		if (click.IsActionPressed("battle_primary_click", false, true))
 			return true;
 
-		return _isolatedMoveCells is not null
+		return OperatingSystem.IsMacOS()
+			&& Input.IsKeyPressed(Key.Ctrl)
+			&& _isolatedMoveCells is not null
 			&& _isolateHeld
 			&& click.ButtonIndex == MouseButton.Right
 			&& Input.IsActionPressed("battle_isolate_movement");

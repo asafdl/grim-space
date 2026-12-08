@@ -72,7 +72,9 @@ public partial class CryoPlumeView : Node3D
 				vec3 ice = texture(ice_texture, offset + plume_position.yz * 0.5).rgb * weights.x
 					+ texture(ice_texture, offset + plume_position.xz * 0.5).rgb * weights.y
 					+ texture(ice_texture, offset + plume_position.xy * 0.5).rgb * weights.z;
-				ALBEDO = mix(ice_color.rgb, vec3(1.0), 0.35) * ice * 1.4;
+				vec3 color = mix(ice_color.rgb, vec3(1.0), 0.35) * ice * 1.4;
+				float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
+				ALBEDO = mix(vec3(luminance), color, 0.8) * 0.7;
 			}
 			""",
 	};
@@ -91,6 +93,7 @@ public partial class CryoPlumeView : Node3D
 			uniform float cell_size;
 			uniform float opacity = 0.1;
 			uniform bool lightning_enabled = true;
+			uniform bool adjusted_color = true;
 			uniform float flash_offset = 0.0;
 			uniform float flash_period = 3.5;
 			varying vec3 cloud_position;
@@ -109,7 +112,12 @@ public partial class CryoPlumeView : Node3D
 					+ texture(nebula_texture, offset + cloud_position.xz * 0.3).rgb * weights.y
 					+ texture(nebula_texture, offset + cloud_position.xy * 0.3).rgb * weights.z;
 				vec4 cloud = texture(cloud_texture, UV) * cloud_color;
-				ALBEDO = mix(vec3(0.25, 0.08, 0.32), detail * vec3(1.5, 1.1, 1.8), 0.85);
+				vec3 color = mix(vec3(0.25, 0.08, 0.32), detail * vec3(1.5, 1.1, 1.8), 0.85);
+				if (adjusted_color) {
+					float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
+					color = mix(vec3(luminance), color, 0.8) * 0.7;
+				}
+				ALBEDO = color;
 				ALPHA = cloud.a * opacity;
 				if (lightning_enabled) {
 					float phase = mod(TIME + flash_offset, flash_period);

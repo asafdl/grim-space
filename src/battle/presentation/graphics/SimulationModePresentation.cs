@@ -32,7 +32,7 @@ public sealed class SimulationModePresentation
 			render_mode unshaded, wireframe, shadows_disabled;
 
 			void fragment() {
-				ALBEDO = vec3(0.7, 0.75, 0.77);
+				ALBEDO = vec3(0.38, 0.49, 0.58);
 			}
 			""",
 	};
@@ -40,7 +40,7 @@ public sealed class SimulationModePresentation
 	private static readonly Color EnemyTint = new(1f, 0.001f, 0.003f);
 	public static readonly Color TargetTint = new(1f, 0.4f, 0.015f);
 	public static readonly Color PlayerTint = new(0.03f, 0.32f, 1f);
-	private static readonly Color AllyTint = new(0.015f, 1f, 0.12f);
+	private static readonly Color AllyTint = new(0.08f, 0.85f, 0.58f);
 	private static readonly Godot.Environment.GlowBlendModeEnum SimulationGlowBlend =
 		Godot.Environment.GlowBlendModeEnum.Additive;
 
