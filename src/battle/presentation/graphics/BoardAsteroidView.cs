@@ -14,8 +14,6 @@ public partial class BoardAsteroidView : Node3D
 	private const float CellFit = 0.96f;
 	private const float OccludedTransparency = 0.72f;
 	private const float TransparencyChangePerSecond = 4f;
-	private const int DecorationMinDistanceCells = 18;
-	private const int DecorationMaxDistanceCells = 40;
 	private static RockVariant[]? _rocks;
 	private static RockVariant[]? _metallicRocks;
 	private readonly List<MeshInstance3D> _asteroidVisuals = [];
@@ -62,42 +60,10 @@ public partial class BoardAsteroidView : Node3D
 		}
 	}
 
-	public void BuildDecorations(Camera3D camera, BoundedGrid grid, int seed, bool denseField = false)
+	public void BuildDecorations(Camera3D camera, BoundedGrid grid, int seed)
 	{
 		_camera = camera;
 		EnsureLoaded();
-		if (denseField)
-		{
-			BuildDenseField(grid, seed);
-			return;
-		}
-		var rng = new Random(seed);
-		for (var i = 0; i < 48; i++)
-		{
-			var x = rng.Next(grid.Width);
-			var y = rng.Next(grid.Height);
-			var z = rng.Next(grid.Depth);
-			var distance = rng.Next(DecorationMinDistanceCells, DecorationMaxDistanceCells + 1);
-			switch (rng.Next(6))
-			{
-				case 0: x = -distance; break;
-				case 1: x = grid.Width - 1 + distance; break;
-				case 2: y = -distance; break;
-				case 3: y = grid.Height - 1 + distance; break;
-				case 4: z = -distance; break;
-				case 5: z = grid.Depth - 1 + distance; break;
-			}
-
-			var center = new Coord(x, y, z);
-			var cells = Coord.OffsetsInCube(rng.Next(1, 3)).Select(offset => center + offset).ToArray();
-			var visual = CreateAsteroid($"DecorativeAsteroid{i}", center, cells);
-			_asteroidVisuals.Add(visual);
-			AddChild(visual);
-		}
-	}
-
-	private void BuildDenseField(BoundedGrid grid, int seed)
-	{
 		var rng = new RandomNumberGenerator { Seed = (ulong)(uint)seed ^ 0xA57E201DUL };
 		var center = WorldMapping.GridCenter(grid);
 		var radius = new Vector3(grid.Width, grid.Height, grid.Depth).Length()

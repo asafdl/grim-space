@@ -225,8 +225,7 @@ public partial class BattleController : Node3D
 		AddChild(_simulationBackdrop);
 		_simulationBackdrop.Build(
 			layout.Grid, backdropSeed, _camera,
-			decorativeAsteroids: true,
-			denseAsteroidField: !_strategicBattle);
+			decorativeAsteroids: true);
 		var chamberRadius = layout.Grid.Width * WorldMapping.CellSize * 0.5f;
 		RedDwarfSun.Configure(
 			GetNode<DirectionalLight3D>("DirectionalLight3D"),

@@ -15,8 +15,7 @@ public sealed partial class SimulationBackdropView : Node3D
 		BoundedGrid grid,
 		int seed,
 		Camera3D camera,
-		bool decorativeAsteroids = false,
-		bool denseAsteroidField = false)
+		bool decorativeAsteroids = false)
 	{
 		_backdropViewport = new SubViewport
 		{
@@ -36,7 +35,7 @@ public sealed partial class SimulationBackdropView : Node3D
 		{
 			var asteroids = new BoardAsteroidView { Name = "DecorativeAsteroids" };
 			_backdropViewport.AddChild(asteroids);
-			asteroids.BuildDecorations(_backdropCamera, grid, seed, denseField: denseAsteroidField);
+			asteroids.BuildDecorations(_backdropCamera, grid, seed);
 		}
 		var backdropLight = new DirectionalLight3D();
 		_backdropViewport.AddChild(backdropLight);
