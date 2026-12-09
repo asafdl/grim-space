@@ -5,6 +5,7 @@ using GrimSpace.World.Factions;
 using GrimSpace.World.StarSystem.Areas;
 using GrimSpace.World.StarSystem.Contracts.Encounter;
 using GrimSpace.World.StarSystem.Contracts.Objectives;
+using GrimSpace.World.StarSystem.Runtime;
 using GrimSpace.World.StarSystem.Units;
 
 namespace GrimSpace.World.StarSystem.FleetSpawner;
@@ -19,6 +20,7 @@ public static class RandomAreaFleetSpawnRecipe
 		int slot,
 		IReadOnlySet<Coord> reservedCoords,
 		int expiresAtTick,
+		Func<string, ActorRuntime> runtimeFor,
 		out Fleet fleet)
 	{
 		var id = FleetIdFor(map, tick, slot);
@@ -33,7 +35,7 @@ public static class RandomAreaFleetSpawnRecipe
 		}
 
 		var availablePoints = area.SpawnPoints
-			.Where(point => !OccupancyRules.IsOccupied(map, point, reservedCoords))
+			.Where(point => !OccupancyRules.IsOccupied(map, point, reservedCoords, runtimeFor: runtimeFor))
 			.ToArray();
 		if (availablePoints.Length == 0)
 		{

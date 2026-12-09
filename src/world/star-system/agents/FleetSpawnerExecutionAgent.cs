@@ -42,9 +42,10 @@ public sealed class FleetSpawnerExecutionAgent : ExecutionAgent<StarMap, ActorRu
 				0,
 				_config.RandomAreaTargetCount
 				- FleetSpawnerQueries.CountTowardTarget(
-					map.FleetRegistry,
+					map,
 					EFleetSpawnerSource.RandomArea,
-					tick));
+					tick,
+					_runtimeFor));
 			var reserved = new HashSet<Coord>();
 			for (var slot = 0; slot < slots; slot++)
 			{
@@ -54,6 +55,7 @@ public sealed class FleetSpawnerExecutionAgent : ExecutionAgent<StarMap, ActorRu
 					slot,
 					reserved,
 					tick + _config.TtlTicks,
+					_runtimeFor,
 					out var fleet))
 					continue;
 
@@ -62,7 +64,10 @@ public sealed class FleetSpawnerExecutionAgent : ExecutionAgent<StarMap, ActorRu
 			}
 		}
 
-		var action = new MaintainFleetSpawnerAction(StarSystemActorIds.FleetSpawner, tick, additions);
+		var action = new MaintainFleetSpawnerAction(StarSystemActorIds.FleetSpawner, tick, additions)
+		{
+			RuntimeFor = _runtimeFor,
+		};
 		if (MaintainFleetSpawnerDef.Instance.IsLegal(action, map, _runtimeFor(_actorId)))
 			Publish([action]);
 	}

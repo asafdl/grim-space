@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using GrimSpace.Core.Actions;
 using GrimSpace.Core.Engine;
 using GrimSpace.Math.Grid;
@@ -16,6 +17,9 @@ public sealed record MaintainFleetSpawnerAction(
 	int Tick,
 	IReadOnlyList<FleetSpawnerAddition> Additions) : IAction<StarMap, ActorRuntime>
 {
+	[JsonIgnore]
+	public Func<string, ActorRuntime>? RuntimeFor { get; init; }
+
 	public IActionDef<IAction, StarMap, ActorRuntime, IEffect<StarMap, ActorRuntime>> Definition =>
 		MaintainFleetSpawnerDef.Instance;
 }
@@ -43,7 +47,7 @@ public sealed class MaintainFleetSpawnerDef
 		var maintain = (MaintainFleetSpawnerAction)action;
 		return
 		[
-			new ExpireRandomAreaSpawnerFleetsEffect(maintain.Tick),
+			new ExpireRandomAreaSpawnerFleetsEffect(maintain.Tick, maintain.RuntimeFor),
 			..maintain.Additions.Select(addition => (IEffect<StarMap, ActorRuntime>)new SpawnMapUnitEffect(addition.Fleet)),
 		];
 	}
@@ -61,7 +65,12 @@ public sealed class MaintainFleetSpawnerDef
 				|| !ids.Add(state.Id)
 				|| world.FleetRegistry.Contains(state.Id)
 				|| !reserved.Add(position)
-				|| OccupancyRules.IsOccupied(world, position, reservedCoords: null, ignoredFleetId: state.Id))
+				|| OccupancyRules.IsOccupied(
+					world,
+					position,
+					reservedCoords: null,
+					ignoredFleetId: state.Id,
+					runtimeFor: maintain.RuntimeFor))
 				return false;
 		}
 

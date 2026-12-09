@@ -1,7 +1,10 @@
 using GrimSpace.Math.Grid;
 using GrimSpace.Run.Persistence;
+using GrimSpace.World.Factions;
 using GrimSpace.World.StarSystem;
+using GrimSpace.World.StarSystem.Effects;
 using GrimSpace.World.StarSystem.FleetSpawner;
+using GrimSpace.World.StarSystem.Runtime;
 using GrimSpace.World.StarSystem.Units;
 using GrimSpace.Tests.World.StarSystem.Traffic;
 
@@ -22,9 +25,10 @@ public sealed class FleetSpawnerQueriesTests(StarMapFixture maps)
 		map.FleetRegistry.Add(fleet);
 
 		Assert.Empty(FleetSpawnerQueries.DueForExpiry(
-			map.FleetRegistry,
+			map,
 			EFleetSpawnerSource.RandomArea,
-			tick));
+			tick,
+			_ => new ActorRuntime()));
 	}
 
 	[Fact]
@@ -39,9 +43,123 @@ public sealed class FleetSpawnerQueriesTests(StarMapFixture maps)
 		map.FleetRegistry.Add(fleet);
 
 		Assert.Equal(1, FleetSpawnerQueries.CountTowardTarget(
-			map.FleetRegistry,
+			map,
 			EFleetSpawnerSource.RandomArea,
-			tick));
+			tick,
+			_ => new ActorRuntime()));
+	}
+
+	[Fact]
+	public void DueForExpiry_SkipsFleetThatCanSeeThePlayer_ThenIncludesItOnceThePlayerLeaves()
+	{
+		var map = maps.Fresh(7);
+		const int tick = 100;
+		AddPlayer(map, new Coord(0, 0, 0));
+		var fleet = ExpiredPirate(map, "pirate-vision", new Coord(10, 0, 0), tick);
+
+		Assert.Empty(FleetSpawnerQueries.DueForExpiry(map, EFleetSpawnerSource.RandomArea, tick, Runtime));
+
+		map.FleetRegistry.FleetOf(PlayerId).State.Travel = new FleetTravel.AtRest(new Coord(400, 0, 0));
+
+		Assert.Equal([fleet.State.Id], FleetSpawnerQueries.DueForExpiry(
+			map,
+			EFleetSpawnerSource.RandomArea,
+			tick,
+			Runtime));
+	}
+
+	[Fact]
+	public void CountTowardTarget_IncludesExpiredFleetWhileItCanSeeThePlayer()
+	{
+		var map = maps.Fresh(7);
+		const int tick = 100;
+		AddPlayer(map, new Coord(0, 0, 0));
+		ExpiredPirate(map, "pirate-vision", new Coord(10, 0, 0), tick);
+
+		Assert.Equal(1, FleetSpawnerQueries.CountTowardTarget(
+			map,
+			EFleetSpawnerSource.RandomArea,
+			tick,
+			Runtime));
+
+		map.FleetRegistry.FleetOf(PlayerId).State.Travel = new FleetTravel.AtRest(new Coord(400, 0, 0));
+
+		Assert.Equal(0, FleetSpawnerQueries.CountTowardTarget(
+			map,
+			EFleetSpawnerSource.RandomArea,
+			tick,
+			Runtime));
+	}
+
+	[Fact]
+	public void Expire_LeavesFleetThatCanSeeThePlayer()
+	{
+		var map = maps.Fresh(7);
+		const int tick = 100;
+		map.Timeline.Clock.Set(tick);
+		AddPlayer(map, new Coord(0, 0, 0));
+		var fleet = ExpiredPirate(map, "pirate-vision", new Coord(10, 0, 0), tick);
+		var effect = new ExpireRandomAreaSpawnerFleetsEffect(tick, Runtime);
+
+		effect.Apply(map, new ActorRuntime(), "fleet-spawner");
+
+		Assert.True(map.FleetRegistry.Contains(fleet.State.Id));
+	}
+
+	[Fact]
+	public void IsOccupied_KeepsExpiredFleetWhileDespawnIsBlocked()
+	{
+		var map = maps.Fresh(7);
+		const int tick = 100;
+		map.Timeline.Clock.Set(tick);
+		var pirateCoord = OpenCoord(map);
+		AddPlayer(map, new Coord(pirateCoord.X + 10, 0, pirateCoord.Z));
+		ExpiredPirate(map, "pirate-vision", pirateCoord, tick);
+
+		Assert.True(OccupancyRules.IsOccupied(map, pirateCoord, runtimeFor: Runtime));
+
+		map.FleetRegistry.FleetOf(PlayerId).State.Travel = new FleetTravel.AtRest(new Coord(400, 0, 0));
+
+		Assert.False(OccupancyRules.IsOccupied(map, pirateCoord, runtimeFor: Runtime));
+	}
+
+	private const string PlayerId = "player-vision";
+
+	private static ActorRuntime Runtime(string _) => new();
+
+	private static Coord OpenCoord(StarMap map)
+	{
+		for (var x = 0; x < map.Width; x += 17)
+		{
+			for (var z = 0; z < map.Width; z += 17)
+			{
+				var coord = new Coord(x, 0, z);
+				if (!OccupancyRules.IsOccupied(map, coord))
+					return coord;
+			}
+		}
+
+		throw new InvalidOperationException("No open coord.");
+	}
+
+	private static void AddPlayer(StarMap map, Coord coord) =>
+		map.FleetRegistry.Add(Factory.Create(new Spawn(
+			PlayerId,
+			EType.PlayerFleet,
+			coord,
+			UnitDefaults.SpeedPerTick(EType.PlayerFleet),
+			UnitDefaults.EngageRadius(EType.PlayerFleet),
+			UnitDefaults.VisionRadius(EType.PlayerFleet),
+			[],
+			EFaction.Player)));
+
+	private static Fleet ExpiredPirate(StarMap map, string id, Coord coord, int tick)
+	{
+		var fleet = StarSystemTestHarness.CreatePirateFleet(id, coord, EFaction.Pirates);
+		fleet.State.SpawnerSource = EFleetSpawnerSource.RandomArea;
+		fleet.State.FleetSpawnerExpiresAtTick = tick - 1;
+		map.FleetRegistry.Add(fleet);
+		return fleet;
 	}
 
 	[Fact]
