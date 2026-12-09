@@ -1,5 +1,6 @@
 using GrimSpace.World.StarSystem.Contracts;
 using GrimSpace.World.StarSystem.Encounter;
+using GrimSpace.World.StarSystem.Merchants;
 using GrimSpace.World.StarSystem.Resources;
 
 namespace GrimSpace.Tests.World.StarSystem.Contracts;
@@ -7,6 +8,23 @@ namespace GrimSpace.Tests.World.StarSystem.Contracts;
 [StarSystemTestSuite]
 public sealed class ContractRewardCalculatorTests
 {
+	[Fact]
+	public void LeadReward_HalvesCreditsAndPreservesOtherResources()
+	{
+		var terms = new ContractTerms(ResourceBundle.Create(
+			(ResourceId.Credits, 101),
+			(ResourceId.IndustrialCore, 2)));
+
+		var result = ContractRewardCalculator.WithLeadReward(terms, EMerchantSubtype.Cores);
+
+		Assert.True(result.Payment.TryGet(ResourceId.Credits, out var credits));
+		Assert.Equal(50, credits);
+		Assert.True(result.Payment.TryGet(ResourceId.IndustrialCore, out var cores));
+		Assert.Equal(2, cores);
+		Assert.Equal(EMerchantSubtype.Cores, result.LeadReward);
+		Assert.Same(terms, ContractRewardCalculator.WithLeadReward(terms, null));
+	}
+
 	[Fact]
 	public void Roll_SameInputs_IsDeterministic()
 	{

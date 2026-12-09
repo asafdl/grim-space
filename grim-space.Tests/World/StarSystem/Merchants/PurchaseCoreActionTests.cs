@@ -81,7 +81,8 @@ public sealed class PurchaseCoreActionTests
 		var map = run.StarSystem.Map;
 		var contract = CoreMerchantStockTests.BuildLead(map, "core-sale-run");
 		Assert.True(map.ContractRegistry.TryAdd(contract));
-		run.StarSystem.CommitSetup(ContractActionTestContext.Accept(map, State.PlayerFleetUnitId, contract.Id));
+		ContractActionTestContext.ActivateSale(map, State.PlayerFleetUnitId, contract.Id);
+		run.StarSystem.RefreshPlayerAgent();
 		var endpoint = new LeadSaleMerchantEndpoint(contract.Id);
 		var offer = CoreMerchantStock.AvailableFor(map, endpoint)[0];
 		SeedResources(map, offer.Cost);
@@ -150,7 +151,7 @@ public sealed class PurchaseCoreActionTests
 			new LeadCreateArgs(ELeadKind.BlackMarketSale, new ContractNarrative("Pilot sale", "Pilots."),
 				300, SpaceMeetingChance: 1, MerchantSubtype: EMerchantSubtype.BlackMarket));
 		Assert.True(map.ContractRegistry.TryAdd(pilotContract));
-		engine.Commit(ContractActionTestContext.Accept(map, State.PlayerFleetUnitId, pilotContract.Id));
+		ContractActionTestContext.ActivateSale(map, State.PlayerFleetUnitId, pilotContract.Id);
 		Assert.False(engine.CreateSimulation().TryEnqueue(
 			action with { Endpoint = new LeadSaleMerchantEndpoint(pilotContract.Id) }));
 
@@ -226,7 +227,7 @@ public sealed class PurchaseCoreActionTests
 		Assert.True(map.ContractRegistry.TryAdd(contract));
 		var runtimes = new ActorRuntimes<ActorRuntime>();
 		var engine = new Engine<StarMap, ActorRuntime>(map, runtimes);
-		engine.Commit(ContractActionTestContext.Accept(map, State.PlayerFleetUnitId, contract.Id));
+		ContractActionTestContext.ActivateSale(map, State.PlayerFleetUnitId, contract.Id);
 		return (engine, contract);
 	}
 

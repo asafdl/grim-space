@@ -140,7 +140,7 @@ public sealed class MerchantPurchaseValidationTests(StarMapFixture maps)
 		var runtimes = new ActorRuntimes<GrimSpace.World.StarSystem.Runtime.ActorRuntime>();
 		runtimes.For(unitId);
 		var engine = new Engine<StarMap, GrimSpace.World.StarSystem.Runtime.ActorRuntime>(map, runtimes);
-		engine.Commit(ContractActionTestContext.Accept(engine.World, unitId, contract.Id));
+		ContractActionTestContext.ActivateSale(engine.World, unitId, contract.Id);
 		var sale = (BlackMarketSaleObjective)contract.Objective;
 
 		Assert.True(MerchantPurchaseValidation.EndpointServesMerchantSubtype(

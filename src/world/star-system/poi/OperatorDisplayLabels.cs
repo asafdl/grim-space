@@ -6,7 +6,6 @@ public enum EOperatorRoleIndicator
 {
 	None,
 	Contract,
-	Lead,
 	HealingStation,
 	Delivery,
 }
@@ -17,7 +16,6 @@ public static class OperatorDisplayLabels
 	{
 		EFacilityOperatorRole.Contracts => "Contracts",
 		EFacilityOperatorRole.StoryContact => "Story Contract",
-		EFacilityOperatorRole.LeadContact => "Lead",
 		EFacilityOperatorRole.Merchant => "",
 		EFacilityOperatorRole.Dialog => "",
 		EFacilityOperatorRole.DeliveryTurnIn => "Delivery",
@@ -30,7 +28,6 @@ public static class OperatorDisplayLabels
 		{
 			EFacilityOperatorRole.Contracts or EFacilityOperatorRole.StoryContact =>
 				EOperatorRoleIndicator.Contract,
-			EFacilityOperatorRole.LeadContact => EOperatorRoleIndicator.Lead,
 			EFacilityOperatorRole.HealingStation => EOperatorRoleIndicator.HealingStation,
 			EFacilityOperatorRole.DeliveryTurnIn => EOperatorRoleIndicator.Delivery,
 			_ => EOperatorRoleIndicator.None,

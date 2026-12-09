@@ -14,6 +14,7 @@ using GrimSpace.Battle.Presentation.Interaction;
 using GrimSpace.Battle.Presentation.Replay;
 using GrimSpace.Battle.Presentation.Ui;
 using GrimSpace.Battle.Runtime;
+using GrimSpace.Battle.Targeting;
 using GrimSpace.Battle.Units;
 using GrimSpace.Battle.Abilities;
 using GrimSpace.Battle.NonUnits;
@@ -1083,22 +1084,10 @@ public partial class BattleController : Node3D
 			return false;
 		}
 
-		if (_battle.Phase == EBattlePhase.Replaying)
-		{
-			if (!UnitRegistry.For(_battle.Engine.World).TryGet(unitId, out var liveUnit)
-				|| !liveUnit.State.IsAlive)
-				return false;
-
-			_frames.Interaction.FocusUnit(unitId);
-			RefreshPresentation();
-			return true;
-		}
-
-		if (!_battle.AcceptsPlayerInput)
+		if (_battle.Phase != EBattlePhase.Replaying && !_battle.AcceptsPlayerInput)
 			return false;
 
-		var previewUnits = _frames.BuildFrame(_battle, _agent, acceptsCommands: false).PreviewUnits;
-		if (!previewUnits.TryGetValue(unitId, out var unit) || !unit.IsAlive)
+		if (!TargetPickSpec.IsLiving(_battle.Engine.World, unitId))
 			return false;
 
 		_frames.Interaction.FocusUnit(unitId);

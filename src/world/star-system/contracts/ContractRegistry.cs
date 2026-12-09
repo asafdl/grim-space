@@ -34,26 +34,6 @@ public sealed class ContractRegistry
 				IsStoryObjective: false,
 			});
 
-	public int CountLeadOccupancy(int currentTick)
-	{
-		ArgumentOutOfRangeException.ThrowIfNegative(currentTick);
-
-		var pending = Pending.Count(contract => contract.Category == EContractCategory.Lead);
-		var activeSales = _states.Values.Count(state =>
-		{
-			if (_contracts[state.ContractId].Category != EContractCategory.Lead
-				|| state.Status != EContractStatus.Active)
-				return false;
-
-			if (state is not LeadContractState lead)
-				throw new InvalidOperationException(
-					$"Lead contract '{state.ContractId}' has runtime state '{state.GetType().Name}'.");
-
-			return currentTick < lead.DeadlineTick;
-		});
-		return pending + activeSales;
-	}
-
 	public bool Contains(string contractId) => _contracts.ContainsKey(contractId);
 
 	public bool IsPending(string contractId) =>

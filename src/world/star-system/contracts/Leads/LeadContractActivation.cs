@@ -1,12 +1,15 @@
 using GrimSpace.Math;
 using GrimSpace.World.StarSystem.Contracts.Objectives;
+using GrimSpace.World.StarSystem.Merchants;
 using GrimSpace.World.StarSystem.Poi;
 
 namespace GrimSpace.World.StarSystem.Contracts;
 
 public static class LeadContractActivation
 {
-	public static bool TryBuildActiveStateOnAccept(
+	public const int DefaultSaleDurationTicks = 300;
+
+	public static bool TryBuildActiveState(
 		StarMap world,
 		Contract contract,
 		string holderUnitId,
@@ -59,36 +62,63 @@ public static class LeadContractActivation
 		}
 	}
 
-	public static LeadContractState RequireActiveStateOnAccept(
+	public static bool TryBuildRewardLead(
 		StarMap world,
-		Contract contract,
+		Contract source,
 		string holderUnitId,
-		int acceptedAtTick)
+		int currentTick,
+		out Contract lead,
+		out LeadContractState state)
 	{
-		if (!TryBuildActiveStateOnAccept(
-				world,
-				contract,
-				holderUnitId,
-				acceptedAtTick,
-				out var state))
+		ArgumentNullException.ThrowIfNull(world);
+		ArgumentNullException.ThrowIfNull(source);
+		if (source.Terms.LeadReward is not (EMerchantSubtype.BlackMarket or EMerchantSubtype.Cores))
+			throw new ArgumentException("Contract has no supported black-market lead reward.", nameof(source));
+
+		var id = $"{source.Id}.lead-reward";
+		if (world.ContractRegistry.Contains(id))
+			throw new InvalidOperationException($"Lead reward '{id}' already exists.");
+		var args = new LeadCreateArgs(
+			ELeadKind.BlackMarketSale,
+			new ContractNarrative("Black-market lead", "Contract operator came through."),
+			DefaultSaleDurationTicks,
+			MerchantSubtype: source.Terms.LeadReward);
+		if (TryBuildActiveReward(world, id, args, holderUnitId, currentTick, out lead, out state))
+			return true;
+
+		foreach (var poi in world.PointsOfInterest.OrderBy(poi => poi.Id, StringComparer.Ordinal))
 		{
-			throw new InvalidOperationException(
-				$"Lead contract '{contract.Id}' could not be activated on accept.");
+			foreach (var facility in poi.Facilities.OrderBy(facility => facility.Id, StringComparer.Ordinal))
+			{
+				if (!facility.Operators.Any(candidate =>
+						candidate.Role == EFacilityOperatorRole.Dialog
+						&& !poi.OperatorTemporaryRoles.HasAssignment(facility.Id, candidate.Name)))
+					continue;
+
+				var alternate = args with { Destination = new BlackMarketFacilityDestination(poi.Id, facility.Id) };
+				if (TryBuildActiveReward(world, id, alternate, holderUnitId, currentTick, out lead, out state))
+					return true;
+			}
 		}
 
-		return state;
+		return TryBuildActiveReward(
+			world, id, args with { SpaceMeetingChance = 1.0 },
+			holderUnitId, currentTick, out lead, out state);
 	}
 
-	public static LeadContractState BuildRejectedState(string contractId)
+	private static bool TryBuildActiveReward(
+		StarMap world,
+		string id,
+		LeadCreateArgs args,
+		string holderUnitId,
+		int currentTick,
+		out Contract lead,
+		out LeadContractState state)
 	{
-		ArgumentException.ThrowIfNullOrEmpty(contractId);
-		return new LeadContractState(
-			contractId,
-			EContractStatus.Rejected,
-			AcceptedAtTick: null,
-			HolderUnitId: null,
-			DestinationOperatorName: null,
-			DeadlineTick: 0);
+		state = null!;
+		return ContractFactory.TryBuildLead(world, id, args, out lead)
+			&& TryBuildActiveState(
+				world, lead, holderUnitId, currentTick, out state);
 	}
 
 	private static bool ValidateSpaceMeeting(BlackMarketSpaceMeetingDestination meeting)
@@ -123,10 +153,8 @@ public static class LeadContractActivation
 
 		var candidates = facility.Operators
 			.Where(facilityOperator => facilityOperator.Role == EFacilityOperatorRole.Dialog)
-			.Where(facilityOperator => IsOperatorAvailableForLeadSale(
-				poi,
-				facility.Id,
-				facilityOperator.Name))
+			.Where(facilityOperator =>
+				!poi.OperatorTemporaryRoles.HasAssignment(facility.Id, facilityOperator.Name))
 			.OrderBy(facilityOperator => facilityOperator.Name, StringComparer.Ordinal)
 			.ToArray();
 		if (candidates.Length == 0)
@@ -141,20 +169,4 @@ public static class LeadContractActivation
 		return true;
 	}
 
-	private static bool IsOperatorAvailableForLeadSale(
-		PointOfInterest poi,
-		string facilityId,
-		string operatorName) =>
-		!poi.OperatorTemporaryRoles.HasAssignment(
-			facilityId,
-			operatorName,
-			EFacilityOperatorRole.Merchant)
-		&& !poi.OperatorTemporaryRoles.HasAssignment(
-			facilityId,
-			operatorName,
-			EFacilityOperatorRole.StoryContact)
-		&& !poi.OperatorTemporaryRoles.HasAssignment(
-			facilityId,
-			operatorName,
-			EFacilityOperatorRole.DeliveryTurnIn);
 }

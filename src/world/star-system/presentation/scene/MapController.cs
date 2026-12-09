@@ -269,9 +269,7 @@ public partial class MapController : Node3D
 		_director.RegisterMode(_facadeMode);
 		Session.Instance.DevMenu.SetMapActions(
 			CanUseMapDevMenu,
-			RevealAllUnits,
-			CanUseMapDevMenu,
-			SpawnDevBlackMarketLead);
+			RevealAllUnits);
 
 		_poiContractOverlay = new PoiContractOverlay();
 		_poiContractOverlay.Configure(
@@ -734,16 +732,6 @@ public partial class MapController : Node3D
 			_tickAccumulator / SecondsPerTick,
 			IsPlayerFleetVisible,
 			_hidePlayerBeacon);
-	}
-
-	private void SpawnDevBlackMarketLead()
-	{
-		if (_orchestrator.TrySpawnDevBlackMarketLead(out var failureReason))
-			return;
-
-		_strategicHud.PresentSystemError(
-			"Could not generate black-market lead.",
-			failureReason ?? "Unknown error.");
 	}
 
 	private void SetPlayerBeaconHidden(bool hidden)

@@ -17,7 +17,7 @@ public sealed class ExpireLeadSaleActionTests(StarMapFixture maps)
 	{
 		var (engine, unitId, contract) = CreatePendingLead("lead-expire-schedule", spaceMeetingChance: 0);
 
-		engine.Commit(ContractActionTestContext.Accept(engine.World, unitId, contract.Id));
+		ContractActionTestContext.ActivateSale(engine.World, unitId, contract.Id);
 
 		var lead = GetLeadState(engine.World, contract.Id);
 		var scheduledTick = engine.World.Timeline.ToSnapshot().Pending
@@ -150,7 +150,7 @@ public sealed class ExpireLeadSaleActionTests(StarMapFixture maps)
 		CreateAcceptedLead(string contractId, double spaceMeetingChance)
 	{
 		var (engine, unitId, contract) = CreatePendingLead(contractId, spaceMeetingChance);
-		engine.Commit(ContractActionTestContext.Accept(engine.World, unitId, contract.Id));
+		ContractActionTestContext.ActivateSale(engine.World, unitId, contract.Id);
 		return (engine, unitId, contract);
 	}
 

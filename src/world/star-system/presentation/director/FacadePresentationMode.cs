@@ -268,10 +268,6 @@ public sealed class FacadePresentationMode : IPresentationMode
 		var pendingContractIds = world.ContractRegistry.Pending
 			.Select(contract => contract.Id)
 			.ToHashSet(StringComparer.Ordinal);
-		var pendingLeadIds = world.ContractRegistry.Pending
-			.Where(contract => contract.Category == EContractCategory.Lead)
-			.Select(contract => contract.Id)
-			.ToHashSet(StringComparer.Ordinal);
 
 		var camera = ctx.Camera;
 		var naturalCenters = new Vector2[count];
@@ -325,18 +321,12 @@ public sealed class FacadePresentationMode : IPresentationMode
 				pendingContractIds,
 				poi,
 				facility);
-			var hasLeads = HasPendingLeadPresenter(
-				pendingLeadIds,
-				poi,
-				facility);
 			var hasDelivery = DeliveryMapIndicators.HasActiveAtFacility(world, poi, facility.Id);
 			_facilityCallouts[i].SetContractIndicatorVisible(hasContracts);
-			_facilityCallouts[i].SetLeadIndicatorVisible(hasLeads);
 			_facilityCallouts[i].SetDeliveryIndicatorVisible(hasDelivery);
 			HudTooltipCard.SetTooltip(_facilityCallouts[i].Button, TooltipForFacility(
 				facility.DisplayName,
 				hasContracts,
-				hasLeads,
 				hasDelivery));
 			_facilityCallouts[i].UpdateLayout(
 				anchorScreens[i],
@@ -360,31 +350,16 @@ public sealed class FacadePresentationMode : IPresentationMode
 			.Any(pendingContractIds.Contains);
 	}
 
-	private static bool HasPendingLeadPresenter(
-		IReadOnlySet<string> pendingLeadIds,
-		PointOfInterest poi,
-		Facility facility) =>
-		poi.OperatorTemporaryRoles
-			.Assignments(EFacilityOperatorRole.LeadContact)
-			.Where(assignment => assignment.FacilityId == facility.Id)
-			.SelectMany(assignment => assignment.SourceIds)
-			.Any(pendingLeadIds.Contains);
-
 	private static string TooltipForFacility(
 		string displayName,
 		bool hasContracts,
-		bool hasLeads,
 		bool hasDelivery)
 	{
-		if (!hasContracts && !hasLeads && !hasDelivery)
+		if (!hasContracts && !hasDelivery)
 			return displayName;
 
 		var notes = new List<string>(2);
-		if (hasContracts && hasLeads)
-			notes.Add("Contracts and leads available");
-		else if (hasLeads)
-			notes.Add("Leads available");
-		else if (hasContracts)
+		if (hasContracts)
 			notes.Add("Contracts available");
 		if (hasDelivery)
 			notes.Add("Delivery");

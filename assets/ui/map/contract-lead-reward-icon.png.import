@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://caqakjccn5thv"
-path="res://.godot/imported/lead-contact-icon.svg-d749d9e70f29a4a7aef2968ff780416f.ctex"
+uid="uid://c4pwm7wop6h76"
+path="res://.godot/imported/contract-lead-reward-icon.png-0471168b27c7e3d16f7fcd2726fc78e3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/map/lead-contact-icon.svg"
-dest_files=["res://.godot/imported/lead-contact-icon.svg-d749d9e70f29a4a7aef2968ff780416f.ctex"]
+source_file="res://assets/ui/map/contract-lead-reward-icon.png"
+dest_files=["res://.godot/imported/contract-lead-reward-icon.png-0471168b27c7e3d16f7fcd2726fc78e3.ctex"]
 
 [params]
 
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

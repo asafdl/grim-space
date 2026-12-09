@@ -3,6 +3,7 @@ using GrimSpace.World.StarSystem;
 using GrimSpace.World.StarSystem.Actions;
 using GrimSpace.World.StarSystem.Contracts;
 using GrimSpace.World.StarSystem.Contracts.Objectives;
+using GrimSpace.World.StarSystem.Effects;
 using GrimSpace.World.StarSystem.Generation;
 using GrimSpace.World.StarSystem.Poi;
 using GrimSpace.World.StarSystem.Poi.Concrete;
@@ -23,6 +24,19 @@ internal static class ContractActionTestContext
 
 	public static AcceptContractAction AcceptDelivery(StarMap map, string actorId, string contractId) =>
 		new(actorId, contractId);
+
+	public static void ActivateSale(StarMap map, string actorId, string contractId)
+	{
+		if (!map.ContractRegistry.TryGet(contractId, out var contract)
+			|| !LeadContractActivation.TryBuildActiveState(
+				map, contract, actorId, map.Timeline.Clock.Current, out var state))
+			throw new InvalidOperationException($"Could not prepare sale '{contractId}'.");
+
+		var runtime = new ActorRuntime();
+		new ActivateContractEffect(state).Apply(map, runtime, actorId);
+		new ScheduleLeadSaleTimelineEffect(contractId, state.AcceptedAtTick!.Value, state.DeadlineTick)
+			.Apply(map, runtime, actorId);
+	}
 
 	public static CompleteDeliveryFacilityLegAction TurnInDelivery(
 		StarMap map,

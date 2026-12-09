@@ -57,12 +57,31 @@ public sealed class CompleteContractDef
 		if (!IsLegal(complete, world, runtime))
 			return [];
 
+		if (!world.ContractRegistry.TryGet(complete.ContractId, out var contract))
+			throw new InvalidOperationException($"Contract '{complete.ContractId}' disappeared during completion.");
+		Contract? lead = null;
+		LeadContractState? leadState = null;
+		if (contract.Terms.LeadReward is not null
+			&& !LeadContractActivation.TryBuildRewardLead(
+				world, contract, complete.ActorId, world.Timeline.Clock.Current,
+				out lead, out leadState))
+		{
+			throw new InvalidOperationException(
+				$"Unable to create the promised lead reward for contract '{contract.Id}'.");
+		}
+
 		var effects = new List<IEffect<StarMap, ActorRuntime>>
 		{
 			new EndContractEffect(complete.ContractId, EContractStatus.Completed),
 		};
 		if (!complete.Payment.IsEmpty)
 			effects.Add(new ChangeResourceEffect(TransactionSource.ContractPayment, complete.Payment));
+		if (lead is not null && leadState is not null)
+		{
+			effects.Add(new GrantContractLeadRewardEffect(lead, leadState));
+			effects.Add(new ScheduleLeadSaleTimelineEffect(
+				lead.Id, world.Timeline.Clock.Current, leadState.DeadlineTick));
+		}
 
 		return effects;
 	}

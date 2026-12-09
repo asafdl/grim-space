@@ -139,7 +139,8 @@ public sealed class HirePilotActionTests
 				SpaceMeetingChance: 0,
 				MerchantSubtype: EMerchantSubtype.Pilots));
 		Assert.True(map.ContractRegistry.TryAdd(contract));
-		run.StarSystem.CommitSetup(ContractActionTestContext.Accept(map, State.PlayerFleetUnitId, contract.Id));
+		ContractActionTestContext.ActivateSale(map, State.PlayerFleetUnitId, contract.Id);
+		run.StarSystem.RefreshPlayerAgent();
 		SeedResources(map, PilotRecruitment.DefaultHirePrice(map));
 		var action = new HirePilotAction(State.PlayerFleetUnitId, new LeadSaleMerchantEndpoint(contract.Id), 0);
 
@@ -295,7 +296,7 @@ public sealed class HirePilotActionTests
 		var runtimes = new ActorRuntimes<ActorRuntime>();
 		runtimes.For(State.PlayerFleetUnitId);
 		var engine = new Engine<StarMap, ActorRuntime>(map, runtimes);
-		engine.Commit(ContractActionTestContext.Accept(engine.World, State.PlayerFleetUnitId, contract.Id));
+		ContractActionTestContext.ActivateSale(engine.World, State.PlayerFleetUnitId, contract.Id);
 		return (engine, contract);
 	}
 

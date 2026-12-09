@@ -11,12 +11,13 @@ public sealed partial class NpcDialogHudPreview : Control
 		UiHudPreviewChrome.Attach(
 			this,
 			"NPC dialog HUD preview",
-			"Black-market lead conversation");
+			"Delivery conversation");
 
 		var overlay = new NpcDialogHudOverlay();
 		AddChild(overlay);
-		overlay.Open(FacilityNpcDialogs.BlackMarketLead(
-			"Quiet broker",
-			"I hear you're looking for crew. I can arrange introductions—for a fee, paid later at the meet."));
+		overlay.Open(FacilityNpcDialogs.DeliveryTurnIn(
+			"Operator",
+			"Leave the cargo here. Payment is already on its way.",
+			isFinal: true));
 	}
 }

@@ -3,6 +3,7 @@ using GrimSpace.Application;
 using GrimSpace.Components;
 using GrimSpace.Ui.Components;
 using GrimSpace.World.StarSystem.Contracts;
+using GrimSpace.World.StarSystem.Merchants;
 using GrimSpace.World.StarSystem.Presentation.Ui;
 
 namespace GrimSpace.World.StarSystem.Presentation.Facilities;
@@ -11,10 +12,13 @@ public sealed partial class ContractHudOverlay : Control
 {
 	private const string ContractAcceptSfxPath =
 		"res://assets/sfx/ui/336585__anthousai__coins-in-paper-bowl-05.wav";
+	public const string LeadRewardIconPath = "res://assets/ui/map/contract-lead-reward-icon.png";
+	public const int LeadRewardIconSize = 16;
 
 	private readonly ModalShell _shell;
 	private readonly AudioStreamPlayer _contractAcceptSfx;
 	private readonly CompactConfirmationPopup _declinePopup;
+	private readonly Texture2D _leadRewardIcon;
 	private StarMap _map = null!;
 	private string _activePoiId = "";
 	private string _activeFacilityId = "";
@@ -33,6 +37,8 @@ public sealed partial class ContractHudOverlay : Control
 		GrowHorizontal = GrowDirection.Both;
 		GrowVertical = GrowDirection.Both;
 		MouseFilter = MouseFilterEnum.Ignore;
+		_leadRewardIcon = SvgIconLoader.Load(
+			LeadRewardIconPath, HudPalettes.BlueCyan.Primary, LeadRewardIconSize);
 
 		_shell = new ModalShell(
 			UiContainerVisual.Modal,
@@ -183,8 +189,8 @@ public sealed partial class ContractHudOverlay : Control
 		};
 		item.SetVisual(UiListItemVisual.Technical);
 		item.SetTrailingColor(HudPalettes.Gold.Primary);
-		if (!contract.Terms.Payment.IsEmpty)
-			item.SetDetailBbcode(ResourceRewardDisplay.FormatListDetailBbcode(contract.Terms.Payment));
+		if (!contract.Terms.Payment.IsEmpty || contract.Terms.LeadReward is not null)
+			item.SetDetailContent(CreateRewardDisplay(contract, _leadRewardIcon));
 		item.Pressed += () =>
 		{
 			_selected = contract;
@@ -193,7 +199,7 @@ public sealed partial class ContractHudOverlay : Control
 		return item;
 	}
 
-	private static Control BuildContractDetailsTrailing(
+	private Control BuildContractDetailsTrailing(
 		Contract contract,
 		StarMap map,
 		string originPoiId)
@@ -206,9 +212,8 @@ public sealed partial class ContractHudOverlay : Control
 		};
 		trailing.AddThemeConstantOverride("separation", 8);
 
-		if (!contract.Terms.Payment.IsEmpty)
-			trailing.AddChild(CreateDetailLine(
-				ResourceRewardDisplay.FormatListDetailBbcode(contract.Terms.Payment)));
+		if (!contract.Terms.Payment.IsEmpty || contract.Terms.LeadReward is not null)
+			trailing.AddChild(CreateRewardDisplay(contract, _leadRewardIcon));
 
 		if (ContractDisplay.TryEstimateFuelDistance(contract, map, originPoiId, out var fuel))
 			trailing.AddChild(CreateDetailLine(
@@ -222,6 +227,19 @@ public sealed partial class ContractHudOverlay : Control
 		HudStyles.ApplyTextRole(threat, HudTextRole.Emphasis);
 		trailing.AddChild(threat);
 		return trailing;
+	}
+
+	public static HBoxContainer CreateRewardDisplay(Contract contract, Texture2D leadIcon)
+	{
+		var leadTitle = contract.Terms.LeadReward switch
+		{
+			EMerchantSubtype.BlackMarket or EMerchantSubtype.Cores => "Black Market Lead",
+			null => null,
+			_ => throw new InvalidOperationException("Unsupported contract lead reward type."),
+		};
+		return ResourceRewardDisplay.CreateInline(
+			contract.Terms.Payment,
+			leadTitle is null ? [] : [(leadIcon, new HudTooltipContent(leadTitle, ""))]);
 	}
 
 	private static RichTextLabel CreateDetailLine(string bbcode)

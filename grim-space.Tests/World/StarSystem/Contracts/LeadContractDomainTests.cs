@@ -75,6 +75,48 @@ public sealed class LeadContractDomainTests
 		Assert.Equal(300, objective.DurationTicks);
 	}
 
+	[Theory]
+	[InlineData(null)]
+	[InlineData(EMerchantSubtype.BlackMarket)]
+	[InlineData(EMerchantSubtype.Cores)]
+	public void Persistence_RoundTripsContractLeadReward(EMerchantSubtype? leadReward)
+	{
+		var map = new StarMapFixture().FreshWithBeatAHunt(42);
+		var contract = map.ContractRegistry.All.First(candidate =>
+			candidate.Category == EContractCategory.Standard);
+		contract = contract with
+		{
+			Terms = new ContractTerms(contract.Terms.Payment, leadReward),
+		};
+		var registry = PersistenceRegistry.CreateDefault();
+
+		var dto = SaveDtoMapper.CaptureContract((contract, null, 120), registry);
+		var json = System.Text.Json.JsonSerializer.SerializeToElement(dto, registry.Options);
+		var decoded = System.Text.Json.JsonSerializer.Deserialize<StarMapContractDto>(json, registry.Options);
+		var restored = SaveDtoMapper.RestoreContract(decoded!, registry).Contract;
+
+		Assert.Equal(contract.Terms.Payment, restored.Terms.Payment);
+		Assert.Equal(leadReward, restored.Terms.LeadReward);
+	}
+
+	[Fact]
+	public void Persistence_LoadsContractBeforeLeadRewardFieldsExisted()
+	{
+		var map = new StarMapFixture().FreshWithBeatAHunt(42);
+		var contract = map.ContractRegistry.All.First(candidate =>
+			candidate.Category == EContractCategory.Standard);
+		var registry = PersistenceRegistry.CreateDefault();
+		var dto = SaveDtoMapper.CaptureContract((contract, null, 120), registry);
+		var json = System.Text.Json.JsonSerializer.SerializeToNode(dto, registry.Options)!.AsObject();
+		Assert.True(json["terms"]!.AsObject().Remove("leadReward"));
+
+		var decoded = System.Text.Json.JsonSerializer.Deserialize<StarMapContractDto>(json, registry.Options);
+		var restored = SaveDtoMapper.RestoreContract(decoded!, registry).Contract;
+
+		Assert.Null(restored.Terms.LeadReward);
+		Assert.Equal(contract.Terms.Payment, restored.Terms.Payment);
+	}
+
 	[Fact]
 	public void Persistence_LoadsPilotLeadWithoutCoreStockFromEarlierSaves()
 	{

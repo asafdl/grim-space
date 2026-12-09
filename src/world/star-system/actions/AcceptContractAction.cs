@@ -38,7 +38,8 @@ public sealed class AcceptContractDef
 	public bool IsLegal(IAction action, StarMap world, ActorRuntime runtime) =>
 		action is AcceptContractAction accept
 		&& world.FleetRegistry.TryGet(accept.ActorId, out _)
-		&& world.ContractRegistry.TryGet(accept.ContractId, out _)
+		&& world.ContractRegistry.TryGet(accept.ContractId, out var contract)
+		&& contract.Category == EContractCategory.Standard
 		&& world.ContractRegistry.IsPending(accept.ContractId);
 
 	public IReadOnlyList<IEffect<StarMap, ActorRuntime>> Resolve(
@@ -74,12 +75,6 @@ public sealed class AcceptContractDef
 					deliveryState.Progress,
 					((DeliveryObjective)contract.Objective).Config));
 				break;
-			case LeadContractState leadState:
-				effects.Add(new ScheduleLeadSaleTimelineEffect(
-					leadState.ContractId,
-					acceptedAtTick,
-					leadState.DeadlineTick));
-				break;
 		}
 
 		return effects;
@@ -99,12 +94,6 @@ public sealed class AcceptContractDef
 				delivery,
 				holderUnitId,
 				acceptedAtTick),
-			BlackMarketSaleObjective when contract.Category == EContractCategory.Lead =>
-				LeadContractActivation.RequireActiveStateOnAccept(
-					world,
-					contract,
-					holderUnitId,
-					acceptedAtTick),
 			_ => ContractState.CreateFor(
 				contract,
 				EContractStatus.Active,

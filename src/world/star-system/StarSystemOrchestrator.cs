@@ -461,21 +461,6 @@ public sealed class StarSystemOrchestrator : IDisposable
 		return true;
 	}
 
-	public bool TrySpawnDevBlackMarketLead(out string? failureReason)
-	{
-		if (PlayerId is null)
-		{
-			failureReason = "No active player.";
-			return false;
-		}
-
-		if (!DevBlackMarketLeadSpawner.TrySpawn(Map, null, out _, out failureReason))
-			return false;
-
-		NotifyWorldUpdated();
-		return true;
-	}
-
 	public void RefreshPlayerAgent() => _playerAgent?.OnWorldUpdated();
 
 	public bool TryCommitPlayerInput(IAction action)

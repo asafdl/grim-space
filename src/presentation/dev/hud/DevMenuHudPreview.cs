@@ -18,7 +18,7 @@ public sealed partial class DevMenuHudPreview : Control
 		overlay.SetResourceActions(() => true, () => { });
 		overlay.SetPilotExperienceActions(() => true, () => { });
 		overlay.SetDangerActions(() => true, () => { });
-		overlay.SetMapActions(() => true, () => { }, () => true, () => { });
+		overlay.SetMapActions(() => true, () => { });
 		overlay.Open();
 	}
 }

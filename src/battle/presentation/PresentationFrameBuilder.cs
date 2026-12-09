@@ -72,11 +72,23 @@ public sealed class PresentationFrameBuilder
 		var previewUnits = unitSnapshot.Units;
 		var previewUnitTeams = unitSnapshot.Teams;
 		var focusId = state.FocusId ?? playerId;
-		if (!previewUnits.TryGetValue(focusId, out var focusUnit) || !focusUnit.IsAlive)
+		var focusSim = sim;
+		var liveFocus = focusId == playerId || TargetPickSpec.IsLiving(battle.Engine.World, focusId);
+		if (!previewUnits.TryGetValue(focusId, out var focusUnit) || !focusUnit.IsAlive || !liveFocus)
 		{
-			state.ClearFocus();
-			focusId = playerId;
-			focusUnit = previewUnits[playerId];
+			if (focusId != playerId && liveFocus)
+			{
+				// Inspect live capabilities without undoing a predicted death in the player's plan.
+				focusSim = battle.Engine.CreateSimulation();
+				focusUnit = UnitDisplayState.Capture(
+					focusSim.World.StateOf(focusId), focusSim.RuntimeFor(focusId));
+			}
+			else
+			{
+				state.ClearFocus();
+				focusId = playerId;
+				focusUnit = previewUnits[playerId];
+			}
 		}
 
 		var isInspecting = focusId != playerId;
@@ -84,11 +96,11 @@ public sealed class PresentationFrameBuilder
 			&& !IsBoardEnemy(battle, previewUnitTeams, rangeEnemyId))
 			state.ClearRangeEnemy();
 		var canControl = acceptsCommands && isPlanning && !isInspecting;
-		var moveOptions = _preview.MoveOptions(sim, battle.MovePreview, playerId, focusId, isPlanning);
+		var moveOptions = _preview.MoveOptions(focusSim, battle.MovePreview, playerId, focusId, isPlanning);
 		var committedMoveCheckpoints = _preview.CommittedMoveCheckpoints(sim, playerId);
 		var abilityActorId = canControl || isInspecting ? focusId : playerId;
 		var legalCapabilities = canControl || isInspecting
-			? Capabilities.LegalCapabilities(sim, abilityActorId)
+			? Capabilities.LegalCapabilities(focusSim, abilityActorId)
 			: [];
 		var weapons = canControl || isInspecting
 			? PlanningPreview.Weapons(legalCapabilities)

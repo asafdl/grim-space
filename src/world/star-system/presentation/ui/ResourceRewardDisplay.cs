@@ -18,11 +18,57 @@ public static class ResourceRewardDisplay
 			.OrderBy(entry => entry.Key)
 			.Select(entry =>
 				$"{entry.Value} [img={IconSize}x{IconSize}]{ResourceIconCatalog.IconPath(entry.Key)}[/img]");
-		return $"Payment: {string.Join(", ", payouts)}";
+		return string.Join(", ", payouts);
 	}
 
 	public static string FormatEstimatedDistanceBbcode(int fuel) =>
 		$"Est distance: {fuel} [img={IconSize}x{IconSize}]{ResourceIconCatalog.IconPath(ResourceId.Fuel)}[/img]";
+
+	public static HBoxContainer CreateInline(
+		ResourceBundle reward,
+		params (Texture2D Texture, HudTooltipContent Tooltip)[] extraIcons)
+	{
+		var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+		row.AddThemeConstantOverride("separation", 12);
+		if (!reward.IsEmpty)
+		{
+			var label = new RichTextLabel
+			{
+				BbcodeEnabled = true,
+				FitContent = true,
+				ScrollActive = false,
+				AutowrapMode = TextServer.AutowrapMode.Off,
+				MouseFilter = Control.MouseFilterEnum.Ignore,
+				SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+				Text = FormatListDetailBbcode(reward)
+					+ (extraIcons.Length > 0 ? @" \\" : ""),
+				ThemeTypeVariation = HudStyles.InformativeItemDescriptionRichTextLabelType,
+			};
+			label.AddThemeFontSizeOverride("normal_font_size", 16);
+			row.AddChild(label);
+		}
+
+		foreach (var icon in extraIcons)
+		{
+			var host = new HudTooltipHost
+			{
+				MouseFilter = Control.MouseFilterEnum.Pass,
+				SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+			};
+			host.SetTooltip(icon.Tooltip);
+			host.AddChild(new TextureRect
+			{
+				Texture = icon.Texture,
+				CustomMinimumSize = new Vector2(IconSize, IconSize),
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				MouseFilter = Control.MouseFilterEnum.Ignore,
+			});
+			row.AddChild(host);
+		}
+
+		return row;
+	}
 
 	public static Control CreateCompact(ResourceBundle reward)
 	{

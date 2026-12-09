@@ -6,6 +6,7 @@ using GrimSpace.World.StarSystem.Economy;
 using GrimSpace.World.StarSystem.Landmarks;
 using GrimSpace.World.StarSystem.Contracts.Objectives;
 using GrimSpace.World.StarSystem.Encounter;
+using GrimSpace.World.StarSystem.Merchants;
 using GrimSpace.World.StarSystem.Resources;
 
 namespace GrimSpace.World.StarSystem.Contracts;
@@ -36,6 +37,18 @@ public static class ContractDisplay
 		var searchArea = SearchArea(contract, map, offerPoiId, offerFacilityId);
 		if (searchArea != "—")
 			parts.Add(searchArea.Trim());
+
+		var leadDescription = contract.Terms.LeadReward switch
+		{
+			EMerchantSubtype.BlackMarket =>
+				"On completion, the customer will send us coordinates for a black-market pilot merchant.",
+			EMerchantSubtype.Cores =>
+				"On completion, the customer will send us coordinates for a black-market item merchant.",
+			null => null,
+			_ => throw new InvalidOperationException("Unsupported contract lead reward type."),
+		};
+		if (leadDescription is not null)
+			parts.Add(leadDescription);
 
 		if (includeThreatAssessment && contract.Category == EContractCategory.Standard)
 		{

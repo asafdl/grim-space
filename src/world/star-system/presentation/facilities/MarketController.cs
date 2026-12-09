@@ -61,8 +61,7 @@ public partial class MarketController : Control
 
 	public override void _UnhandledInput(InputEvent @event)
 	{
-		if (_contractHud.TryHandleInput(@event)
-			|| _npcDialog.TryHandleInput(@event)
+		if (_npcDialog.TryHandleInput(@event)
 			|| _deliveryTurnInDialog.TryHandleInput(@event))
 			return;
 
@@ -94,8 +93,7 @@ public partial class MarketController : Control
 				break;
 			case EFacilityOperatorRole.Contracts:
 			case EFacilityOperatorRole.StoryContact:
-			case EFacilityOperatorRole.LeadContact:
-				_contractHud.Open(facilityOperator, interaction);
+				_contractHud.Open(facilityOperator);
 				break;
 			case EFacilityOperatorRole.Dialog:
 				_npcDialog.Open(facilityOperator);

@@ -306,6 +306,64 @@ public sealed class PresentationFrameTests
 	}
 
 	[Fact]
+	public void PredictedDeadEnemyCanBeInspectedWithoutChangingPlan()
+	{
+		var origin = new Coord(5, 5, 5);
+		var enemy = BattleTestFixture.Enemy(TurnOrchestrationTests.EnemyInLightningCannonLine(origin));
+		enemy.State.CurrentHullPoints = 1;
+		enemy.State.CurrentShieldPoints.Fill(0);
+		using var battle = BattleTestFixture.BeginSimulation(BattleTestFixture.Player(origin), enemy);
+		var enemyId = enemy.State.Id;
+		var frames = BattleTestFixture.FrameBuilder(battle);
+		Assert.True(BattleTestCommands.FireLightningCannon(battle));
+		var actions = battle.PlayerAgent.Sim.Actions.ToArray();
+		Assert.False(battle.PlayerAgent.Sim.World.StateOf(enemyId).IsAlive);
+		Assert.True(battle.Engine.World.StateOf(enemyId).IsAlive);
+
+		frames.Interaction.FocusUnit(enemyId);
+		var inspection = frames.BuildFrame(battle, battle.PlayerAgent, acceptsCommands: false);
+
+		Assert.Equal(enemyId, inspection.FocusId);
+		Assert.True(inspection.IsInspecting);
+		Assert.False(inspection.CanAct);
+		Assert.True(inspection.FocusState.IsAlive);
+		Assert.Equal(enemy.State.CurrentHullPoints, inspection.FocusState.CurrentHullPoints);
+		Assert.NotEmpty(inspection.MovePaths);
+		Assert.False(inspection.PreviewUnits[enemyId].IsAlive);
+		Assert.Equal(actions, battle.PlayerAgent.Sim.Actions);
+		Assert.True(battle.Engine.World.StateOf(enemyId).IsAlive);
+
+		frames.Interaction.ClearFocus();
+		var planning = frames.BuildFrame(battle, battle.PlayerAgent, acceptsCommands: true);
+
+		Assert.False(planning.IsInspecting);
+		Assert.True(planning.CanAct);
+		Assert.True(planning.CanUndo);
+		Assert.False(planning.PreviewUnits[enemyId].IsAlive);
+		Assert.Equal(actions, battle.PlayerAgent.Sim.Actions);
+		Assert.True(BattleTestCommands.Undo(battle));
+		Assert.True(BattleTestCommands.Frame(battle).PreviewUnits[enemyId].IsAlive);
+	}
+
+	[Fact]
+	public void LiveDeadInspectionTargetFallsBackToPlayer()
+	{
+		var origin = new Coord(5, 5, 5);
+		using var battle = CreateOrchestrator(origin, TurnOrchestrationTests.EnemyInLightningCannonLine(origin));
+		var enemyId = BattleTestFixture.FirstEnemyId(battle);
+		battle.Engine.World.StateOf(enemyId).CurrentHullPoints = 0;
+		Assert.True(battle.PlayerAgent.Sim.World.StateOf(enemyId).IsAlive);
+
+		BattleTestCommands.Focus(battle, enemyId);
+		var frame = BattleTestCommands.Frame(battle);
+
+		Assert.Equal(battle.PlayerId, frame.FocusId);
+		Assert.False(frame.IsInspecting);
+		Assert.True(frame.CanAct);
+		Assert.Null(BattleTestFixture.FrameBuilder(battle).Interaction.FocusId);
+	}
+
+	[Fact]
 	public void InspectionDoesNotMutatePlanning()
 	{
 		var origin = new Coord(5, 5, 5);

@@ -41,6 +41,69 @@ public sealed class ContractBoardExecutionAgentTests(StarMapFixture maps)
 	}
 
 	[Fact]
+	public void LeadRewardRoll_UsesThirtyPercentPerContract()
+	{
+		var results = Enumerable.Range(0, 10_000)
+			.Select(index => ContractBoardExecutionAgent.RollLeadReward(42, $"contract-{index}"))
+			.ToArray();
+
+		Assert.InRange(results.Count(result => result is not null), 2_800, 3_200);
+		Assert.Contains(EMerchantSubtype.BlackMarket, results);
+		Assert.Contains(EMerchantSubtype.Cores, results);
+	}
+
+	[Fact]
+	public void Plan_LeadRewardsAreStableForGeneratedContracts()
+	{
+		var first = maps.Fresh(42);
+		var second = maps.Fresh(42);
+		var firstAction = PlanAtTick(first, tick: 5, generationEnabled: true);
+		var secondAction = PlanAtTick(second, tick: 5, generationEnabled: true);
+
+		Assert.NotNull(firstAction);
+		Assert.NotNull(secondAction);
+		var firstContracts = StandardAdditions(firstAction).Select(addition => addition.Contract).ToArray();
+		var secondContracts = StandardAdditions(secondAction).Select(addition => addition.Contract).ToArray();
+		Assert.NotEmpty(firstContracts);
+		Assert.Equal(
+			firstContracts.Select(contract => (contract.Id, contract.Terms.LeadReward)),
+			secondContracts.Select(contract => (contract.Id, contract.Terms.LeadReward)));
+		Assert.All(firstContracts, contract =>
+			Assert.Equal(
+				ContractBoardExecutionAgent.RollLeadReward(first.Seed, contract.Id),
+				contract.Terms.LeadReward));
+	}
+
+	[Fact]
+	public void Reconcile_ContractsWithMatchingLeadRewardsUseDifferentOperators()
+	{
+		var map = maps.FreshWithBeatAHunt(42);
+		var original = map.ContractRegistry.All.First(contract => contract.IsStoryObjective);
+		foreach (var (id, type) in new[]
+		{
+			("lead-reward-a", EMerchantSubtype.BlackMarket),
+			("lead-reward-b", EMerchantSubtype.BlackMarket),
+			("lead-reward-c", EMerchantSubtype.Cores),
+		})
+		{
+			Assert.True(map.ContractRegistry.TryAdd(original with
+			{
+				Id = id,
+				IsStoryObjective = false,
+				Terms = original.Terms with { LeadReward = type },
+			}));
+		}
+
+		ReconcilePresentations(map);
+
+		var assignments = ContractAssignments(map)
+			.Where(item => item.Assignment.SourceIds.Any(id => id.StartsWith("lead-reward-")))
+			.ToArray();
+		Assert.Equal(2, assignments.Length);
+		Assert.Equal(new[] { 1, 2 }, assignments.Select(item => item.Assignment.SourceIds.Count).Order());
+	}
+
+	[Fact]
 	public void Plan_OnCadence_FillsGeneratedBoard()
 	{
 		var map = maps.Fresh(42);
@@ -374,276 +437,17 @@ public sealed class ContractBoardExecutionAgentTests(StarMapFixture maps)
 			second.Additions.Select(addition => addition.Contract.Id));
 	}
 
-	[Fact]
-	public void Plan_LeadIntervalTick_AddsOneLeadWithoutChangingStandardTarget()
-	{
-		var map = maps.Fresh(42);
-		var config = new ContractBoardConfig
-		{
-			CadenceTicks = 1,
-			TtlTicks = 40,
-			Placement = new ContractPlacementConfig { TargetGeneratedCount = 3 },
-			Leads = new LeadGenerationConfig
-			{
-				IntervalTicks = 5,
-				SaleDurationTicks = 120,
-				SpaceMeetingChance = 1,
-			},
-		};
-
-		var action = PlanAtTick(map, tick: 5, generationEnabled: true, config);
-
-		Assert.NotNull(action);
-		Assert.Equal(3, StandardAdditions(action).Count);
-		var lead = Assert.Single(LeadAdditions(action));
-		Assert.Equal(45, lead.ExpiresAtTick);
-		var objective = Assert.IsType<BlackMarketSaleObjective>(lead.Contract.Objective);
-		Assert.Equal(120, objective.DurationTicks);
-		Assert.IsType<BlackMarketSpaceMeetingDestination>(objective.Destination);
-	}
-
-	[Fact]
-	public void Plan_ExistingLeadOccupancy_BlocksAnotherLead()
-	{
-		var map = maps.Fresh(42);
-		var existing = ContractFactory.Build(
-			map,
-			"existing-lead",
-			EContractKind.Lead,
-			new LeadCreateArgs(
-				ELeadKind.BlackMarketSale,
-				new ContractNarrative("Existing lead", "Already offered."),
-				300));
-		Assert.True(map.ContractRegistry.TryAdd(existing, expiresAtTick: 50));
-		var config = new ContractBoardConfig
-		{
-			CadenceTicks = 1,
-			Placement = new ContractPlacementConfig { TargetGeneratedCount = 0 },
-			Leads = new LeadGenerationConfig
-			{
-				IntervalTicks = 5,
-				MaxOccupancy = 1,
-			},
-		};
-
-		var action = PlanAtTick(map, tick: 5, generationEnabled: true, config);
-
-		Assert.NotNull(action);
-		Assert.Empty(action.Additions);
-	}
-
 	[Theory]
-	[InlineData(0, false)]
-	[InlineData(399, false)]
-	[InlineData(400, true)]
-	[InlineData(405, false)]
-	[InlineData(800, true)]
-	public void Plan_DefaultInterval_OffersLeadOnlyOnMultiplesOf400(int tick, bool expectLead)
+	[InlineData(400)]
+	[InlineData(800)]
+	public void Plan_DoesNotGenerateStandaloneLeads(int tick)
 	{
 		var map = maps.Fresh(42);
-		var config = new ContractBoardConfig
-		{
-			CadenceTicks = 1,
-			Placement = new ContractPlacementConfig { TargetGeneratedCount = 0 },
-		};
-
-		var action = PlanAtTick(map, tick, generationEnabled: true, config);
+		var action = PlanAtTick(map, tick, generationEnabled: true);
 
 		Assert.NotNull(action);
-		Assert.Equal(expectLead, LeadAdditions(action).Count == 1);
-	}
-
-	[Fact]
-	public void Plan_GeneratedLead_OffersOneSpecializedMerchant()
-	{
-		var map = maps.Fresh(42);
-		var config = new ContractBoardConfig
-		{
-			CadenceTicks = 1,
-			Placement = new ContractPlacementConfig { TargetGeneratedCount = 0 },
-			Leads = new LeadGenerationConfig { IntervalTicks = 5 },
-		};
-
-		var action = PlanAtTick(map, tick: 5, generationEnabled: true, config);
-
-		Assert.NotNull(action);
-		var objective = Assert.IsType<BlackMarketSaleObjective>(
-			Assert.Single(LeadAdditions(action)).Contract.Objective);
-		Assert.Contains(objective.MerchantSubtype, new[] { EMerchantSubtype.BlackMarket, EMerchantSubtype.Cores });
-		Assert.True(MerchantSubtypeStock.HasOffers(map, objective.MerchantSubtype));
-		Assert.Equal(objective.MerchantSubtype == EMerchantSubtype.Cores ? 8 : 0, objective.CoreOfferings.Count);
-	}
-
-	[Fact]
-	public void Plan_LeadGeneration_DoesNotPerturbStandardGeneration()
-	{
-		var withoutLead = maps.Fresh(73);
-		var withLead = maps.Fresh(73);
-		var disabledConfig = new ContractBoardConfig
-		{
-			CadenceTicks = 1,
-			Leads = new LeadGenerationConfig { IntervalTicks = 0 },
-		};
-		var enabledConfig = new ContractBoardConfig
-		{
-			CadenceTicks = 1,
-			Leads = new LeadGenerationConfig { IntervalTicks = 10 },
-		};
-
-		var disabled = PlanAtTick(withoutLead, tick: 10, generationEnabled: true, disabledConfig);
-		var enabled = PlanAtTick(withLead, tick: 10, generationEnabled: true, enabledConfig);
-
-		Assert.NotNull(disabled);
-		Assert.NotNull(enabled);
-		Assert.Equal(
-			StandardAdditions(disabled).Select(StandardSignature),
-			StandardAdditions(enabled).Select(StandardSignature));
-		Assert.Empty(LeadAdditions(disabled));
-		Assert.Single(LeadAdditions(enabled));
-	}
-
-	[Fact]
-	public void Reconcile_PendingLeadGetsDedicatedContactAwayFromSaleDestination()
-	{
-		var map = maps.Fresh(42);
-		var lead = ContractFactory.Build(
-			map,
-			"lead-contact",
-			EContractKind.Lead,
-			new LeadCreateArgs(
-				ELeadKind.BlackMarketSale,
-				new ContractNarrative("Quiet Opportunity", "A seller is available."),
-				300,
-				SpaceMeetingChance: 0));
-		Assert.True(map.ContractRegistry.TryAdd(lead, expiresAtTick: 100));
-
-		ReconcilePresentations(map);
-
-		var (poiId, assignment) = Assert.Single(LeadAssignments(map));
-		Assert.Equal(["lead-contact"], assignment.SourceIds);
-		Assert.Equal(EOperatorAssignmentPriority.Presentation, assignment.Priority);
-		var objective = Assert.IsType<BlackMarketSaleObjective>(lead.Objective);
-		var destination = Assert.IsType<BlackMarketFacilityDestination>(objective.Destination);
-		Assert.NotEqual(destination.PoiId, poiId);
-		var facility = map.GetPointOfInterest(poiId).GetFacility(assignment.FacilityId);
-		var facilityOperator = facility.Operators.Single(candidate =>
-			candidate.Name == assignment.OperatorName);
-		Assert.Equal(EFacilityOperatorRole.Dialog, facilityOperator.Role);
-		Assert.DoesNotContain(
-			ContractAssignments(map),
-			candidate => candidate.Assignment.SourceIds.Contains(lead.Id));
-	}
-
-	[Fact]
-	public void Reconcile_MultiplePendingLeadsNeverShareContact()
-	{
-		var map = maps.Fresh(42);
-		foreach (var contractId in new[] { "lead-a", "lead-b" })
-		{
-			var lead = ContractFactory.Build(
-				map,
-				contractId,
-				EContractKind.Lead,
-				new LeadCreateArgs(
-					ELeadKind.BlackMarketSale,
-					new ContractNarrative("Quiet Opportunity", "A seller is available."),
-					300,
-					SpaceMeetingChance: 0));
-			Assert.True(map.ContractRegistry.TryAdd(lead, expiresAtTick: 100));
-		}
-
-		ReconcilePresentations(map);
-
-		var assignments = LeadAssignments(map);
-		Assert.Equal(2, assignments.Count);
-		Assert.All(assignments, item => Assert.Single(item.Assignment.SourceIds));
-		Assert.Equal(
-			2,
-			assignments
-				.Select(item => (
-					item.PoiId,
-					item.Assignment.FacilityId,
-					item.Assignment.OperatorName))
-				.Distinct()
-				.Count());
-	}
-
-	[Fact]
-	public void Reconcile_LeadContactPlacementIsStable()
-	{
-		var map = maps.Fresh(42);
-		var lead = ContractFactory.Build(
-			map,
-			"lead-stable-contact",
-			EContractKind.Lead,
-			new LeadCreateArgs(
-				ELeadKind.BlackMarketSale,
-				new ContractNarrative("Quiet Opportunity", "A seller is available."),
-				300,
-				SpaceMeetingChance: 0));
-		Assert.True(map.ContractRegistry.TryAdd(lead, expiresAtTick: 100));
-		ReconcilePresentations(map);
-		var first = Assert.Single(LeadAssignments(map));
-
-		ReconcilePresentations(map);
-
-		var second = Assert.Single(LeadAssignments(map));
-		Assert.Equal(first.PoiId, second.PoiId);
-		Assert.Equal(first.Assignment.FacilityId, second.Assignment.FacilityId);
-		Assert.Equal(first.Assignment.OperatorName, second.Assignment.OperatorName);
-		Assert.Equal(first.Assignment.SourceIds, second.Assignment.SourceIds);
-	}
-
-	[Fact]
-	public void Reconcile_AcceptedFacilityLead_RedistributesDisplacedContract()
-	{
-		var map = maps.Fresh(42);
-		var standard = ContractFactory.Build(
-			map,
-			"displaced-contract",
-			EContractKind.Hunt,
-			CreateGeneratedHuntArgs(map));
-		Assert.True(map.ContractRegistry.TryAdd(standard, expiresAtTick: 100));
-		var lead = ContractFactory.Build(
-			map,
-			"merchant-takeover",
-			EContractKind.Lead,
-			new LeadCreateArgs(
-				ELeadKind.BlackMarketSale,
-				new ContractNarrative("Quiet Opportunity", "A seller is available."),
-				300,
-				SpaceMeetingChance: 0));
-		Assert.True(map.ContractRegistry.TryAdd(lead, expiresAtTick: 100));
-		var holderId = map.FleetRegistry.All.First().State.Id;
-		Assert.True(LeadContractActivation.TryBuildActiveStateOnAccept(
-			map,
-			lead,
-			holderId,
-			map.Timeline.Clock.Current,
-			out var preview));
-		var destination = Assert.IsType<BlackMarketFacilityDestination>(
-			Assert.IsType<BlackMarketSaleObjective>(lead.Objective).Destination);
-		var displacedOperator = preview.DestinationOperatorName!;
-		map.GetPointOfInterest(destination.PoiId).OperatorTemporaryRoles.Grant(
-			destination.FacilityId,
-			displacedOperator,
-			EFacilityOperatorRole.Contracts,
-			standard.Id);
-
-		CreateEngine(map).Commit(ContractActionTestContext.Accept(map, holderId, lead.Id));
-		ReconcilePresentations(map);
-
-		var reassigned = Assert.Single(
-			ContractAssignments(map),
-			item => item.Assignment.SourceIds.Contains(standard.Id));
-		Assert.NotEqual(
-			(destination.PoiId, destination.FacilityId, displacedOperator),
-			(reassigned.PoiId, reassigned.Assignment.FacilityId, reassigned.Assignment.OperatorName));
-		Assert.True(map.GetPointOfInterest(destination.PoiId).OperatorTemporaryRoles.TryGetAssignment(
-			destination.FacilityId,
-			displacedOperator,
-			out var merchant));
-		Assert.Equal(EFacilityOperatorRole.Merchant, merchant.Role);
+		Assert.DoesNotContain(action.Additions, addition =>
+			addition.Contract.Category == EContractCategory.Lead);
 	}
 
 	[Fact]
@@ -891,15 +695,6 @@ public sealed class ContractBoardExecutionAgentTests(StarMapFixture maps)
 			.Where(addition => addition.Contract.Category == EContractCategory.Standard)
 			.ToArray();
 
-	private static IReadOnlyList<ContractAddition> LeadAdditions(
-		MaintainContractBoardAction action) =>
-		action.Additions
-			.Where(addition => addition.Contract.Category == EContractCategory.Lead)
-			.ToArray();
-
-	private static string StandardSignature(ContractAddition addition) =>
-		$"{addition.Contract.Id}:{addition.Contract.Objective.GetType().Name}:{addition.ExpiresAtTick}";
-
 	private static (string PoiId, string FacilityId, string OperatorName) FirstEligibleOperator(
 		StarMap map) =>
 		EligibleOperators(map).First();
@@ -928,15 +723,6 @@ public sealed class ContractBoardExecutionAgentTests(StarMapFixture maps)
 		map.PointsOfInterest
 			.SelectMany(poi => poi.OperatorTemporaryRoles
 				.Assignments(EFacilityOperatorRole.Contracts)
-				.Select(assignment => (poi.Id, assignment)))
-			.ToArray();
-
-	private static IReadOnlyList<(
-		string PoiId,
-		FacilityOperatorTemporaryRoles.Assignment Assignment)> LeadAssignments(StarMap map) =>
-		map.PointsOfInterest
-			.SelectMany(poi => poi.OperatorTemporaryRoles
-				.Assignments(EFacilityOperatorRole.LeadContact)
 				.Select(assignment => (poi.Id, assignment)))
 			.ToArray();
 

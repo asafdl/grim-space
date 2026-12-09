@@ -1,5 +1,6 @@
 using GrimSpace.Math;
 using GrimSpace.World.StarSystem.Encounter;
+using GrimSpace.World.StarSystem.Merchants;
 using GrimSpace.World.StarSystem.Resources;
 
 namespace GrimSpace.World.StarSystem.Contracts;
@@ -39,6 +40,18 @@ public static class ContractRewardCalculator
 		return new ContractTerms(ResourceBundle.Create(
 			(ResourceId.Credits, credits),
 			(ResourceId.IndustrialCore, cores)));
+	}
+
+	internal static ContractTerms WithLeadReward(ContractTerms terms, EMerchantSubtype? leadReward)
+	{
+		ArgumentNullException.ThrowIfNull(terms);
+		if (leadReward is null)
+			return terms;
+
+		var payment = ResourceBundle.Create(terms.Payment.ToDictionary(
+			entry => entry.Key,
+			entry => entry.Key == ResourceId.Credits ? entry.Value / 2 : entry.Value));
+		return new ContractTerms(payment, leadReward);
 	}
 
 	private static int BaseCredits(EContractKind kind) =>

@@ -17,7 +17,6 @@ public partial class FacilityFacadeCallout : Control
 		HudPalettes.WithAlpha(HudPalettes.PurpleRed.Highlight, 0.95f);
 
 	private const string ContractIndicatorPath = "res://assets/ui/map/contract-offer-icon.svg";
-	private const string LeadIndicatorPath = "res://assets/ui/map/lead-contact-icon.svg";
 	private const string DeliveryIndicatorPath = "res://assets/ui/map/delivery-target-icon.png";
 	private static readonly Color DeliveryIndicatorTint = new(0x4a / 255f, 0xd5 / 255f, 0xf0 / 255f);
 	private const float RoleIndicatorSize = 32f;
@@ -29,10 +28,8 @@ public partial class FacilityFacadeCallout : Control
 
 	private readonly Button _button;
 	private readonly TextureRect _contractIndicator;
-	private readonly TextureRect _leadIndicator;
 	private readonly TextureRect _deliveryIndicator;
 	private bool _contractIndicatorEnabled;
-	private bool _leadIndicatorEnabled;
 	private bool _deliveryIndicatorEnabled;
 	private Vector2 _pinStart;
 	private Vector2 _pinEnd;
@@ -53,18 +50,13 @@ public partial class FacilityFacadeCallout : Control
 		};
 		AddChild(_button);
 		_contractIndicator = CreateRoleIndicator(ContractIndicatorPath);
-		_leadIndicator = CreateRoleIndicator(LeadIndicatorPath);
 		_deliveryIndicator = CreateRoleIndicator(DeliveryIndicatorPath, DeliveryIndicatorTint);
 		AddChild(_contractIndicator);
-		AddChild(_leadIndicator);
 		AddChild(_deliveryIndicator);
 	}
 
 	public void SetContractIndicatorVisible(bool visible) =>
 		_contractIndicatorEnabled = visible;
-
-	public void SetLeadIndicatorVisible(bool visible) =>
-		_leadIndicatorEnabled = visible;
 
 	public void SetDeliveryIndicatorVisible(bool visible) =>
 		_deliveryIndicatorEnabled = visible;
@@ -95,7 +87,6 @@ public partial class FacilityFacadeCallout : Control
 			_pinVisible = false;
 			_button.Visible = false;
 			_contractIndicator.Visible = false;
-			_leadIndicator.Visible = false;
 			_deliveryIndicator.Visible = false;
 			QueueRedraw();
 			return;
@@ -113,7 +104,6 @@ public partial class FacilityFacadeCallout : Control
 		_button.Visible = true;
 		LayoutRoleIndicators(position, size);
 		_contractIndicator.Visible = _contractIndicatorEnabled;
-		_leadIndicator.Visible = _leadIndicatorEnabled;
 		_deliveryIndicator.Visible = _deliveryIndicatorEnabled;
 
 		_pinStart = anchorScreen;
@@ -133,11 +123,9 @@ public partial class FacilityFacadeCallout : Control
 
 	private void LayoutRoleIndicators(Vector2 buttonPosition, Vector2 buttonSize)
 	{
-		var shown = new List<TextureRect>(3);
+		var shown = new List<TextureRect>(2);
 		if (_contractIndicatorEnabled)
 			shown.Add(_contractIndicator);
-		if (_leadIndicatorEnabled)
-			shown.Add(_leadIndicator);
 		if (_deliveryIndicatorEnabled)
 			shown.Add(_deliveryIndicator);
 

@@ -61,7 +61,7 @@ public sealed class BlackMarketMeetingContactTests
 				SpaceMeetingChance: 1));
 		Assert.True(map.ContractRegistry.TryAdd(contract));
 		var engine = new Engine<StarMap, ActorRuntime>(map, new ActorRuntimes<ActorRuntime>());
-		engine.Commit(ContractActionTestContext.Accept(engine.World, RunState.PlayerFleetUnitId, contract.Id));
+		ContractActionTestContext.ActivateSale(engine.World, RunState.PlayerFleetUnitId, contract.Id);
 		var meeting = (BlackMarketSpaceMeetingDestination)
 			((BlackMarketSaleObjective)contract.Objective).Destination;
 		new SetTravelTargetEffect(

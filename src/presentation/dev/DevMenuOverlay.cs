@@ -16,8 +16,6 @@ public sealed partial class DevMenuOverlay : Control
 	private Action? _bumpDanger;
 	private Func<bool>? _canRevealAllUnits;
 	private Action? _revealAllUnits;
-	private Func<bool>? _canSpawnBlackMarketLead;
-	private Action? _spawnBlackMarketLead;
 	private Func<bool>? _canGrantMaxPilotExperience;
 	private Action? _grantMaxPilotExperience;
 
@@ -78,12 +76,6 @@ public sealed partial class DevMenuOverlay : Control
 				OnRevealAllUnits,
 				_canRevealAllUnits()));
 
-		if (_spawnBlackMarketLead is not null)
-			items.AddChild(HudWidgets.CreateModalMenuButton(
-				"Generate Random BM Lead",
-				OnSpawnBlackMarketLead,
-				_canSpawnBlackMarketLead?.Invoke() == true));
-
 		if (_canGrantMaxPilotExperience is not null)
 			items.AddChild(HudWidgets.CreateModalMenuButton(
 				"Grant Full Pilot XP",
@@ -141,22 +133,16 @@ public sealed partial class DevMenuOverlay : Control
 
 	public void SetMapActions(
 		Func<bool> canRevealAllUnits,
-		Action revealAllUnits,
-		Func<bool>? canSpawnBlackMarketLead = null,
-		Action? spawnBlackMarketLead = null)
+		Action revealAllUnits)
 	{
 		_canRevealAllUnits = canRevealAllUnits;
 		_revealAllUnits = revealAllUnits;
-		_canSpawnBlackMarketLead = canSpawnBlackMarketLead;
-		_spawnBlackMarketLead = spawnBlackMarketLead;
 	}
 
 	public void ClearMapActions()
 	{
 		_canRevealAllUnits = null;
 		_revealAllUnits = null;
-		_canSpawnBlackMarketLead = null;
-		_spawnBlackMarketLead = null;
 	}
 
 	private void OnStartBattle() => StartBattleRequested?.Invoke();
@@ -189,12 +175,6 @@ public sealed partial class DevMenuOverlay : Control
 	{
 		Close();
 		_revealAllUnits?.Invoke();
-	}
-
-	private void OnSpawnBlackMarketLead()
-	{
-		Close();
-		_spawnBlackMarketLead?.Invoke();
 	}
 
 	private void OnGrantMaxPilotExperience()

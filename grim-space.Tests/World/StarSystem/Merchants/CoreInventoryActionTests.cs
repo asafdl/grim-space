@@ -123,7 +123,7 @@ public sealed class CoreInventoryActionTests(StarMapFixture maps)
 		Assert.Equal(100, inventory.StashCoresOwnedBy(actor).Count);
 		var contract = CoreMerchantStockTests.BuildLead(engine.World, "cap-sale");
 		Assert.True(engine.World.ContractRegistry.TryAdd(contract));
-		engine.Commit(ContractActionTestContext.Accept(engine.World, actor, contract.Id));
+		ContractActionTestContext.ActivateSale(engine.World, actor, contract.Id);
 		Assert.True(engine.World.PlayerResources.TryApply(ResourceBundle.Create(
 			(ResourceId.Credits, 10_000), (ResourceId.ScrapAlloy, 10_000), (ResourceId.IndustrialCore, 100))));
 		var offer = CoreMerchantStock.AvailableFor(engine.World, new LeadSaleMerchantEndpoint(contract.Id))[0];

@@ -10,6 +10,7 @@ using GrimSpace.World.StarSystem.Landmarks;
 using GrimSpace.World.StarSystem.Contracts.Generation;
 using GrimSpace.World.StarSystem.Encounter;
 using GrimSpace.World.StarSystem.Ids;
+using GrimSpace.World.StarSystem.Merchants;
 using GrimSpace.World.StarSystem.Poi;
 using GrimSpace.World.StarSystem.Runtime;
 
@@ -40,7 +41,6 @@ public sealed class ContractBoardExecutionAgent : ExecutionAgent<StarMap, ActorR
 		ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_config.ContractGiverLeaseTicks);
 		ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_config.ContractOperatorVisitPauseTicks);
 		ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_config.PreferredContractsPerGiver);
-		ValidateLeadGenerationConfig(_config.Leads);
 		_placement = new ContractPlacement(_config.Placement);
 		_narrativePicker = new ContractNarrativePicker(_config.Narrative);
 	}
@@ -77,11 +77,6 @@ public sealed class ContractBoardExecutionAgent : ExecutionAgent<StarMap, ActorR
 				&& contract.IsStoryObjective)
 			.Select(contract => contract.Id)
 			.ToHashSet(StringComparer.Ordinal);
-		var pendingLeadIds = map.ContractRegistry.Pending
-			.Where(contract => contract.Category == EContractCategory.Lead)
-			.Select(contract => contract.Id)
-			.ToHashSet(StringComparer.Ordinal);
-
 		foreach (var poi in map.PointsOfInterest)
 		{
 			poi.OperatorTemporaryRoles.PruneExpiredContractPlacementPauses(tick);
@@ -89,9 +84,6 @@ public sealed class ContractBoardExecutionAgent : ExecutionAgent<StarMap, ActorR
 			poi.OperatorTemporaryRoles.PruneSources(
 				EFacilityOperatorRole.StoryContact,
 				pendingStoryIds);
-			poi.OperatorTemporaryRoles.PruneSources(
-				EFacilityOperatorRole.LeadContact,
-				pendingLeadIds);
 		}
 
 		var assignedIds = new HashSet<string>(StringComparer.Ordinal);
@@ -158,7 +150,6 @@ public sealed class ContractBoardExecutionAgent : ExecutionAgent<StarMap, ActorR
 			assignedIds.Add(contractId);
 		}
 
-		ReconcileLeadContacts(map, tick, pendingLeadIds);
 	}
 
 	public bool TryPauseContractPresentation(
@@ -189,9 +180,7 @@ public sealed class ContractBoardExecutionAgent : ExecutionAgent<StarMap, ActorR
 			facilityId,
 			facilityOperator.Name,
 			out var role);
-		if (hasTemporaryRole
-			&& role is EFacilityOperatorRole.StoryContact
-				or EFacilityOperatorRole.LeadContact)
+		if (hasTemporaryRole && role == EFacilityOperatorRole.StoryContact)
 			return true;
 
 		if ((!hasTemporaryRole || role != EFacilityOperatorRole.Contracts)
@@ -225,6 +214,7 @@ public sealed class ContractBoardExecutionAgent : ExecutionAgent<StarMap, ActorR
 			.Where(item => !IsPlacementPaused(map, item.Location, tick))
 			.Where(item => item.Assignment.SourceIds.Count < _config.PreferredContractsPerGiver)
 			.Where(item => !IsIllegalDeliveryOffer(delivery, item.Location))
+			.Where(item => !HasMatchingLeadReward(map, contract, item.Assignment))
 			.ToArray();
 		if (viable.Length > 0)
 		{
@@ -250,6 +240,7 @@ public sealed class ContractBoardExecutionAgent : ExecutionAgent<StarMap, ActorR
 			.Where(item => IsActiveContractOperator(map, item.Location))
 			.Where(item => !IsPlacementPaused(map, item.Location, tick))
 			.Where(item => !IsIllegalDeliveryOffer(delivery, item.Location))
+			.Where(item => !HasMatchingLeadReward(map, contract, item.Assignment))
 			.ToArray();
 		if (fallback.Length == 0)
 			return null;
@@ -263,85 +254,6 @@ public sealed class ContractBoardExecutionAgent : ExecutionAgent<StarMap, ActorR
 			$"[contracts] warning: no idle NPC available; renewing contract operator " +
 			$"'{reused.Location.OperatorName}' at '{reused.Location.PoiId}'.");
 		return new ContractOperatorTarget(reused.Location, false, true);
-	}
-
-	private void ReconcileLeadContacts(
-		StarMap map,
-		int tick,
-		IReadOnlySet<string> pendingLeadIds)
-	{
-		var assignedIds = new HashSet<string>(StringComparer.Ordinal);
-		foreach (var (location, assignment) in ListRoleOperators(
-			map,
-			EFacilityOperatorRole.LeadContact))
-		{
-			var locationEligible = IsEligibleLeadContactOperator(map, location);
-			foreach (var contractId in assignment.SourceIds)
-			{
-				if (locationEligible && assignedIds.Add(contractId))
-				{
-					locationEligible = false;
-					continue;
-				}
-
-				map.GetPointOfInterest(location.PoiId).OperatorTemporaryRoles.RevokeSource(
-					location.FacilityId,
-					location.OperatorName,
-					contractId);
-			}
-		}
-
-		foreach (var contractId in pendingLeadIds
-			.Where(contractId => !assignedIds.Contains(contractId))
-			.Order(StringComparer.Ordinal))
-		{
-			if (!map.ContractRegistry.TryGet(contractId, out var contract))
-				continue;
-
-			var target = FindAvailableLeadContact(map, tick, contract);
-			if (target is null)
-			{
-				GameLog.Log(
-					$"[contracts] unable to present pending lead '{contractId}': no available dialog operator.");
-				continue;
-			}
-
-			map.GetPointOfInterest(target.Location.PoiId).OperatorTemporaryRoles.Grant(
-				target.Location.FacilityId,
-				target.Location.OperatorName,
-				EFacilityOperatorRole.LeadContact,
-				contractId);
-			assignedIds.Add(contractId);
-		}
-	}
-
-	private static OperatorCandidate? FindAvailableLeadContact(
-		StarMap map,
-		int tick,
-		Contract contract)
-	{
-		var eligible = ListOperators(map)
-			.Where(candidate => candidate.Operator.Role == EFacilityOperatorRole.Dialog)
-			.Where(candidate => !HasAnyTemporaryAssignment(map, candidate.Location))
-			.Where(candidate => !IsPlacementPaused(map, candidate.Location, tick))
-			.ToArray();
-		if (eligible.Length == 0)
-			return null;
-
-		var destinationPoiId = (contract.Objective as BlackMarketSaleObjective)?.Destination
-			is BlackMarketFacilityDestination facilityDestination
-				? facilityDestination.PoiId
-				: null;
-		var preferred = destinationPoiId is null
-			? eligible
-			: eligible
-				.Where(candidate => !string.Equals(
-					candidate.Location.PoiId,
-					destinationPoiId,
-					StringComparison.Ordinal))
-				.ToArray();
-		var candidates = preferred.Length > 0 ? preferred : eligible;
-		return Pick(candidates, map.Seed, tick, contract.Id, "lead-contact-operator");
 	}
 
 	private static IReadOnlyList<(
@@ -376,21 +288,6 @@ public sealed class ContractBoardExecutionAgent : ExecutionAgent<StarMap, ActorR
 			location.OperatorName,
 			out _);
 
-	private static bool HasAnyTemporaryAssignment(StarMap map, OperatorLocation location) =>
-		map.GetPointOfInterest(location.PoiId).OperatorTemporaryRoles.HasAssignment(
-			location.FacilityId,
-			location.OperatorName);
-
-	private static bool IsEligibleLeadContactOperator(StarMap map, OperatorLocation location)
-	{
-		var poi = map.GetPointOfInterest(location.PoiId);
-		var facility = poi.Facilities.FirstOrDefault(candidate =>
-			string.Equals(candidate.Id, location.FacilityId, StringComparison.Ordinal));
-		return facility?.Operators.Any(candidate =>
-			string.Equals(candidate.Name, location.OperatorName, StringComparison.Ordinal)
-			&& candidate.Role == EFacilityOperatorRole.Dialog) == true;
-	}
-
 	private static bool IsActiveContractOperator(StarMap map, OperatorLocation location) =>
 		map.GetPointOfInterest(location.PoiId).OperatorTemporaryRoles.TryGetRole(
 			location.FacilityId,
@@ -406,6 +303,15 @@ public sealed class ContractBoardExecutionAgent : ExecutionAgent<StarMap, ActorR
 			location.FacilityId,
 			location.OperatorName,
 			tick);
+
+	private static bool HasMatchingLeadReward(
+		StarMap map,
+		Contract contract,
+		FacilityOperatorTemporaryRoles.Assignment assignment) =>
+		contract.Terms.LeadReward is { } reward
+		&& assignment.SourceIds.Any(id =>
+			map.ContractRegistry.TryGet(id, out var existing)
+			&& existing.Terms.LeadReward == reward);
 
 	private static bool IsIllegalDeliveryOffer(
 		StarMap map,
@@ -466,19 +372,11 @@ public sealed class ContractBoardExecutionAgent : ExecutionAgent<StarMap, ActorR
 			}
 		}
 
-		if (_generationEnabled()
-			&& IsLeadTick(tick)
-			&& TryBuildLeadAddition(map, tick, additions, out var leadAddition))
-			additions.Add(leadAddition);
-
 		return new MaintainContractBoardAction(StarSystemActorIds.Contracts, tick, additions);
 	}
 
 	private bool IsCadenceTick(int tick) =>
 		_config.CadenceTicks > 0 && tick % _config.CadenceTicks == 0;
-
-	private bool IsLeadTick(int tick) =>
-		_config.Leads.IntervalTicks > 0 && tick > 0 && tick % _config.Leads.IntervalTicks == 0;
 
 	private int SlotsToFill(StarMap map)
 	{
@@ -521,38 +419,23 @@ public sealed class ContractBoardExecutionAgent : ExecutionAgent<StarMap, ActorR
 			out var contract))
 			return false;
 
+		contract = contract with
+		{
+			Terms = ContractRewardCalculator.WithLeadReward(
+				contract.Terms, RollLeadReward(map.Seed, contractId)),
+		};
 		addition = new ContractAddition(contract, tick + _config.TtlTicks);
 		return true;
 	}
 
-	private bool TryBuildLeadAddition(
-		StarMap map,
-		int tick,
-		IReadOnlyList<ContractAddition> queued,
-		out ContractAddition addition)
+	internal static EMerchantSubtype? RollLeadReward(int mapSeed, string contractId)
 	{
-		addition = default!;
-		var queuedLeadCount = queued.Count(candidate =>
-			candidate.Contract.Category == EContractCategory.Lead);
-		if (map.ContractRegistry.CountLeadOccupancy(tick) + queuedLeadCount
-			>= _config.Leads.MaxOccupancy)
-			return false;
+		var random = new StableRandom(
+			StableSeedMixer.From(mapSeed).Add(contractId).Add("contract-lead-reward").Value);
+		if (random.NextDouble() >= 0.3)
+			return null;
 
-		var kind = PickLeadKind(map.Seed, tick, _config.Leads.KindWeights);
-		var contractId = LeadContractIdFor(map, tick);
-		if (!ContractFactory.TryBuildLead(
-			map,
-			contractId,
-			new LeadCreateArgs(
-				kind,
-				_narrativePicker.Pick(map, EContractKind.Lead, tick, slotIndex: 0),
-				_config.Leads.SaleDurationTicks,
-				_config.Leads.SpaceMeetingChance),
-			out var contract))
-			return false;
-
-		addition = new ContractAddition(contract, tick + _config.TtlTicks);
-		return true;
+		return random.NextDouble() < 0.5 ? EMerchantSubtype.BlackMarket : EMerchantSubtype.Cores;
 	}
 
 	private static bool CanRegisterAfterPriorAdditions(
@@ -577,69 +460,6 @@ public sealed class ContractBoardExecutionAgent : ExecutionAgent<StarMap, ActorR
 
 	private static string ContractIdFor(StarMap map, int tick, int slot) =>
 		$"contract-gen-{StableSeedMixer.From(map.Seed).Add(tick).Add(slot).Add("contract-id").Value:x}";
-
-	private static string LeadContractIdFor(StarMap map, int tick) =>
-		$"lead-gen-{StableSeedMixer.From(map.Seed).Add(tick).Add("lead-contract-id").Value:x}";
-
-	private static ELeadKind PickLeadKind(
-		int mapSeed,
-		int tick,
-		IReadOnlyDictionary<ELeadKind, float> weights)
-	{
-		var candidates = Enum.GetValues<ELeadKind>()
-			.Select(kind => (Kind: kind, Weight: weights.GetValueOrDefault(kind)))
-			.Where(candidate => candidate.Weight > 0)
-			.ToArray();
-		var totalWeight = candidates.Sum(candidate => candidate.Weight);
-		var random = new StableRandom(
-			StableSeedMixer.From(mapSeed)
-				.Add(tick)
-				.Add("lead-kind")
-				.Value);
-		var roll = random.NextDouble() * totalWeight;
-		var cumulative = 0.0;
-		foreach (var candidate in candidates)
-		{
-			cumulative += candidate.Weight;
-			if (roll < cumulative)
-				return candidate.Kind;
-		}
-
-		return candidates[^1].Kind;
-	}
-
-	private static void ValidateLeadGenerationConfig(LeadGenerationConfig config)
-	{
-		ArgumentNullException.ThrowIfNull(config);
-		if (!double.IsFinite(config.SpaceMeetingChance)
-			|| config.SpaceMeetingChance is < 0 or > 1)
-			throw new ArgumentOutOfRangeException(
-				nameof(config),
-				config.SpaceMeetingChance,
-				"Lead space meeting chance must be between zero and one.");
-		ArgumentOutOfRangeException.ThrowIfNegative(config.MaxOccupancy);
-		ArgumentOutOfRangeException.ThrowIfNegative(config.IntervalTicks);
-		ArgumentOutOfRangeException.ThrowIfNegativeOrZero(config.SaleDurationTicks);
-		ArgumentNullException.ThrowIfNull(config.KindWeights);
-
-		foreach (var (kind, weight) in config.KindWeights)
-		{
-			if (!Enum.IsDefined(kind))
-				throw new ArgumentOutOfRangeException(nameof(config), kind, null);
-			if (!float.IsFinite(weight) || weight < 0)
-				throw new ArgumentOutOfRangeException(
-					nameof(config),
-					weight,
-					"Lead kind weights must be finite and non-negative.");
-		}
-
-		if (config.IntervalTicks > 0
-			&& config.MaxOccupancy > 0
-			&& !config.KindWeights.Any(entry => entry.Value > 0))
-			throw new ArgumentException(
-				"At least one lead kind must have a positive generation weight.",
-				nameof(config));
-	}
 
 	private bool TryBuildContract(
 		StarMap map,

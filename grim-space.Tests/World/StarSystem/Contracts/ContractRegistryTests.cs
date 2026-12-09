@@ -130,60 +130,6 @@ public sealed class ContractRegistryTests(StarMapFixture maps)
 	}
 
 	[Fact]
-	public void LeadOccupancy_IncludesPendingAndActiveSalesBeforeDeadline()
-	{
-		var map = maps.Fresh(42);
-		var registry = map.ContractRegistry;
-		var lead = CreateLead("lead-occupancy");
-		Assert.True(registry.TryAdd(lead, expiresAtTick: 50));
-		Assert.Equal(1, registry.CountLeadOccupancy(currentTick: 10));
-		Assert.Equal(0, registry.CountStandardBoardOccupancy());
-
-		Assert.True(registry.Activate(new LeadContractState(
-			lead.Id,
-			EContractStatus.Active,
-			AcceptedAtTick: 20,
-			map.FleetRegistry.Ids.First(),
-			"Quartermaster",
-			DeadlineTick: 100)));
-		Assert.Equal(1, registry.CountLeadOccupancy(currentTick: 99));
-		Assert.Equal(0, registry.CountStandardBoardOccupancy());
-
-		registry.Complete(lead.Id);
-		Assert.Equal(0, registry.CountLeadOccupancy(currentTick: 99));
-		Assert.Equal(0, registry.CountLeadOccupancy(currentTick: 100));
-	}
-
-	[Fact]
-	public void LeadOccupancy_ExcludesRejectedAndFailedLeads()
-	{
-		var map = maps.Fresh(42);
-		var registry = map.ContractRegistry;
-		var holderUnitId = map.FleetRegistry.Ids.First();
-		var rejected = CreateLead("lead-rejected");
-		var failed = CreateLead("lead-failed");
-		Assert.True(registry.TryAdd(rejected));
-		Assert.True(registry.TryAdd(failed));
-		Assert.True(registry.Activate(new LeadContractState(
-			rejected.Id,
-			EContractStatus.Rejected,
-			null,
-			null,
-			"Quartermaster",
-			DeadlineTick: 100)));
-		Assert.True(registry.Activate(new LeadContractState(
-			failed.Id,
-			EContractStatus.Active,
-			AcceptedAtTick: 20,
-			holderUnitId,
-			"Quartermaster",
-			DeadlineTick: 100)));
-		registry.Fail(failed.Id);
-
-		Assert.Equal(0, registry.CountLeadOccupancy(currentTick: 30));
-	}
-
-	[Fact]
 	public void CountCompleted_ExcludesCompletedLeadSales()
 	{
 		var map = maps.Fresh(42);
@@ -218,7 +164,6 @@ public sealed class ContractRegistryTests(StarMapFixture maps)
 		Assert.True(registry.TryAdd(CreateLead("lead-outside-standard-cap")));
 		Assert.False(registry.TryAdd(standard));
 		Assert.Equal(1, registry.CountPendingStandard());
-		Assert.Equal(1, registry.CountLeadOccupancy(currentTick: 0));
 	}
 
 	[Fact]

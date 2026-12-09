@@ -8,7 +8,6 @@ public partial class FacilityOperatorButtonView : TextureButton
 {
 	private const string HaloShaderPath = "res://assets/shaders/service_button_halo.gdshader";
 	private const string ContractIndicatorPath = "res://assets/ui/map/contract-offer-icon.svg";
-	private const string LeadIndicatorPath = "res://assets/ui/map/lead-contact-icon.svg";
 	private const string HealingStationIndicatorPath = "res://assets/ui/map/healing-station-icon.svg";
 	private const string DeliveryIndicatorPath = "res://assets/ui/map/delivery-target-icon.png";
 	private static readonly Color DeliveryIndicatorTint = new(0x4a / 255f, 0xd5 / 255f, 0xf0 / 255f);
@@ -16,7 +15,6 @@ public partial class FacilityOperatorButtonView : TextureButton
 	private const int IndicatorGapPx = 4;
 	private ShaderMaterial _haloMaterial = null!;
 	private Texture2D _contractIndicatorTexture = null!;
-	private Texture2D _leadIndicatorTexture = null!;
 	private Texture2D _healingStationIndicatorTexture = null!;
 	private Texture2D _deliveryIndicatorTexture = null!;
 	private TextureRect _roleIndicator = null!;
@@ -47,7 +45,6 @@ public partial class FacilityOperatorButtonView : TextureButton
 		};
 		Material = _haloMaterial;
 		_contractIndicatorTexture = SvgIconLoader.LoadRaw(ContractIndicatorPath, IndicatorPx);
-		_leadIndicatorTexture = SvgIconLoader.LoadRaw(LeadIndicatorPath, IndicatorPx);
 		_healingStationIndicatorTexture = SvgIconLoader.LoadRaw(
 			HealingStationIndicatorPath,
 			IndicatorPx);
@@ -108,7 +105,6 @@ public partial class FacilityOperatorButtonView : TextureButton
 		_roleIndicator.Texture = indicator switch
 		{
 			EOperatorRoleIndicator.Contract => _contractIndicatorTexture,
-			EOperatorRoleIndicator.Lead => _leadIndicatorTexture,
 			EOperatorRoleIndicator.HealingStation => _healingStationIndicatorTexture,
 			EOperatorRoleIndicator.Delivery => _deliveryIndicatorTexture,
 			_ => null,

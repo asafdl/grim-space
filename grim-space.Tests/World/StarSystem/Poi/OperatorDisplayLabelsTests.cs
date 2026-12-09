@@ -9,7 +9,6 @@ public sealed class OperatorDisplayLabelsTests
 	[Theory]
 	[InlineData(EFacilityOperatorRole.Contracts, "Contracts")]
 	[InlineData(EFacilityOperatorRole.StoryContact, "Story Contract")]
-	[InlineData(EFacilityOperatorRole.LeadContact, "Lead")]
 	[InlineData(EFacilityOperatorRole.DeliveryTurnIn, "Delivery")]
 	public void Role_LabelsVisibleTemporaryRoles(EFacilityOperatorRole role, string expected)
 	{
@@ -19,7 +18,6 @@ public sealed class OperatorDisplayLabelsTests
 	[Theory]
 	[InlineData(EFacilityOperatorRole.Contracts, EOperatorRoleIndicator.Contract)]
 	[InlineData(EFacilityOperatorRole.StoryContact, EOperatorRoleIndicator.Contract)]
-	[InlineData(EFacilityOperatorRole.LeadContact, EOperatorRoleIndicator.Lead)]
 	[InlineData(EFacilityOperatorRole.HealingStation, EOperatorRoleIndicator.HealingStation)]
 	[InlineData(EFacilityOperatorRole.DeliveryTurnIn, EOperatorRoleIndicator.Delivery)]
 	[InlineData(EFacilityOperatorRole.Dialog, EOperatorRoleIndicator.None)]

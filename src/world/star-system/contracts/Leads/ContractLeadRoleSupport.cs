@@ -21,7 +21,6 @@ internal static class ContractLeadRoleSupport
 				$"Lead contract '{lead.ContractId}' is missing a black-market sale objective.");
 		}
 
-		RevokeLeadPresentation(world, lead.ContractId);
 		switch (sale.Destination)
 		{
 			case BlackMarketFacilityDestination facility:
@@ -58,12 +57,6 @@ internal static class ContractLeadRoleSupport
 			holder.State.TravelTarget = TravelTarget.None;
 	}
 
-	private static void RevokeLeadPresentation(StarMap world, string contractId)
-	{
-		foreach (var poi in world.PointsOfInterest)
-			poi.OperatorTemporaryRoles.RevokeBySource(contractId);
-	}
-
 	private static void MaterializeFacilitySale(
 		StarMap world,
 		BlackMarketSaleObjective sale,
@@ -77,25 +70,7 @@ internal static class ContractLeadRoleSupport
 		}
 
 		var poi = world.GetPointOfInterest(destination.PoiId);
-		var roles = poi.OperatorTemporaryRoles;
-		foreach (var role in new[]
-		{
-			EFacilityOperatorRole.Contracts,
-			EFacilityOperatorRole.LeadContact,
-		})
-		{
-			foreach (var sourceId in roles.AssignmentsIncludingSuspended(role)
-				.Where(assignment =>
-					assignment.FacilityId == destination.FacilityId
-					&& assignment.OperatorName == operatorName)
-				.SelectMany(assignment => assignment.SourceIds)
-				.ToArray())
-			{
-				roles.RevokeSource(destination.FacilityId, operatorName, sourceId);
-			}
-		}
-
-		roles.Grant(
+		poi.OperatorTemporaryRoles.Grant(
 			destination.FacilityId,
 			operatorName,
 			new OperatorInteraction(EFacilityOperatorRole.Merchant, sale.MerchantSubtype),

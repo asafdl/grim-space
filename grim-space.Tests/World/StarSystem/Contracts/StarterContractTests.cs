@@ -3,6 +3,7 @@ using GrimSpace.World.StarSystem;
 using GrimSpace.World.StarSystem.Areas;
 using GrimSpace.World.StarSystem.Contracts;
 using GrimSpace.World.StarSystem.Contracts.Objectives;
+using GrimSpace.World.StarSystem.Merchants;
 using GrimSpace.World.StarSystem.Resources;
 using GrimSpace.Tests.World.StarSystem;
 
@@ -11,6 +12,31 @@ namespace GrimSpace.Tests.World.StarSystem.Contracts;
 [StarSystemTestSuite]
 public sealed class StarterContractTests(StarMapFixture maps)
 {
+	[Fact]
+	public void DetailsBody_LeadRewardsAddDistinctDescriptions()
+	{
+		var map = maps.Fresh(42);
+		TutorialBeatContracts.OfferBeatA(map);
+		var contract = Assert.Single(map.ContractRegistry.Pending);
+		var baseline = ContractDisplay.DetailsBody(contract, map, includeThreatAssessment: false);
+		var pilot = contract with
+		{
+			Terms = contract.Terms with { LeadReward = EMerchantSubtype.BlackMarket },
+		};
+		var items = contract with
+		{
+			Terms = contract.Terms with { LeadReward = EMerchantSubtype.Cores },
+		};
+
+		var pilotDetails = ContractDisplay.DetailsBody(pilot, map, includeThreatAssessment: false);
+		var itemDetails = ContractDisplay.DetailsBody(items, map, includeThreatAssessment: false);
+		Assert.StartsWith(baseline, pilotDetails);
+		Assert.StartsWith(baseline, itemDetails);
+		Assert.NotEqual(baseline, pilotDetails);
+		Assert.NotEqual(baseline, itemDetails);
+		Assert.NotEqual(pilotDetails, itemDetails);
+	}
+
 	[Fact]
 	public void BeatAHunt_OfferedContractHasValidShape()
 	{

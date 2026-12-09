@@ -293,9 +293,7 @@ public sealed class FacilityOperatorTemporaryRoles
 	internal IReadOnlyList<SnapshotEntry> Snapshot() =>
 		_assignments
 			.SelectMany(pair => pair.Value
-				.Where(entry => entry.Interaction.Role is not (
-					EFacilityOperatorRole.Contracts
-						or EFacilityOperatorRole.LeadContact))
+				.Where(entry => entry.Interaction.Role != EFacilityOperatorRole.Contracts)
 				.SelectMany(entry => entry.SourceIds.Select(sourceId => new SnapshotEntry(
 					pair.Key.FacilityId,
 					pair.Key.OperatorName,
@@ -312,8 +310,7 @@ public sealed class FacilityOperatorTemporaryRoles
 		var assignments = new FacilityOperatorTemporaryRoles();
 		foreach (var entry in entries)
 		{
-			if (entry.Role is EFacilityOperatorRole.Contracts
-				or EFacilityOperatorRole.LeadContact)
+			if (entry.Role == EFacilityOperatorRole.Contracts)
 				continue;
 			assignments.Grant(
 				entry.FacilityId,
@@ -341,9 +338,7 @@ public sealed class FacilityOperatorTemporaryRoles
 		role switch
 		{
 			EFacilityOperatorRole.Merchant => EOperatorAssignmentPriority.Merchant,
-			EFacilityOperatorRole.Contracts
-				or EFacilityOperatorRole.StoryContact
-				or EFacilityOperatorRole.LeadContact =>
+			EFacilityOperatorRole.Contracts or EFacilityOperatorRole.StoryContact =>
 				EOperatorAssignmentPriority.Presentation,
 			EFacilityOperatorRole.DeliveryTurnIn => EOperatorAssignmentPriority.Critical,
 			_ => throw new ArgumentException(

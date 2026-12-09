@@ -10,7 +10,6 @@ namespace GrimSpace.World.StarSystem.Presentation.Map;
 public sealed partial class PoiContractOverlay : Control
 {
 	private const string ContractBadgePath = "res://assets/ui/map/contract-offer-icon.svg";
-	private const string LeadBadgePath = "res://assets/ui/map/lead-contact-icon.svg";
 	private const string DeliveryBadgePath = "res://assets/ui/map/delivery-target-icon.png";
 	private static readonly Color DeliveryBadgeTint = new(0x4a / 255f, 0xd5 / 255f, 0xf0 / 255f);
 	private const float BadgePx = 32f;
@@ -23,10 +22,8 @@ public sealed partial class PoiContractOverlay : Control
 	private Func<StarMap> _world = null!;
 	private Func<bool> _isVisible = null!;
 	private Texture2D? _contractBadgeTexture;
-	private Texture2D? _leadBadgeTexture;
 	private Texture2D? _deliveryBadgeTexture;
 	private readonly Dictionary<string, RoleBadge> _contractBadges = new(StringComparer.Ordinal);
-	private readonly Dictionary<string, RoleBadge> _leadBadges = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, RoleBadge> _deliveryBadges = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, RoleBadge> _meetingBadges = new(StringComparer.Ordinal);
 
@@ -41,7 +38,6 @@ public sealed partial class PoiContractOverlay : Control
 		_world = world;
 		_isVisible = isVisible;
 		_contractBadgeTexture = SvgIconLoader.LoadRaw(ContractBadgePath, (int)BadgePx);
-		_leadBadgeTexture = SvgIconLoader.LoadRaw(LeadBadgePath, (int)BadgePx);
 		_deliveryBadgeTexture = SvgIconLoader.Load(DeliveryBadgePath, DeliveryBadgeTint, (int)BadgePx);
 		MouseFilter = MouseFilterEnum.Ignore;
 		SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -57,7 +53,6 @@ public sealed partial class PoiContractOverlay : Control
 
 		var map = _world();
 		var contractCounts = ContractMapIndicators.CountPendingByPresenterPoi(map);
-		var leadCounts = LeadMapIndicators.CountPendingByPresenterPoi(map);
 		var deliveryCounts = DeliveryMapIndicators.CountActiveByPresenterPoi(map);
 		var meetings = DeliveryMapIndicators.ActiveMeetings(map);
 		SyncBadgeLayer(
@@ -66,11 +61,6 @@ public sealed partial class PoiContractOverlay : Control
 			_contractBadgeTexture!,
 			poiId => ContractMapIndicators.TooltipForPoi(map, poiId));
 		SyncBadgeLayer(
-			leadCounts,
-			_leadBadges,
-			_leadBadgeTexture!,
-			poiId => LeadMapIndicators.TooltipForPoi(map, poiId));
-		SyncBadgeLayer(
 			deliveryCounts,
 			_deliveryBadges,
 			_deliveryBadgeTexture!,
@@ -78,7 +68,6 @@ public sealed partial class PoiContractOverlay : Control
 		SyncMeetingBadges(meetings);
 
 		var activePoiIds = contractCounts.Keys
-			.Concat(leadCounts.Keys)
 			.Concat(deliveryCounts.Keys)
 			.ToHashSet(StringComparer.Ordinal);
 		foreach (var poiId in activePoiIds)
@@ -86,7 +75,6 @@ public sealed partial class PoiContractOverlay : Control
 			if (!TryProjectBadgePosition(map, poiId, out var screen))
 			{
 				HideBadge(_contractBadges, poiId);
-				HideBadge(_leadBadges, poiId);
 				HideBadge(_deliveryBadges, poiId);
 				continue;
 			}
@@ -94,7 +82,6 @@ public sealed partial class PoiContractOverlay : Control
 			PlacePoiRow(
 				screen,
 				contractCounts.ContainsKey(poiId) ? _contractBadges[poiId] : null,
-				leadCounts.ContainsKey(poiId) ? _leadBadges[poiId] : null,
 				deliveryCounts.ContainsKey(poiId) ? _deliveryBadges[poiId] : null);
 		}
 
@@ -153,17 +140,14 @@ public sealed partial class PoiContractOverlay : Control
 	private static void PlacePoiRow(
 		Vector2 anchor,
 		RoleBadge? contract,
-		RoleBadge? lead,
 		RoleBadge? delivery)
 	{
-		var count = (contract is null ? 0 : 1) + (lead is null ? 0 : 1) + (delivery is null ? 0 : 1);
+		var count = (contract is null ? 0 : 1) + (delivery is null ? 0 : 1);
 		var rowLeft = anchor.X - (BadgePx * count + BadgeGap * (count - 1)) * 0.5f;
 		var topY = anchor.Y - BadgePx - VerticalScreenOffsetPx;
 		var index = 0;
 		if (contract is not null)
 			PlaceBadge(contract, rowLeft + index++ * (BadgePx + BadgeGap), topY);
-		if (lead is not null)
-			PlaceBadge(lead, rowLeft + index++ * (BadgePx + BadgeGap), topY);
 		if (delivery is not null)
 			PlaceBadge(delivery, rowLeft + index * (BadgePx + BadgeGap), topY);
 	}
@@ -224,8 +208,6 @@ public sealed partial class PoiContractOverlay : Control
 	private void HideAllBadges()
 	{
 		foreach (var badge in _contractBadges.Values)
-			badge.Visible = false;
-		foreach (var badge in _leadBadges.Values)
 			badge.Visible = false;
 		foreach (var badge in _deliveryBadges.Values)
 			badge.Visible = false;

@@ -1,3 +1,4 @@
+using GrimSpace.Core.Ids;
 using GrimSpace.Run;
 using GrimSpace.Run.Items;
 using GrimSpace.Units;
@@ -6,6 +7,7 @@ using GrimSpace.World.StarSystem.Actions;
 using GrimSpace.World.StarSystem.Contracts;
 using GrimSpace.World.StarSystem.Contracts.Generation;
 using GrimSpace.World.StarSystem.Contracts.Objectives;
+using GrimSpace.World.StarSystem.Effects;
 using GrimSpace.World.StarSystem.Generation;
 using GrimSpace.World.StarSystem.Merchants;
 using GrimSpace.World.StarSystem.Poi;
@@ -13,6 +15,7 @@ using GrimSpace.World.StarSystem.Poi.Concrete;
 using GrimSpace.World.StarSystem.Presentation.Facilities;
 using GrimSpace.World.StarSystem.Presentation.Scene;
 using GrimSpace.World.StarSystem.Resources;
+using GrimSpace.World.StarSystem.Runtime;
 
 namespace GrimSpace.Presentation.Dev.Hud;
 
@@ -72,7 +75,7 @@ public sealed class UiHudDevContext
 		return context;
 	}
 
-	public string PrepareCoreSalePreview() => AcceptDevBlackMarketLead(EMerchantSubtype.Cores);
+	public string PrepareCoreSalePreview() => PrepareMerchantSale(EMerchantSubtype.Cores);
 
 	public readonly record struct ContractBoardVisit(
 		string PoiId,
@@ -140,36 +143,42 @@ public sealed class UiHudDevContext
 	/// <summary>Accepted pilot lead in the same shape production uses before opening <see cref="PilotHiringHudOverlay"/>.</summary>
 	public PilotHirePreviewSetup PreparePilotHirePreview()
 	{
-		var contractId = AcceptDevBlackMarketLead(EMerchantSubtype.Pilots);
+		var contractId = PrepareMerchantSale(EMerchantSubtype.Pilots);
 		return new(
 			contractId,
 			PilotSalePresentationLabels.Title(Map, contractId),
 			new LeadSaleMerchantEndpoint(contractId));
 	}
 
-	private string AcceptDevBlackMarketLead(EMerchantSubtype subtype)
+	private string PrepareMerchantSale(EMerchantSubtype subtype)
 	{
 		// HUD dev context bumps danger for richer merchant tiers; pilot stock only exists at T0/T0.5.
 		if (subtype == EMerchantSubtype.Pilots)
 			Map.ResetDebugDangerProgression();
 
-		if (!DevBlackMarketLeadSpawner.TrySpawn(Map, subtype, out var contractId, out var failureReason))
-			throw new InvalidOperationException(failureReason ?? $"{subtype} lead spawn failed.");
+		var contractId = TypedIdGenerator.NextId($"dev-{subtype.ToString().ToLowerInvariant()}-sale");
+		var args = new LeadCreateArgs(
+			ELeadKind.BlackMarketSale,
+			new ContractNarrative("Merchant sale preview", ""),
+			LeadContractActivation.DefaultSaleDurationTicks,
+			SpaceMeetingChance: 1.0,
+			MerchantSubtype: subtype);
+		if (!ContractFactory.TryBuildLead(Map, contractId, args, out var sale)
+			|| !LeadContractActivation.TryBuildActiveState(
+				Map, sale, State.PlayerFleetUnitId, Map.Timeline.Clock.Current, out var state))
+			throw new InvalidOperationException($"Could not create {subtype} sale preview.");
 
+		var runtime = new ActorRuntime();
+		new GrantContractLeadRewardEffect(sale, state).Apply(Map, runtime, State.PlayerFleetUnitId);
+		new ScheduleLeadSaleTimelineEffect(contractId, state.AcceptedAtTick!.Value, state.DeadlineTick)
+			.Apply(Map, runtime, State.PlayerFleetUnitId);
 		StarSystem.RefreshPlayerAgent();
-		if (!Intents.TryAcceptContract(contractId) && !IsActiveLead(contractId))
-			throw new InvalidOperationException($"Could not accept {subtype} lead '{contractId}'.");
-
 		return contractId;
 	}
 
 	public Contract? SampleHuntContract() =>
 		Map.ContractRegistry.Pending
 			.FirstOrDefault(contract => contract.Objective is HuntObjective);
-
-	private bool IsActiveLead(string contractId) =>
-		Map.ContractRegistry.TryGetState(contractId, out var state)
-		&& state is LeadContractState { Status: EContractStatus.Active };
 
 	private static void PopulateContractBoard(StarSystemOrchestrator orchestrator)
 	{

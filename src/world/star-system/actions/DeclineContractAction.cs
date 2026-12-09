@@ -27,6 +27,7 @@ public sealed class DeclineContractDef
 		action is DeclineContractAction decline
 		&& world.FleetRegistry.TryGet(decline.ActorId, out _)
 		&& world.ContractRegistry.TryGet(decline.ContractId, out var contract)
+		&& contract.Category == EContractCategory.Standard
 		&& contract.AllowsDecline
 		&& world.ContractRegistry.IsPending(decline.ContractId);
 
@@ -38,13 +39,11 @@ public sealed class DeclineContractDef
 		var decline = (DeclineContractAction)action;
 		var contract = world.ContractRegistry.All
 			.Single(contract => contract.Id == decline.ContractId);
-		ContractState state = contract.Category == EContractCategory.Lead
-			? LeadContractActivation.BuildRejectedState(contract.Id)
-			: ContractState.CreateFor(
-				contract,
-				EContractStatus.Rejected,
-				acceptedAtTick: null,
-				holderUnitId: null);
+		var state = ContractState.CreateFor(
+			contract,
+			EContractStatus.Rejected,
+			acceptedAtTick: null,
+			holderUnitId: null);
 		return [new ActivateContractEffect(state)];
 	}
 }

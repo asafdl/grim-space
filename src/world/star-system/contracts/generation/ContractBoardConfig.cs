@@ -22,5 +22,4 @@ public sealed class ContractBoardConfig
 
 	public ContractNarrativePickerConfig Narrative { get; init; } = new();
 
-	public LeadGenerationConfig Leads { get; init; } = new();
 }

@@ -2,8 +2,13 @@ using GrimSpace.Math.Grid;
 using GrimSpace.Run;
 using GrimSpace.World.StarSystem;
 using GrimSpace.World.StarSystem.Actions;
+using GrimSpace.World.StarSystem.Contact;
+using GrimSpace.World.StarSystem.Contracts;
+using GrimSpace.World.StarSystem.Contracts.Objectives;
+using GrimSpace.World.StarSystem.Encounter;
 using GrimSpace.World.StarSystem.Pathfinding;
 using GrimSpace.World.StarSystem.Units;
+using GrimSpace.Tests.World.StarSystem.Contracts;
 using GrimSpace.Tests.World.StarSystem.Traffic;
 using RunState = GrimSpace.Run.State;
 using GrimSpace.Tests.World.StarSystem;
@@ -37,6 +42,78 @@ public sealed class PursueContactCommandTests(StarMapFixture maps)
 		var orchestrator = CreateScenario();
 		var result = orchestrator.PlayerAgent!.TryQueuePursueFleet(RunState.PlayerFleetUnitId);
 		Assert.IsType<CourseCommandResult.Unreachable>(result);
+	}
+
+	[Fact]
+	public void TryQueuePursueFleet_RejectsTrafficFleet()
+	{
+		using var orchestrator = CreateScenario();
+		var traffic = orchestrator.Map.FleetRegistry.All
+			.First(fleet => fleet.State.Type == EType.CargoShuttle);
+
+		var result = orchestrator.PlayerAgent!.TryQueuePursueFleet(traffic.State.Id);
+
+		Assert.IsType<CourseCommandResult.Unreachable>(result);
+		Assert.Null(orchestrator.PlayerAgent.PendingCourse);
+		Assert.Null(orchestrator.Map.StateOf(RunState.PlayerFleetUnitId).CurrentEngagement);
+	}
+
+	[Theory]
+	[InlineData(false, EContactIntent.DeliveryMeeting)]
+	[InlineData(true, EContactIntent.BlackMarketMeeting)]
+	public void TryQueuePursueFleet_AllowsActiveSpaceMeeting(bool blackMarket, EContactIntent intent)
+	{
+		var map = maps.Fresh(42);
+		StarSystemTestHarness.AddPlayerFleet(map, RunState.PlayerFleetUnitId);
+		Contract contract;
+		string meetingId;
+		if (blackMarket)
+		{
+			contract = ContractFactory.Build(
+				map,
+				"lead-space-contact",
+				EContractKind.Lead,
+				new LeadCreateArgs(
+					ELeadKind.BlackMarketSale,
+					new ContractNarrative("Quiet Opportunity", "A seller is available."),
+					300,
+					SpaceMeetingChance: 1));
+			Assert.True(map.ContractRegistry.TryAdd(contract));
+			meetingId = ((BlackMarketSpaceMeetingDestination)
+				((BlackMarketSaleObjective)contract.Objective).Destination).MeetingId;
+		}
+		else
+		{
+			contract = ContractFactory.Create(
+				map,
+				EContractKind.Delivery,
+				new DeliveryCreateArgs(
+					EDangerLevel.Moderate,
+					ContractNarrative.ForDelivery("Delivery", "Cargo.", "Received."),
+					PickupPoiId: map.Blueprint.SupplyPlan.StoragePoiId,
+					Generation: new DeliveryGenerationConfig(2, spaceMeetingChance: 1)));
+			meetingId = ((SpaceMeetingDeliveryLeg)
+				((DeliveryObjective)contract.Objective).Route.Legs[0]).MeetingId;
+		}
+
+		using var orchestrator = StarSystemTestHarness.CreatePlayerOrchestrator(
+			maps, RunState.PlayerFleetUnitId, 42, map: map);
+		if (blackMarket)
+		{
+			ContractActionTestContext.ActivateSale(map, RunState.PlayerFleetUnitId, contract.Id);
+			orchestrator.RefreshPlayerAgent();
+		}
+		else
+		{
+			orchestrator.CommitSetup(ContractActionTestContext.Accept(
+				map, RunState.PlayerFleetUnitId, contract.Id));
+		}
+
+		var result = orchestrator.PlayerAgent!.TryQueuePursueFleet(meetingId);
+
+		Assert.IsType<CourseCommandResult.Queued>(result);
+		Assert.True(orchestrator.PlayerAgent.Sim.World.StateOf(RunState.PlayerFleetUnitId)
+			.TravelTarget.MatchesFleet(meetingId, intent));
 	}
 
 	[Fact]

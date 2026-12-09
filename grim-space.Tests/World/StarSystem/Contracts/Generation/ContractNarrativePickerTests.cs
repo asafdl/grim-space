@@ -61,22 +61,6 @@ public sealed class ContractNarrativePickerTests(StarMapFixture maps)
 	}
 
 	[Fact]
-	public void Pick_DefaultLeadPool_ProvidesStarterRumorTemplate()
-	{
-		var map = maps.Fresh(42);
-		var picker = new ContractNarrativePicker();
-
-		var narrative = picker.Pick(
-			map,
-			EContractKind.Lead,
-			tick: 0,
-			slotIndex: 0);
-
-		Assert.Equal("Quiet Opportunity", narrative.Title);
-		Assert.Contains("{destination}", narrative.Briefing);
-	}
-
-	[Fact]
 	public void TryPick_ExcludesPendingAndActiveTitles()
 	{
 		var map = maps.FreshWithBeatAHunt(42);
@@ -153,39 +137,6 @@ public sealed class ContractNarrativePickerTests(StarMapFixture maps)
 			tick: 3,
 			slotIndex: 0,
 			out _));
-	}
-
-	[Fact]
-	public void TryPick_Lead_IgnoresTitleUniqueness()
-	{
-		var map = maps.Fresh(42);
-		var picker = new ContractNarrativePicker(new ContractNarrativePickerConfig
-		{
-			Entries =
-			[
-				new(EContractKind.Lead, "Quiet Opportunity", "Already offered."),
-			],
-		});
-		var first = picker.Pick(map, EContractKind.Lead, tick: 1, slotIndex: 0);
-		Assert.True(map.ContractRegistry.TryAdd(new Contract(
-			"lead-existing",
-			new BlackMarketSaleObjective(
-				new BlackMarketFacilityDestination("poi-a", "facility-a"),
-				EMerchantSubtype.Pilots,
-				durationTicks: 10),
-			EDangerLevel.VeryLow,
-			map.ControllingFaction,
-			new ContractTerms(ResourceBundle.Empty),
-			first,
-			Category: EContractCategory.Lead)));
-
-		Assert.True(picker.TryPick(
-			map,
-			EContractKind.Lead,
-			tick: 2,
-			slotIndex: 0,
-			out var second));
-		Assert.Equal(first.Title, second.Title);
 	}
 
 	private static Contract TakeHuntTemplate(StarMap map) =>

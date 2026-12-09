@@ -77,7 +77,7 @@ public sealed class PursueContactActionTests(StarMapFixture maps)
 	}
 
 	[Fact]
-	public void IsLegal_AllowsTrafficFleetTarget()
+	public void IsLegal_RejectsTrafficFleetEngagement()
 	{
 		var map = maps.Fresh(42);
 		StarSystemTestHarness.AddPlayerFleet(map, RunState.PlayerFleetUnitId);
@@ -86,7 +86,7 @@ public sealed class PursueContactActionTests(StarMapFixture maps)
 		var sim = orchestrator.CreateSimulation();
 		var destination = orchestrator.CommittedPositionOf(trafficUnit.State.Id);
 
-		Assert.True(sim.TryEnqueue(CreatePursueAction(
+		Assert.False(sim.TryEnqueue(CreatePursueAction(
 			orchestrator,
 			RunState.PlayerFleetUnitId,
 			trafficUnit.State.Id,

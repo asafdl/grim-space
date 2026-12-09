@@ -1,6 +1,7 @@
 using GrimSpace.Core.Actions;
 using GrimSpace.Core.Engine;
 using GrimSpace.Math.Grid;
+using GrimSpace.World.Factions;
 using GrimSpace.World.StarSystem.Contact;
 using GrimSpace.World.StarSystem.Effects;
 using GrimSpace.World.StarSystem.Pathfinding;
@@ -40,7 +41,10 @@ public sealed class PursueContactDef
 					or EContactIntent.DeliveryMeeting
 					or EContactIntent.BlackMarketMeeting
 				&& pursue.ActorId != fleet.UnitId
-				&& world.FleetRegistry.Contains(fleet.UnitId),
+				&& world.FleetRegistry.TryGet(fleet.UnitId, out var target)
+				&& (pursue.Intent != EContactIntent.Engagement
+					|| initiator.State.Type != EType.PlayerFleet
+					|| FactionRelations.IsHostile(initiator.State.Faction, target.State.Faction)),
 			WreckContactTarget wreck =>
 				pursue.Intent == EContactIntent.WreckInvestigation
 				&& WreckageQueries.IsActiveWreckContractForHolder(
