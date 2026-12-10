@@ -24,6 +24,11 @@ public partial class StrategicHud : CanvasLayer
 	/// <summary>Above map UI (layer 11) facade pins; below pause menu (layer 15).</summary>
 	private const int ModalCanvasLayer = 14;
 	private const int PilotSpeechCanvasLayer = 12;
+	private const float LandmarkHintGap = 16f;
+	private const string LandmarkObjectiveHint =
+		"You can click on landmarks in the objective box to see their position in the world";
+
+	private static State? _landmarkHintPresentedFor;
 
 	private PilotSpeechHost _pilotSpeech = null!;
 	private CanvasLayer _modalLayer = null!;
@@ -36,6 +41,7 @@ public partial class StrategicHud : CanvasLayer
 	private SystemErrorBanner _errorBanner = null!;
 	private ReportIssueDialog _reportIssueDialog = null!;
 	private StarSystemOrchestrator _orchestrator = null!;
+	private bool _landmarkHintOpen;
 
 	public ObjectivesHud Objectives => _objectivesHud;
 	public PlayerFleetHud PlayerFleet => _playerFleetHud;
@@ -110,6 +116,8 @@ public partial class StrategicHud : CanvasLayer
 		_contractStateSubscription.Dispose();
 		_resourceFeed.Dispose();
 		_orchestrator.WorldUpdated -= OnWorldUpdated;
+		if (_landmarkHintOpen)
+			Session.Instance.HintDialogHost.CloseHint();
 	}
 
 	private void OnWorldUpdated()
@@ -234,6 +242,37 @@ public partial class StrategicHud : CanvasLayer
 	{
 		var objectives = ObjectivesCollector.Collect(_orchestrator.Map, State.PlayerFleetUnitId);
 		_objectivesHud.Sync(objectives);
+		PresentLandmarkHint(objectives);
+	}
+
+	private void PresentLandmarkHint(IReadOnlyList<ActiveObjective> objectives)
+	{
+		var run = Session.Instance.Run;
+		if (!objectives.Any(objective => objective.Id == StoryObjective.FirstContractId))
+			return;
+
+		if (!_objectivesHud.TryGetFirstEntryScreenPosition(out var entryPosition))
+			return;
+
+		var hintPosition = entryPosition + new Vector2(-LandmarkHintGap, 0f);
+		if (ReferenceEquals(_landmarkHintPresentedFor, run))
+		{
+			if (_landmarkHintOpen)
+				Session.Instance.HintDialogHost.MoveHint(hintPosition);
+			return;
+		}
+
+		if (!GameSettings.ReadShowHints())
+			return;
+
+		if (!Session.Instance.HintDialogHost.ShowHint(
+			LandmarkObjectiveHint,
+			hintPosition,
+			new Vector2(1f, 0f)))
+			return;
+
+		_landmarkHintPresentedFor = run;
+		_landmarkHintOpen = true;
 	}
 
 	private void SyncTravelFuelStatus()

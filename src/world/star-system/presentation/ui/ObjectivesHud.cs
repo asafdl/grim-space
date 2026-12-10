@@ -29,6 +29,24 @@ public partial class ObjectivesHud : MarginContainer
 	public event Action<string>? LandmarkLinkClicked;
 	public event Action<string>? DismissRequested;
 
+	public bool TryGetFirstEntryScreenPosition(out Vector2 position)
+	{
+		position = default;
+		if (!IsInsideTree() || _entriesHost is null || _entriesHost.GetChildCount() == 0)
+			return false;
+
+		var entry = _entriesHost.GetChild<Control>(0);
+		if (!GodotObject.IsInstanceValid(entry) || !entry.IsVisibleInTree())
+			return false;
+
+		var rect = entry.GetGlobalRect();
+		if (rect.Size.X <= 0f || rect.Size.Y <= 0f)
+			return false;
+
+		position = rect.Position;
+		return true;
+	}
+
 	public override void _Ready()
 	{
 		ConfigureChrome();

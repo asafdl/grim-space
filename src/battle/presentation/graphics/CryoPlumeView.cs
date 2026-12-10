@@ -95,7 +95,7 @@ public partial class CryoPlumeView : Node3D
 			uniform bool lightning_enabled = true;
 			uniform bool adjusted_color = true;
 			uniform float flash_offset = 0.0;
-			uniform float flash_period = 3.5;
+			uniform float flash_period = 20.0;
 			varying vec3 cloud_position;
 			varying vec3 cloud_normal;
 
@@ -122,9 +122,9 @@ public partial class CryoPlumeView : Node3D
 				if (lightning_enabled) {
 					float phase = mod(TIME + flash_offset, flash_period);
 					float flash = max(0.0, 1.0 - abs(phase - 0.3) / 0.07)
-						+ 0.65 * max(0.0, 1.0 - abs(phase - 0.48) / 0.05);
+						+ 0.4 * max(0.0, 1.0 - abs(phase - 0.48) / 0.05);
 					float locality = pow(max(0.0, 1.0 - length(cloud_position - vec3(0.2, 0.18, 0.08)) * 1.4), 2.0);
-					ALBEDO += vec3(0.6, 0.5, 1.0) * flash * locality * 3.0;
+					ALBEDO += vec3(0.6, 0.5, 1.0) * flash * locality;
 				}
 			}
 			""",
@@ -163,7 +163,7 @@ public partial class CryoPlumeView : Node3D
 			};
 			var noiseOffset = new Vector3(
 				rng.RandfRange(0f, 64f), rng.RandfRange(0f, 64f), rng.RandfRange(0f, 64f));
-			var flashPeriod = ionStorm ? rng.RandfRange(2.8f, 5f) : 0f;
+			var flashPeriod = ionStorm ? rng.RandfRange(14f, 26f) : 0f;
 			var flashOffset = ionStorm ? rng.RandfRange(0f, flashPeriod) : 0f;
 			var cloud = CreateCloud(seed, source =>
 			{
