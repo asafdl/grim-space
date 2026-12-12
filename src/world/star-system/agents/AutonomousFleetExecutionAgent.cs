@@ -54,7 +54,7 @@ public sealed class AutonomousFleetExecutionAgent : ExecutionAgent<StarMap, Acto
 		}
 
 		var patrol = _patrolPlanner.Plan(_actorId);
-		if (patrol is not null)
-			Publish([patrol]);
+		if (patrol.Count > 0)
+			Publish(patrol);
 	}
 }

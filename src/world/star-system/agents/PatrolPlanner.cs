@@ -1,11 +1,15 @@
 using System.Collections.Immutable;
+using GrimSpace.Core.Actions;
 using GrimSpace.Core.Log;
 using GrimSpace.Math;
 using GrimSpace.Math.Grid;
+using GrimSpace.Math.Routes;
 using GrimSpace.World.StarSystem.Actions;
+using GrimSpace.World.StarSystem.FleetSpawner;
 using GrimSpace.World.StarSystem.Pathfinding;
 using GrimSpace.World.StarSystem.Runtime;
 using GrimSpace.World.StarSystem.Units;
+using GrimSpace.World.StarSystem.Vision;
 
 namespace GrimSpace.World.StarSystem.Agents;
 
@@ -13,6 +17,10 @@ public sealed class PatrolPlanner
 {
 	private const int MinimumJourneyTicks = 2;
 	private const int WaypointsPerRoute = 4;
+	private const int FleeRadius = 80;
+	private const int PatrolClearance = 32;
+	private const int EscapeDistance = 48;
+	private const int EscapeCooldownTicks = 8;
 
 	private readonly Func<StarMap> _world;
 	private readonly Func<string, ActorRuntime> _runtimeFor;
@@ -28,7 +36,7 @@ public sealed class PatrolPlanner
 		_pathfinder = pathfinder;
 	}
 
-	public MoveAction? Plan(string actorId)
+	public IReadOnlyList<IAction> Plan(string actorId)
 	{
 		var world = _world();
 		var runtime = _runtimeFor(actorId);
@@ -38,7 +46,7 @@ public sealed class PatrolPlanner
 		if (state.RoutePatrol is { } routePatrol)
 		{
 			if (world.DockAt(state) is not { } currentDock)
-				return null;
+				return [];
 
 			foreach (var dockId in RoutePatrolDestinations(
 				world, state.Id, currentDock.Id, routePatrol.PreviousDockId, routePatrol.CompletedLegs))
@@ -48,16 +56,30 @@ public sealed class PatrolPlanner
 					continue;
 
 				var leg = new MoveAction(actorId, actorId, destination, found.Path);
-				return MoveDef.Instance.IsLegal(leg, world, runtime) ? leg : null;
+				return MoveDef.Instance.IsLegal(leg, world, runtime) ? [leg] : [];
 			}
 
 			GameLog.Log($"[star-map] patrol '{actorId}' has no reachable route from dock '{currentDock.Id}'.");
-			return null;
+			return [];
 		}
 
-		if (state.PatrolRadius <= 0
-			|| state.Travel is not FleetTravel.AtRest { Position: var routeStart })
-			return null;
+		if (state.PatrolRadius <= 0)
+			return [];
+
+		var threats = VisiblePatrolPositions(world, state);
+		if (threats.Length > 0)
+		{
+			var origin = state.PositionAt(world, runtime.CachedPath, 0).Position;
+			var distance = threats.Min(threat => RouteGeometry.Distance(origin, threat));
+			if (distance <= FleeRadius)
+			{
+				var escape = PlanEscape(world, state, runtime, origin, threats, distance);
+				return escape is null ? [] : [escape, new BeginActionCooldownAction(actorId, EscapeCooldownTicks)];
+			}
+		}
+
+		if (state.Travel is not FleetTravel.AtRest { Position: var routeStart })
+			return [];
 
 		var legStart = routeStart;
 		var routeLegs = new List<TransitLeg>();
@@ -67,31 +89,108 @@ public sealed class PatrolPlanner
 				state,
 				world,
 				legStart,
-				world.Timeline.Clock.Current + waypointIndex);
+				world.Timeline.Clock.Current + waypointIndex,
+				threats);
 			if (leg is null)
-				return null;
+			{
+				if (threats.Length == 0)
+					return [];
+				break;
+			}
 
 			routeLegs.AddRange(leg.Value.Path.Legs);
 			legStart = leg.Value.Destination;
 		}
 
+		if (routeLegs.Count == 0)
+			return [];
+
 		var route = new TransitPath(routeLegs.ToImmutableArray());
 		var move = new MoveAction(actorId, actorId, legStart, route);
-		return MoveDef.Instance.IsLegal(move, world, runtime) ? move : null;
+		return MoveDef.Instance.IsLegal(move, world, runtime) ? [move] : [];
+	}
+
+	private Coord[] VisiblePatrolPositions(StarMap world, State pirate)
+	{
+		if (pirate is not
+			{
+				Type: EType.PirateFleet,
+				Faction: Factions.EFaction.Pirates,
+				SpawnerSource: EFleetSpawnerSource.RandomArea,
+				SourceContractId: null,
+				PursuitDirective: null,
+				CurrentEngagement: null,
+				TravelTarget.IsActive: false,
+			})
+			return [];
+
+		return world.FleetRegistry.All
+			.Select(fleet => fleet.State)
+			.Where(state => state.Faction == Factions.EFaction.TheOptimality
+				&& state.RoutePatrol is not null
+				&& world.DockAt(state) is null
+				&& FleetVisionQueries.CanSee(world, pirate.Id, state.Id, _runtimeFor, 0f))
+			.Select(state => state.PositionAt(world, _runtimeFor(state.Id).CachedPath, 0).Position)
+			.ToArray();
+	}
+
+	private MoveAction? PlanEscape(
+		StarMap world,
+		State pirate,
+		ActorRuntime runtime,
+		Coord origin,
+		Coord[] threats,
+		double currentDistance)
+	{
+		var destinations =
+			from dx in new[] { -1, 0, 1 }
+			from dz in new[] { -1, 0, 1 }
+			where dx != 0 || dz != 0
+			let step = dx != 0 && dz != 0 ? 34 : EscapeDistance
+			let destination = origin + new Coord(dx * step, 0, dz * step)
+			where world.IsInBounds(destination) && !world.DocksByPosition.ContainsKey(destination)
+			let distance = threats.Min(threat => RouteGeometry.Distance(destination, threat))
+			where distance > currentDistance
+			orderby distance descending
+			select destination;
+
+		foreach (var destination in destinations)
+		{
+			if (_pathfinder.FindPath(origin, destination) is not PathfindingResult.Found found)
+				continue;
+
+			var next = found.Path.SampleAtElapsed(1, pirate.SpeedPerTick).Position;
+			if (threats.Min(threat => RouteGeometry.Distance(next, threat)) <= currentDistance)
+				continue;
+
+			var escape = new MoveAction(pirate.Id, pirate.Id, destination, found.Path);
+			if (MoveDef.Instance.IsLegal(escape, world, runtime))
+				return escape;
+		}
+
+		return null;
 	}
 
 	private (Coord Destination, TransitPath Path)? PlanLeg(
 		State state,
 		StarMap world,
 		Coord origin,
-		int selectionTick)
+		int selectionTick,
+		Coord[] threats)
 	{
 		foreach (var destination in PatrolDestinations(state, world, origin, selectionTick))
 		{
+			if (threats.Any(threat => RouteGeometry.Distance(destination, threat)
+				< System.Math.Min(PatrolClearance, RouteGeometry.Distance(origin, threat))))
+				continue;
 			if (_pathfinder.FindPath(origin, destination)
 				is not PathfindingResult.Found found)
 				continue;
 			if (found.Path.DurationTicks(state.SpeedPerTick) < MinimumJourneyTicks)
+				continue;
+			if (threats.Any(threat => found.Path.Legs.Any(leg =>
+				RouteGeometry.PointToPolylineDistance(threat, leg.Points)
+				< System.Math.Min(PatrolClearance, RouteGeometry.Distance(origin, threat)))))
 				continue;
 
 			return (destination, found.Path);

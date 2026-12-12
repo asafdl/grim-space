@@ -1,8 +1,13 @@
+using GrimSpace.Math.Grid;
+using GrimSpace.Math.Routes;
 using GrimSpace.Run.Persistence;
 using GrimSpace.World.Factions;
 using GrimSpace.World.StarSystem;
+using GrimSpace.World.StarSystem.Actions;
 using GrimSpace.World.StarSystem.Agents;
+using GrimSpace.World.StarSystem.FleetSpawner;
 using GrimSpace.World.StarSystem.Generation;
+using GrimSpace.World.StarSystem.Pathfinding;
 using GrimSpace.World.StarSystem.Units;
 using MapFleetState = GrimSpace.World.StarSystem.Units.State;
 
@@ -107,6 +112,96 @@ public sealed class PatrolPlannerTests(StarMapFixture maps)
 		Assert.Equal(patrol.Travel, restoredPatrol.Travel);
 		restored.AdvanceTick();
 		AssertConnectedJourney(restoredMap, restoredPatrol);
+	}
+
+	[Fact]
+	public void RoamingPirate_AvoidsAPatrolOnItsNormalRoute()
+	{
+		var baselineMap = maps.Fresh(42);
+		var origin = new Coord(450, 0, 450);
+		var baseline = AddRoamingPirate(baselineMap, origin, patrolRadius: 100);
+		using var original = StarSystemTestHarness.CreateOrchestrator(baselineMap);
+		original.AdvanceTick();
+		var path = original.RuntimeFor(baseline.Id).CachedPath!;
+		var patrolPosition = Enumerable.Range(17, path.DurationTicks(baseline.SpeedPerTick) - 16)
+			.Select(tick => path.SampleAtElapsed(tick, baseline.SpeedPerTick).Position)
+			.First(position => RouteGeometry.Distance(origin, position) is > 80 and <= 120);
+
+		var map = maps.Fresh(42);
+		var pirate = AddRoamingPirate(map, origin, patrolRadius: 100);
+		PlacePatrol(map, patrolPosition);
+		using var orchestrator = StarSystemTestHarness.CreateOrchestrator(map);
+		orchestrator.AdvanceTick();
+
+		Assert.IsType<FleetTravel.Journey>(pirate.Travel);
+		Assert.All(orchestrator.RuntimeFor(pirate.Id).CachedPath!.Legs, leg =>
+			Assert.True(RouteGeometry.PointToPolylineDistance(patrolPosition, leg.Points) >= 32));
+	}
+
+	[Theory]
+	[InlineData(false, false, 85, true)]
+	[InlineData(false, false, 86, false)]
+	[InlineData(true, false, 15, false)]
+	[InlineData(false, true, 15, false)]
+	public void RoamingPirate_OnlyInterruptsItsJourneyForAnUndockedPatrol(
+		bool contractPirate, bool patrolDocked, int initialDistance, bool shouldFlee)
+	{
+		var map = maps.Fresh(42);
+		var dock = map.DocksByPoiId[SupplySystemPlan.Copper.AdministrativePoiId];
+		var patrolPosition = patrolDocked ? dock.Position : new Coord(450, 0, 450);
+		var origin = patrolPosition + new Coord(-initialDistance, 0, 0);
+		var destination = patrolPosition + new Coord(40, 0, 0);
+		var pirate = AddRoamingPirate(map, origin, contractPirate ? "scripted" : null);
+		PlacePatrol(map, patrolPosition, patrolDocked);
+		using var orchestrator = StarSystemTestHarness.CreateOrchestrator(map);
+		if (patrolDocked)
+		{
+			var patrol = map.FleetRegistry.All.Select(fleet => fleet.State)
+				.Single(state => state.RoutePatrol is not null && map.DockAt(state)?.Id == dock.Id);
+			orchestrator.RuntimeFor(patrol.Id).ActionCooldownUntilTick = orchestrator.Tick + 5;
+		}
+
+		orchestrator.CommitSetup(new MoveAction(
+			pirate.Id, pirate.Id, destination, TransitPath.FromPoints([origin, destination], [1, 1])));
+		var initialJourney = Assert.IsType<FleetTravel.Journey>(pirate.Travel);
+		orchestrator.AdvanceTick();
+
+		var journey = Assert.IsType<FleetTravel.Journey>(pirate.Travel);
+		if (!shouldFlee)
+		{
+			Assert.Equal(initialJourney, journey);
+			return;
+		}
+
+		Assert.NotEqual(initialJourney.Id, journey.Id);
+		Assert.True(RouteGeometry.Distance(journey.Destination, patrolPosition)
+			> RouteGeometry.Distance(journey.Origin, patrolPosition));
+		Assert.Equal(orchestrator.Tick + 8, orchestrator.RuntimeFor(pirate.Id).ActionCooldownUntilTick);
+		orchestrator.AdvanceTick();
+		Assert.Equal(journey, pirate.Travel);
+	}
+
+	private static MapFleetState AddRoamingPirate(
+		StarMap map, Coord position, string? contractId = null, int patrolRadius = 60)
+	{
+		const string id = "pirate-roaming-test";
+		var fleet = Factory.Create(new Spawn(
+			id, EType.PirateFleet, position, 5, 6, 120, [],
+			EFaction.Pirates, PatrolRadius: patrolRadius, SourceContractId: contractId));
+		fleet.State.SpawnerSource = EFleetSpawnerSource.RandomArea;
+		map.FleetRegistry.Add(fleet);
+		return fleet.State;
+	}
+
+	private static void PlacePatrol(StarMap map, Coord position, bool leaveDocked = false)
+	{
+		var patrols = map.FleetRegistry.All.Where(fleet => fleet.State.RoutePatrol is not null).ToArray();
+		var selected = leaveDocked
+			? patrols.Single(patrol => map.DockAt(patrol.State)?.Position == position)
+			: patrols[0];
+		foreach (var patrol in patrols.Where(patrol => patrol != selected))
+			map.FleetRegistry.Remove(patrol.State.Id);
+		selected.State.Travel = new FleetTravel.AtRest(position);
 	}
 
 	private static void AssertConnectedJourney(StarMap map, MapFleetState patrol)
