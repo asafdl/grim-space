@@ -1,0 +1,34 @@
+[gd_scene format=3 uid="uid://dg0bdp6cdlcua"]
+
+[ext_resource type="Script" path="res://scenes/dev/FleetDesignLab.cs" id="1_lab"]
+[ext_resource type="Script" uid="uid://er21uafo7hhu" path="res://src/world/star-system/presentation/map/MapView.cs" id="2_map"]
+[ext_resource type="Script" uid="uid://djod4hhw3d4qq" path="res://src/world/star-system/presentation/map/NavigationLandmarksView.cs" id="3_landmarks"]
+[ext_resource type="Script" uid="uid://0cxsmbqeauk6" path="res://src/world/star-system/presentation/map/RoutesView.cs" id="4_routes"]
+[ext_resource type="Script" uid="uid://cvk5d7rdlep7a" path="res://src/world/star-system/presentation/camera/MapCamera.cs" id="5_camera"]
+
+[node name="FleetDesignLab" type="Node3D" unique_id=1754976854]
+script = ExtResource("1_lab")
+
+[node name="CameraPivot" type="Node3D" parent="." unique_id=1566452129]
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraPivot" unique_id=1713650321]
+collision_mask = 0
+
+[node name="Camera3D" type="Camera3D" parent="CameraPivot/SpringArm3D" unique_id=792873426]
+current = true
+script = ExtResource("5_camera")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=999950154]
+
+[node name="FillDirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1354219154]
+
+[node name="MapView" type="Node3D" parent="." unique_id=2094182891]
+script = ExtResource("2_map")
+
+[node name="NavigationLandmarksView" type="Node3D" parent="." unique_id=1657654076]
+script = ExtResource("3_landmarks")
+
+[node name="RoutesView" type="Node3D" parent="." unique_id=356641646]
+script = ExtResource("4_routes")
+
+[node name="WorkshopUnits" type="Node3D" parent="." unique_id=1859097702]

@@ -8,6 +8,7 @@ using GrimSpace.Math.Grid;
 using GrimSpace.Run;
 using GrimSpace.Run.Persistence;
 using GrimSpace.Tutorials;
+using GrimSpace.World.Factions;
 using GrimSpace.World.StarSystem;
 using GrimSpace.World.StarSystem.Actions;
 using GrimSpace.World.StarSystem.Contact;
@@ -22,8 +23,12 @@ using GrimSpace.World.StarSystem.Presentation.Map;
 using GrimSpace.World.StarSystem.Presentation.Picking;
 using GrimSpace.World.StarSystem.Presentation.Ui;
 using GrimSpace.World.StarSystem.Vision;
+using UnitType = GrimSpace.World.StarSystem.Units.EType;
 using EngagementPhase = GrimSpace.World.StarSystem.Units.EEngagementPhase;
 using FleetTravel = GrimSpace.World.StarSystem.Units.FleetTravel;
+#if DEBUG
+using GrimSpace.Presentation.Dev;
+#endif
 
 namespace GrimSpace.World.StarSystem.Presentation.Scene;
 
@@ -62,6 +67,7 @@ public partial class MapController : Node3D
 	private StarSystemOrchestrator _orchestrator = null!;
 	private UserIntentTranslator _intentTranslator = null!;
 	private WorldMapDirector _director = null!;
+	private readonly CinematicPresentationMode _cinematicMode = new();
 	private FacadePresentationMode _facadeMode = null!;
 	private float _tickAccumulator;
 	private float _unreachableFlashTimer;
@@ -74,6 +80,10 @@ public partial class MapController : Node3D
 	private bool _advanceDuringMoveExit;
 	private string? _settledPresentationModeId;
 	private IReadOnlySet<string> _playerVisibleFleetIds = new HashSet<string>(StringComparer.Ordinal);
+#if DEBUG
+	private PerformanceBenchmark? _benchmark;
+	private string? _benchmarkPhase;
+#endif
 
 	public override void _Ready()
 	{
@@ -264,7 +274,7 @@ public partial class MapController : Node3D
 			fadeOverlay,
 			() => _director.TryExit(FacadePresentationMode.ModeId));
 		_facadeMode.FacilityEntered += OnFacilityEntered;
-		_director.RegisterMode(new CinematicPresentationMode());
+		_director.RegisterMode(_cinematicMode);
 		_director.RegisterMode(new OverviewPresentationMode());
 		_director.RegisterMode(_facadeMode);
 		Session.Instance.DevMenu.SetMapActions(
@@ -343,7 +353,21 @@ public partial class MapController : Node3D
 		RefreshPlayerVisibleFleets(0f);
 		TryAutoEnterDockedFacade();
 		_units.Sync(_orchestrator, 0f, IsPlayerFleetVisible, _hidePlayerBeacon);
+		UpdateFleetPresentation();
 		_wreckage.Sync(_orchestrator.Map, _orchestrator.RuntimeFor, 0f);
+#if DEBUG
+		_benchmark = PerformanceBenchmark.Start(this, "starmap", () => new Dictionary<string, double>
+		{
+			["seed"] = _orchestrator.Map.Seed,
+			["fleets"] = _orchestrator.Map.FleetRegistry.Ids.Count(),
+			["visibleFleets"] = _revealAllUnits
+				? _orchestrator.Map.FleetRegistry.Ids.Count() : _playerVisibleFleetIds.Count,
+			["cameraDistance"] = _camera.Distance,
+			["cameraPitch"] = _camera.CurrentPose.Pitch,
+			["cameraYaw"] = _camera.CurrentPose.Yaw,
+			["simulationRunning"] = _orchestrator.IsRunning ? 1 : 0,
+		});
+#endif
 	}
 
 	public override void _Process(double delta)
@@ -373,9 +397,23 @@ public partial class MapController : Node3D
 		_course.Sync(_orchestrator, _unreachableFlashTimer > 0f, tickFraction);
 		SyncTimeControls();
 		_director.Update(delta);
+#if DEBUG
+		if (_benchmark is not null)
+		{
+			var phase = _director.IsTransitioning
+				? $"transition-from-{_director.CurrentModeId}"
+				: _director.CurrentModeId ?? "unknown";
+			if (phase != _benchmarkPhase)
+			{
+				_benchmark.MarkPhase(phase);
+				_benchmarkPhase = phase;
+			}
+		}
+#endif
 		SyncSettledPresentationMode();
 		SyncDockedFacadePresentation();
 		_units.Sync(_orchestrator, tickFraction, IsPlayerFleetVisible, _hidePlayerBeacon);
+		UpdateFleetPresentation();
 
 		var hoveredControl = GetViewport().GuiGetHoveredControl();
 		if (!_director.EffectiveInputPolicy.AllowsStrategicHover
@@ -720,6 +758,15 @@ public partial class MapController : Node3D
 
 	private bool IsPlayerFleetVisible(string fleetId) =>
 		_revealAllUnits || _playerVisibleFleetIds.Contains(fleetId);
+
+	private void UpdateFleetPresentation()
+	{
+		var limits = _cinematicMode.Limits;
+		var scale = Mathf.Lerp(1f, 1.5f, Mathf.Clamp(
+			Mathf.InverseLerp(limits.MinDistance, limits.MaxDistance, _camera.Distance), 0f, 1f));
+		_units.SetFleetPresentation(
+			_orchestrator.Map, _camera, _director.CurrentModeId == OverviewPresentationMode.ModeId, scale);
+	}
 
 	private bool CanUseMapDevMenu() =>
 		!_director.IsTransitioning && !(_director.CurrentMode?.IsBusy ?? false);
@@ -1073,7 +1120,23 @@ public partial class MapController : Node3D
 	{
 		if (unitHover is not null)
 		{
-			_tooltip.Present($"{unitHover.Type} ({unitHover.UnitId})", screen);
+			var faction = unitHover.Faction == EFaction.Player
+				? "Player"
+				: FactionCatalog.DisplayName(unitHover.Faction);
+			var unitClass = unitHover.Type switch
+			{
+				UnitType.CargoShuttle => "Cargo Shuttle",
+				UnitType.ComplianceVessel => "Compliance Vessel",
+				UnitType.ServiceVessel => "Service Vessel",
+				UnitType.RepurposedMiner => "Repurposed Miner",
+				UnitType.MiningBarge => "Mining Barge",
+				UnitType.RefineryHauler => "Refinery Hauler",
+				UnitType.ExportFreighter => "Export Freighter",
+				UnitType.PlayerFleet => "Player Fleet",
+				UnitType.PirateFleet => "Pirate Fleet",
+				_ => throw new ArgumentOutOfRangeException(nameof(unitHover.Type), unitHover.Type, null),
+			};
+			_tooltip.Present($"Faction: {faction}\nClass: {unitClass}", screen);
 			return;
 		}
 
