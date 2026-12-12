@@ -24,22 +24,28 @@ public static class EncounterBudgetRoller
 		int mapSeed,
 		string contractId,
 		string scope,
-		EDangerLevel danger) =>
-		Roll(mapSeed, contractId, scope, danger, CheapBiasExponent(danger));
+		EDangerLevel danger,
+		double difficultyMultiplier = 1.0) =>
+		Roll(mapSeed, contractId, scope, danger, CheapBiasExponent(danger), difficultyMultiplier);
 
 	internal static IReadOnlyList<(EType Chassis, EShipGearTier GearTier)> Roll(
 		int mapSeed,
 		string contractId,
 		string scope,
 		EDangerLevel danger,
-		double cheapBiasExponent)
+		double cheapBiasExponent,
+		double difficultyMultiplier = 1.0)
 	{
 		ArgumentException.ThrowIfNullOrEmpty(contractId);
 		ArgumentException.ThrowIfNullOrEmpty(scope);
 		if (cheapBiasExponent < 0)
 			throw new ArgumentOutOfRangeException(nameof(cheapBiasExponent));
+		if (!double.IsFinite(difficultyMultiplier) || difficultyMultiplier <= 0)
+			throw new ArgumentOutOfRangeException(nameof(difficultyMultiplier));
 
-		var budget = EncounterPowerCatalog.EncounterPowerBudget(danger);
+		var budget = System.Math.Max(1, checked((int)System.Math.Round(
+			EncounterPowerCatalog.EncounterPowerBudget(danger) * difficultyMultiplier,
+			MidpointRounding.AwayFromZero)));
 		var rng = new StableRandom(
 			StableSeedMixer.From(mapSeed).Add(contractId).Add(scope).Value);
 		var remaining = budget;

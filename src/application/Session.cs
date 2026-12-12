@@ -31,7 +31,6 @@ public partial class Session : Node
 	private bool _sceneTransitioning;
 	private PackedScene? _preloadedMapScene;
 	private PackedScene? _battleScene;
-	private Task<State>? _preparedRunTask;
 	private TutorialDialogHost? _tutorialDialogHost;
 	private HintDialogHost? _hintDialogHost;
 	private readonly ISaveGameStorage _saveStorage;
@@ -433,21 +432,13 @@ public partial class Session : Node
 		BeginMapScenePreload();
 		if (ResourceLoader.LoadThreadedGetStatus(BattleScenePath) == ResourceLoader.ThreadLoadStatus.InvalidResource)
 			ResourceLoader.LoadThreadedRequest(BattleScenePath);
-		BeginPreparedRun();
 	}
 
-	/// <summary>
-	/// Drops a background-prepared run so the next prepare uses current settings (e.g. tutorial toggle).
-	/// </summary>
-	public void DiscardPreparedRun()
-	{
-		var task = _preparedRunTask;
-		_preparedRunTask = null;
-		if (task is { IsCompleted: true, IsFaulted: false })
-			task.Result.Dispose();
-	}
-
-	public async Task BeginMapFromMenuAsync()
+	public async Task BeginMapFromMenuAsync(
+		double difficultyMultiplier,
+		bool tutorialsEnabled,
+		string fleetName,
+		string flagId)
 	{
 		if (_beginningMapFromMenu)
 			return;
@@ -456,14 +447,23 @@ public partial class Session : Node
 		try
 		{
 			PrepareFirstScene();
-			await WaitForPreparedRunAsync();
-			await WaitForMapScenePreloadAsync();
-
-			ClearSaveGame();
-			if (!TryAdoptPreparedRun())
-				StartNewRun();
-
-			NavigateToRunScene();
+			var generation = Task.Run(() => State.CreateNewRun(
+				Random.Shared.Next(), tutorialsEnabled, difficultyMultiplier, fleetName, flagId));
+			while (!generation.IsCompleted)
+				await ToSignal(GetTree().CreateTimer(0), SceneTreeTimer.SignalName.Timeout);
+			State? run = await generation;
+			try
+			{
+				await WaitForMapScenePreloadAsync();
+				ClearSaveGame();
+				AdoptRun(run);
+				run = null;
+				NavigateToRunScene();
+			}
+			finally
+			{
+				run?.Dispose();
+			}
 		}
 		finally
 		{
@@ -528,48 +528,6 @@ public partial class Session : Node
 			ResourceLoader.LoadThreadedRequest(MapScenePath);
 			_mapScenePreloadRequested = true;
 		}
-	}
-
-	private void BeginPreparedRun()
-	{
-		if (_preparedRunTask is { IsCompleted: false })
-			return;
-
-		if (_preparedRunTask is { IsCompleted: true, IsFaulted: false })
-			return;
-
-		_preparedRunTask = Task.Run(() =>
-			State.CreateNewRun(Random.Shared.Next(), GameSettings.ReadShowTutorials()));
-	}
-
-	private bool TryAdoptPreparedRun()
-	{
-		var task = _preparedRunTask;
-		if (task is null || !task.IsCompleted)
-			return false;
-
-		_preparedRunTask = null;
-		if (task.IsFaulted)
-		{
-			GameLog.LogException(
-				task.Exception!.GetBaseException(),
-				"Prepared run generation failed; falling back to synchronous generation.");
-			return false;
-		}
-
-		AdoptRun(task.Result);
-		return true;
-	}
-
-	private async Task WaitForPreparedRunAsync()
-	{
-		BeginPreparedRun();
-		var task = _preparedRunTask;
-		if (task is null)
-			return;
-
-		while (!task.IsCompleted)
-			await ToSignal(GetTree().CreateTimer(0), SceneTreeTimer.SignalName.Timeout);
 	}
 
 	private async Task WaitForMapScenePreloadAsync()

@@ -1,7 +1,7 @@
 using Godot;
 using GrimSpace.Components;
 
-namespace GrimSpace.World.StarSystem.Presentation.Ui;
+namespace GrimSpace.Ui.Components;
 
 /// <summary>Cursor arrow used to cycle pilots, pages, or scroll a roster.</summary>
 public static class HudCycleArrow

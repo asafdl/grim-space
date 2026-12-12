@@ -310,11 +310,14 @@ public static class GameSettings
 	public static void ApplyAutoUnpauseOnMove(bool enabled) =>
 		AutoUnpauseOnMove = enabled;
 
-	public static void SaveShowTutorials(bool enabled)
+	public static Error SaveShowTutorials(bool enabled)
 	{
-		var config = LoadOrCreate();
+		var config = new ConfigFile();
+		var error = config.Load(SettingsPath);
+		if (error != Error.Ok && error != Error.FileNotFound)
+			return error;
 		config.SetValue("gameplay", "show_tutorials", enabled);
-		config.Save(SettingsPath);
+		return config.Save(SettingsPath);
 	}
 
 	public static Error SaveShowHints(bool enabled)

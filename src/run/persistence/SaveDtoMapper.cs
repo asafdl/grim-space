@@ -579,6 +579,7 @@ public static class SaveDtoMapper
 			map.WaitingForPlayerInput,
 			Timeline = CaptureTimeline(map.Timeline.ToSnapshot(), registry),
 			Market = CaptureMarket(map.Market),
+			map.DifficultyMultiplier,
 			map.PendingWorldEvent,
 		}, registry.Options);
 	}
@@ -665,7 +666,10 @@ public static class SaveDtoMapper
 			terrain,
 			itemInventory,
 			waitingForPlayerInput: dto.WaitingForPlayerInput,
-			pendingWorldEvent: dto.PendingWorldEvent);
+			pendingWorldEvent: dto.PendingWorldEvent)
+		{
+			DifficultyMultiplier = dto.DifficultyMultiplier,
+		};
 	}
 
 	private static StarMarketDto CaptureMarket(StarMarket market) =>

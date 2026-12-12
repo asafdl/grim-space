@@ -47,6 +47,25 @@ public sealed class EncounterBudgetRollerTests
 	}
 
 	[Theory]
+	[InlineData(EDangerLevel.VeryLow, 0.5, 1)]
+	[InlineData(EDangerLevel.VeryLow, 1.5, 2)]
+	[InlineData(EDangerLevel.Low, 0.5, 1)]
+	[InlineData(EDangerLevel.Low, 1.0, 2)]
+	[InlineData(EDangerLevel.Low, 1.5, 3)]
+	[InlineData(EDangerLevel.Moderate, 0.5, 4)]
+	[InlineData(EDangerLevel.Moderate, 1.5, 11)]
+	public void Roll_ScalesAndRoundsPowerBudget(EDangerLevel danger, double multiplier, int expectedBudget)
+	{
+		var totals = Enumerable.Range(0, 100)
+			.Select(seed => EncounterBudgetRoller.Roll(seed, "scaled-budget", "hunt-encounter", danger, multiplier)
+				.Sum(ship => ShipPowerCatalog.PowerFor(ship.Chassis, ship.GearTier)))
+			.ToArray();
+
+		Assert.All(totals, total => Assert.InRange(total, 1, expectedBudget));
+		Assert.Contains(expectedBudget, totals);
+	}
+
+	[Theory]
 	[InlineData(EDangerLevel.VeryLow, 1)]
 	[InlineData(EDangerLevel.Low, 2)]
 	public void Roll_EarlyEncounters_UseBuzzInsteadOfMiners(EDangerLevel danger, int expectedCount)

@@ -14,6 +14,10 @@ internal readonly record struct FleetMarkerAppearance(FleetMarkerRole Role, Flee
 
 internal sealed class FleetMarkerGraphics : IDisposable
 {
+	private const string PlayerHullPath = "res://assets/models/ships/spaceship_3.glb";
+	private const float HullFillStrength = 0.8f;
+	private const string FlagBorderColor = "#52c9c8";
+	private const float FlagBorderWidth = 2.8f;
 	private const string ProjectionSvg = """
 		<defs><linearGradient id="light" x1="0%" y1="100%" x2="0%" y2="0%">
 		  <stop offset="0%" stop-color="#c5ffff" stop-opacity=".82"/>
@@ -43,7 +47,7 @@ internal sealed class FleetMarkerGraphics : IDisposable
 		    <path d="M29 13 H88 L42 65 H29 L23 59 V19 Z" fill="url(#firstField)"/>
 		    <path d="M88 13 H108 L93 39 L108 65 H42 Z" fill="url(#secondField)"/>
 		    <path d="M{{GAP_LEFT}} 65 H29 L23 59 V19 L29 13 H108 L93 39 L108 65 H{{GAP_RIGHT}}"
-		          fill="none" stroke="#52c9c8" stroke-width="2.8" stroke-linejoin="round"/>
+		          fill="none" stroke="{{BORDER_COLOR}}" stroke-width="{{BORDER_WIDTH}}" stroke-linejoin="round"/>
 		    <g fill="#fff8e9" stroke="#181c1e" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
 		      {{ICON}}
 		    </g>
@@ -126,7 +130,90 @@ internal sealed class FleetMarkerGraphics : IDisposable
 		hull.Name = "Hull";
 		hull.Position *= scale;
 		hull.Scale *= scale;
+		ApplyHullFill(hull);
+		foreach (var part in hull.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+			ApplyHullFill(part);
 		return hull;
+	}
+
+	internal static Node3D CreatePlayerHull(float diameter)
+	{
+		var scene = GD.Load<PackedScene>(PlayerHullPath)
+			?? throw new InvalidOperationException($"Could not load player fleet model '{PlayerHullPath}'.");
+		var model = scene.Instantiate<Node3D>();
+		try
+		{
+			var part = model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Single();
+			var mesh = part.Mesh
+				?? throw new InvalidOperationException($"Player fleet model '{PlayerHullPath}' has an empty mesh.");
+			ApplyHullFill(part);
+			var transform = Transform3D.Identity;
+			for (Node3D? node = part; node is not null; node = node.GetParent() as Node3D)
+				transform = node.Transform * transform;
+
+			// The imported nose points along +X; map headings use +Z.
+			var rotation = new Basis(Vector3.Up, -Mathf.Pi / 2f);
+			var bounds = new Transform3D(rotation, Vector3.Zero) * transform * mesh.GetAabb();
+			var footprint = new Vector2(bounds.Size.X, bounds.Size.Z).Length();
+			if (footprint <= 0f)
+				throw new InvalidOperationException($"Player fleet model '{PlayerHullPath}' has no footprint.");
+
+			var scale = diameter / footprint;
+			var center = bounds.GetCenter();
+			var hull = new Node3D
+			{
+				Name = "Hull",
+				Basis = rotation.ScaledLocal(Vector3.One * scale),
+				Position = new Vector3(-center.X * scale, 0.006f - bounds.Position.Y * scale, -center.Z * scale),
+			};
+			part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+			hull.AddChild(model);
+			return hull;
+		}
+		finally
+		{
+			if (model.GetParent() is null)
+				model.Free();
+		}
+	}
+
+	private static void ApplyHullFill(MeshInstance3D part)
+	{
+		if (part.Mesh is not { } mesh)
+			return;
+
+		for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+		{
+			if (part.GetActiveMaterial(surface) is not BaseMaterial3D source)
+				throw new InvalidOperationException($"Starmap hull part '{part.Name}' needs a base material on surface {surface}.");
+
+			var material = (BaseMaterial3D)source.Duplicate();
+			if (source.EmissionEnabled)
+			{
+				// An additive pass lifts the hull without replacing its authored glow map.
+				material.NextPass = new StandardMaterial3D
+				{
+					ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+					Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+					BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+					CullMode = source.CullMode,
+					AlbedoColor = new Color(source.AlbedoColor, HullFillStrength),
+					AlbedoTexture = source.AlbedoTexture,
+					Uv1Scale = source.Uv1Scale,
+					Uv1Offset = source.Uv1Offset,
+					NextPass = source.NextPass,
+				};
+			}
+			else
+			{
+				material.EmissionEnabled = true;
+				material.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply;
+				material.Emission = source.AlbedoColor;
+				material.EmissionTexture = source.AlbedoTexture;
+				material.EmissionEnergyMultiplier = HullFillStrength;
+			}
+			part.SetSurfaceOverrideMaterial(surface, material);
+		}
 	}
 
 	private (Texture2D Cinematic, Texture2D Overview) GetTextures(FleetMarkerAppearance appearance)
@@ -146,6 +233,70 @@ internal sealed class FleetMarkerGraphics : IDisposable
 	internal (Sprite3D Flag, Sprite3D OverviewFlag) CreateFlags(FleetMarkerAppearance appearance)
 	{
 		var (cinematic, overview) = GetTextures(appearance);
+		return CreateFlags(cinematic, overview);
+	}
+
+	internal static (Sprite3D Flag, Sprite3D OverviewFlag) CreatePlayerFlags(Texture2D artwork, Color outlineColor)
+	{
+		using var source = artwork.GetImage();
+		if (source.IsCompressed())
+		{
+			var error = source.Decompress();
+			if (error != Error.Ok)
+				throw new InvalidOperationException($"Could not decompress player fleet flag: {error}.");
+		}
+		var bounds = source.GetUsedRect();
+		if (!bounds.HasArea())
+			throw new InvalidOperationException("Player fleet flag artwork is empty.");
+		using var face = source.GetRegion(bounds);
+		face.Convert(Image.Format.Rgba8);
+
+		using var projection = new Image();
+		var result = projection.LoadSvgFromString(
+			$"""<svg xmlns="http://www.w3.org/2000/svg" width="144" height="128">{ProjectionSvg}</svg>""");
+		if (result != Error.Ok)
+			throw new InvalidOperationException($"Could not create player fleet flag projection: {result}.");
+		projection.Convert(Image.Format.Rgba8);
+		var aspect = (float)face.GetHeight() / face.GetWidth();
+		var height = Mathf.RoundToInt(85 * aspect);
+		face.Resize(85, height, Image.Interpolation.Lanczos);
+		using var cinematicFace = OutlineFlag(face, outlineColor);
+		projection.BlendRect(cinematicFace, new Rect2I(Vector2I.Zero, cinematicFace.GetSize()),
+			new Vector2I(54, 65 - height) - (cinematicFace.GetSize() - face.GetSize()) / 2);
+		var cinematic = ImageTexture.CreateFromImage(projection);
+
+		face.Resize(94, Mathf.RoundToInt(94 * aspect), Image.Interpolation.Lanczos);
+		using var overviewFace = OutlineFlag(face, outlineColor);
+		return CreateFlags(cinematic, ImageTexture.CreateFromImage(overviewFace));
+	}
+
+	private static Image OutlineFlag(Image face, Color color)
+	{
+		var padding = Mathf.CeilToInt(FlagBorderWidth);
+		var size = face.GetSize();
+		var outline = Image.CreateEmpty(size.X + 2 * padding, size.Y + 2 * padding, false, Image.Format.Rgba8);
+		for (var y = 0; y < outline.GetHeight(); y++)
+		for (var x = 0; x < outline.GetWidth(); x++)
+		{
+			var alpha = 0f;
+			for (var dy = -padding; dy <= padding; dy++)
+			for (var dx = -padding; dx <= padding; dx++)
+			{
+				var px = x + dx - padding;
+				var py = y + dy - padding;
+				if (px < 0 || px >= size.X || py < 0 || py >= size.Y)
+					continue;
+				var coverage = Mathf.Clamp(FlagBorderWidth + 0.5f - Mathf.Sqrt(dx * dx + dy * dy), 0f, 1f);
+				alpha = Mathf.Max(alpha, face.GetPixel(px, py).A * coverage);
+			}
+			outline.SetPixel(x, y, new Color(color, alpha));
+		}
+		outline.BlendRect(face, new Rect2I(Vector2I.Zero, size), new Vector2I(padding, padding));
+		return outline;
+	}
+
+	private static (Sprite3D Flag, Sprite3D OverviewFlag) CreateFlags(Texture2D cinematic, Texture2D overview)
+	{
 		var flag = new Sprite3D
 		{
 			Name = "Flag",
@@ -202,6 +353,8 @@ internal sealed class FleetMarkerGraphics : IDisposable
 		};
 		var offset = includeBeam ? 31 : 0;
 		var content = FlagSvg.Replace("{{BEAM}}", includeBeam ? ProjectionSvg : "")
+			.Replace("{{BORDER_COLOR}}", FlagBorderColor)
+			.Replace("{{BORDER_WIDTH}}", FlagBorderWidth.ToString(System.Globalization.CultureInfo.InvariantCulture))
 			.Replace("{{FACE_OFFSET}}", offset.ToString(System.Globalization.CultureInfo.InvariantCulture))
 			.Replace("{{GAP_LEFT}}", includeBeam ? "30" : "40")
 			.Replace("{{GAP_RIGHT}}", includeBeam ? "77" : "91")

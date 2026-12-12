@@ -154,7 +154,8 @@ public static class ContractFactory
 		}
 
 		var spawnSeed = unchecked((int)StableSeedMixer.From(map.Seed).Add(contractId).Add(groupId).Value);
-		members ??= EncounterBudgetRoller.Roll(map.Seed, contractId, "hunt-encounter", danger);
+		members ??= EncounterBudgetRoller.Roll(
+			map.Seed, contractId, "hunt-encounter", danger, map.DifficultyMultiplier);
 		var spawnSpec = new FleetSpawnSpec(
 			fleetType,
 			faction,
@@ -596,7 +597,8 @@ public static class ContractFactory
 			.Add(contractId)
 			.Add("wreckage-ambush")
 			.Value);
-		var members = EncounterBudgetRoller.Roll(map.Seed, contractId, "wreckage-ambush", args.Danger);
+		var members = EncounterBudgetRoller.Roll(
+			map.Seed, contractId, "wreckage-ambush", args.Danger, map.DifficultyMultiplier);
 		return new WreckageOutcome.Ambush(
 			new FleetSpawnSpec(fleetType, faction, ambushSeed, members));
 	}

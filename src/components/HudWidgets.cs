@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Text;
 using Godot;
 using GrimSpace.Ui.Components;
 
@@ -7,6 +8,69 @@ namespace GrimSpace.Components;
 public static class HudWidgets
 {
 	public const string LeaveButtonLabel = "Leave";
+
+	public static TextEdit CreateIdentityField(string value, string label, int maxLength, float maxWidth)
+	{
+		var field = new TextEdit
+		{
+			Text = LimitIdentity(value, maxLength),
+			TooltipText = $"{label}: Enter to save, Escape to cancel",
+			CustomMinimumSize = new Vector2(40, 0),
+			SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+			ScrollFitContentHeight = true,
+			WrapMode = TextEdit.LineWrappingMode.Boundary,
+			TabInputMode = false,
+			CaretMultiple = false,
+		};
+		field.AddThemeStyleboxOverride("normal", new StyleBoxFlat
+		{
+			BgColor = HudPalettes.BlueCyan.Surface.Lerp(HudPalettes.BlueCyan.Border, 0.2f),
+		});
+		field.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		void UpdateWidth()
+		{
+			if (!field.IsInsideTree())
+				return;
+
+			var font = field.GetThemeFont("font");
+			var fontSize = field.GetThemeFontSize("font_size");
+			var width = font.GetStringSize(field.Text, fontSize: fontSize).X;
+			field.CustomMinimumSize = new Vector2(
+				Mathf.Clamp(Mathf.Ceil(width) + 12, 40, maxWidth),
+				0);
+		}
+
+		var lastValid = field.Text;
+		field.Ready += UpdateWidth;
+		field.TextSet += () =>
+		{
+			lastValid = field.Text;
+			UpdateWidth();
+		};
+		field.TextChanged += () =>
+		{
+			if (field.Text.EnumerateRunes().Count() > maxLength
+				|| field.Text.EnumerateRunes().Any(rune =>
+					!Rune.IsLetterOrDigit(rune) && rune.Value is not (' ' or '-')))
+			{
+				var line = field.GetCaretLine();
+				var column = field.GetCaretColumn();
+				field.Text = lastValid;
+				line = Mathf.Min(line, field.GetLineCount() - 1);
+				field.SetCaretLine(line);
+				field.SetCaretColumn(Mathf.Min(column, field.GetLine(line).EnumerateRunes().Count()));
+			}
+			else
+			{
+				lastValid = field.Text;
+			}
+			UpdateWidth();
+		};
+		return field;
+	}
+
+	public static string LimitIdentity(string value, int maxLength) =>
+		string.Concat(value.EnumerateRunes().Take(maxLength).Select(rune => rune.ToString()));
 
 	public static Control CreateCenteredDivider(float height, Color color)
 	{

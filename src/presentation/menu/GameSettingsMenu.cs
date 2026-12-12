@@ -11,7 +11,6 @@ public partial class GameSettingsMenu : Control
 
 	public event Action? CloseRequested;
 
-	public GameSettingsApplicator.Host Host { get; set; } = GameSettingsApplicator.Host.InRun;
 
 	private UiSelect _displayMode = null!;
 	private UiSelect _resolution = null!;
@@ -415,7 +414,7 @@ public partial class GameSettingsMenu : Control
 	private void OnApply()
 	{
 		var snapshot = CaptureUiSnapshot();
-		if (!GameSettingsApplicator.TryCommit(snapshot, Host, out var error))
+		if (!GameSettingsApplicator.TryCommit(snapshot, out var error))
 		{
 			_keyBindingsTab.ShowStatus(error ?? "Could not apply settings.");
 			return;
@@ -504,7 +503,7 @@ public partial class GameSettingsMenu : Control
 	private void ApplyAndExit()
 	{
 		var snapshot = CaptureUiSnapshot();
-		if (!GameSettingsApplicator.TryCommit(snapshot, Host, out var error))
+		if (!GameSettingsApplicator.TryCommit(snapshot, out var error))
 		{
 			_unsavedChangesStatus.Text = error ?? "Could not apply settings.";
 			return;

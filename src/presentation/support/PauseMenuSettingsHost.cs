@@ -15,7 +15,6 @@ public sealed class PauseMenuSettingsHost
 	public void Attach(Control parent)
 	{
 		_menu = GD.Load<PackedScene>(ScenePath).Instantiate<GameSettingsMenu>();
-		_menu.Host = GameSettingsApplicator.Host.InRun;
 		_menu.Visible = false;
 		_menu.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		_menu.AnchorRight = 1f;

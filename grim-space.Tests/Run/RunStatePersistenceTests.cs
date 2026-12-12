@@ -26,6 +26,38 @@ namespace GrimSpace.Tests.Run;
 [IntegrationTestSuite]
 public sealed class RunStatePersistenceTests
 {
+	[Theory]
+	[InlineData(false, 0.5)]
+	[InlineData(true, 1.5)]
+	public void NewRun_RoundTripsFleetIdentityAndDifficulty(bool tutorialsEnabled, double multiplier)
+	{
+		using var run = State.CreateNewRun(
+			42, tutorialsEnabled, multiplier, "Test Fleet", "03-violet-wedge");
+		var registry = PersistenceRegistry.CreateDefault();
+		var document = SaveGameDocument.Create(
+			"test", "map", run.CaptureSnapshot(registry), options: registry.Options);
+
+		var snapshot = ReflectionJson.Read<RunStateSnapshotDto>(document.Payload, registry.Options);
+		using var restored = State.FromSnapshot(snapshot, registry);
+
+		Assert.Equal("Test Fleet", restored.FleetName);
+		Assert.Equal("03-violet-wedge", restored.FleetFlagId);
+		Assert.Equal(multiplier, restored.StarSystem.Map.DifficultyMultiplier);
+		Assert.Equal(tutorialsEnabled, restored.Tutorials is not null);
+	}
+
+	[Fact]
+	public void RegenerateMap_PreservesNewRunDifficultyAndIdentity()
+	{
+		using var run = State.CreateNewRun(42, false, 1.5, "Test Fleet", "03-violet-wedge");
+
+		run.RegenerateMap(99);
+
+		Assert.Equal(1.5, run.StarSystem.Map.DifficultyMultiplier);
+		Assert.Equal("Test Fleet", run.FleetName);
+		Assert.Equal("03-violet-wedge", run.FleetFlagId);
+	}
+
 	[Fact]
 	public void RegenerateMap_PreservesRunOwnedState()
 	{

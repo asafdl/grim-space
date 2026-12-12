@@ -18,4 +18,6 @@ public sealed record RunStateSnapshotDto(
 	BattleWorldSaveDto? BattleWorld,
 	IReadOnlyList<StarSystemRuntimeDto> StarSystemRuntimes,
 	RunStatisticsDto Statistics,
+	string FleetName,
+	string FleetFlagId,
 	PilotIdentityAllocatorDto? PilotIdentity = null);

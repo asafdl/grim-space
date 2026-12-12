@@ -70,4 +70,19 @@ public sealed class StarterContractTests(StarMapFixture maps)
 			Assert.False(string.IsNullOrWhiteSpace(searchArea.Intel.LandmarkCId));
 		}
 	}
+
+	[Theory]
+	[InlineData(0.5)]
+	[InlineData(1.5)]
+	public void BeatAHunt_KeepsScriptedFleetAtAnyDifficulty(double multiplier)
+	{
+		var map = maps.Fresh(42);
+		map.DifficultyMultiplier = multiplier;
+
+		TutorialBeatContracts.OfferBeatA(map);
+
+		var contract = Assert.Single(map.ContractRegistry.Pending);
+		var hunt = Assert.IsType<HuntObjective>(contract.Objective);
+		Assert.Equal(TutorialBeatContracts.BeatAHuntMembers, Assert.Single(hunt.SpawnGroups).Spawn.Members);
+	}
 }

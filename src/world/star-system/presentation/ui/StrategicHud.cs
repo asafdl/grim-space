@@ -24,11 +24,16 @@ public partial class StrategicHud : CanvasLayer
 	/// <summary>Above map UI (layer 11) facade pins; below pause menu (layer 15).</summary>
 	private const int ModalCanvasLayer = 14;
 	private const int PilotSpeechCanvasLayer = 12;
-	private const float LandmarkHintGap = 16f;
+	private const float HintGap = 16f;
 	private const string LandmarkObjectiveHint =
 		"You can click on landmarks in the objective box to see their position in the world";
+	private const string FleetInventoryHint =
+		"You can equip gained items in fleet inventory";
 
 	private static State? _landmarkHintPresentedFor;
+	private static State? _fleetInventoryHintRun;
+	private static int _fleetInventoryHintStashCount;
+	private static State? _fleetInventoryHintPresentedFor;
 
 	private PilotSpeechHost _pilotSpeech = null!;
 	private CanvasLayer _modalLayer = null!;
@@ -42,6 +47,7 @@ public partial class StrategicHud : CanvasLayer
 	private ReportIssueDialog _reportIssueDialog = null!;
 	private StarSystemOrchestrator _orchestrator = null!;
 	private bool _landmarkHintOpen;
+	private bool _fleetInventoryHintOpen;
 
 	public ObjectivesHud Objectives => _objectivesHud;
 	public PlayerFleetHud PlayerFleet => _playerFleetHud;
@@ -99,6 +105,7 @@ public partial class StrategicHud : CanvasLayer
 	public override void _Process(double delta)
 	{
 		SyncObjectives();
+		PresentFleetInventoryHint();
 		SyncTravelFuelStatus();
 		_playerFleetHud.Sync(Session.Instance.Run);
 	}
@@ -116,7 +123,7 @@ public partial class StrategicHud : CanvasLayer
 		_contractStateSubscription.Dispose();
 		_resourceFeed.Dispose();
 		_orchestrator.WorldUpdated -= OnWorldUpdated;
-		if (_landmarkHintOpen)
+		if (_landmarkHintOpen || _fleetInventoryHintOpen)
 			Session.Instance.HintDialogHost.CloseHint();
 	}
 
@@ -171,6 +178,12 @@ public partial class StrategicHud : CanvasLayer
 		{
 			GD.PushWarning("Unable to open fleet inventory with an empty pilot roster.");
 			return;
+		}
+
+		if (_fleetInventoryHintOpen)
+		{
+			_fleetInventoryHintOpen = false;
+			Session.Instance.HintDialogHost.CloseHint();
 		}
 
 		_pilotSheet.Open(run, pilot.Id, showInventory: true);
@@ -247,6 +260,9 @@ public partial class StrategicHud : CanvasLayer
 
 	private void PresentLandmarkHint(IReadOnlyList<ActiveObjective> objectives)
 	{
+		if (_fleetInventoryHintOpen)
+			return;
+
 		var run = Session.Instance.Run;
 		if (!objectives.Any(objective => objective.Id == StoryObjective.FirstContractId))
 			return;
@@ -254,7 +270,7 @@ public partial class StrategicHud : CanvasLayer
 		if (!_objectivesHud.TryGetFirstEntryScreenPosition(out var entryPosition))
 			return;
 
-		var hintPosition = entryPosition + new Vector2(-LandmarkHintGap, 0f);
+		var hintPosition = entryPosition + new Vector2(-HintGap, 0f);
 		if (ReferenceEquals(_landmarkHintPresentedFor, run))
 		{
 			if (_landmarkHintOpen)
@@ -273,6 +289,44 @@ public partial class StrategicHud : CanvasLayer
 
 		_landmarkHintPresentedFor = run;
 		_landmarkHintOpen = true;
+	}
+
+	private void PresentFleetInventoryHint()
+	{
+		var run = Session.Instance.Run;
+		var count = run.ItemInventory.StashCoresOwnedBy(State.PlayerFleetUnitId).Count;
+		if (!ReferenceEquals(_fleetInventoryHintRun, run))
+		{
+			_fleetInventoryHintRun = run;
+			_fleetInventoryHintStashCount = count;
+			return;
+		}
+
+		var firstItemReceived = _fleetInventoryHintStashCount == 0 && count > 0;
+		if (!firstItemReceived)
+			_fleetInventoryHintStashCount = count;
+
+		if (!_playerFleetHud.TryGetFleetInventoryScreenPosition(out var buttonEdge))
+			return;
+
+		var hintPosition = buttonEdge + new Vector2(HintGap, 0f);
+		if (ReferenceEquals(_fleetInventoryHintPresentedFor, run))
+		{
+			if (_fleetInventoryHintOpen)
+				Session.Instance.HintDialogHost.MoveHint(hintPosition);
+			return;
+		}
+
+		if (!firstItemReceived || !GameSettings.ReadShowHints())
+			return;
+
+		_landmarkHintOpen = false;
+		if (!Session.Instance.HintDialogHost.ShowHint(FleetInventoryHint, hintPosition))
+			return;
+
+		_fleetInventoryHintPresentedFor = run;
+		_fleetInventoryHintOpen = true;
+		_fleetInventoryHintStashCount = count;
 	}
 
 	private void SyncTravelFuelStatus()

@@ -2,6 +2,7 @@ using Godot;
 using GrimSpace.World.StarSystem.Presentation.Picking;
 using GrimSpace.Math;
 using GrimSpace.Math.Grid;
+using GrimSpace.Presentation;
 using GrimSpace.World.Factions;
 using GrimSpace.World.StarSystem;
 using GrimSpace.World.StarSystem.Contracts;
@@ -15,8 +16,6 @@ namespace GrimSpace.World.StarSystem.Presentation.Map;
 public partial class UnitsView : Node3D
 {
 	// Ships are symbolic map icons; star scale comes from Star.DefaultRadius via MapView.
-	private const float ShipLength = 0.05f;
-	private const float ShipWidth = 0.028f;
 	private const float RingRadius = 0.095f;
 	private const float RingStroke = 0.012f;
 	private const float RingAlpha = 0.42f;
@@ -31,7 +30,6 @@ public partial class UnitsView : Node3D
 	private const float BeaconHeight = 0.80f;
 	private const int RingSegments = 24;
 	private const float RingYOffset = 0.004f;
-	private const float HullYOffset = 0.006f;
 	private const float MarkerYOffset = 0.02f;
 	private const float TrailYOffset = 0.012f;
 	private const float TrailThickness = 0.0035f;
@@ -43,6 +41,7 @@ public partial class UnitsView : Node3D
 	private readonly Dictionary<string, UnitVisual> _units = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, List<Vector3>> _trailHistory = new(StringComparer.Ordinal);
 	private readonly FleetMarkerGraphics _fleetGraphics = new();
+	private Texture2D _playerFlagTexture = null!;
 
 	private int _width;
 	private int _height;
@@ -54,8 +53,9 @@ public partial class UnitsView : Node3D
 
 	public override void _ExitTree() => _fleetGraphics.Dispose();
 
-	public void Build(StarMap world)
+	public void Build(StarMap world, string playerFlagId)
 	{
+		_playerFlagTexture = FleetFlagAssets.Get(playerFlagId).LoadTexture();
 		foreach (var child in GetChildren().ToArray())
 		{
 			RemoveChild(child);
@@ -119,11 +119,11 @@ public partial class UnitsView : Node3D
 				continue;
 			}
 
-			if (unitVisual.FleetMarker is { } fleetMarker)
+			if (unitVisual.FleetMarker is { Appearance: { } currentAppearance } fleetMarker)
 			{
 				var appearance = FleetMarkerGraphics.Resolve(
 					unit.State.Type, unit.State.Faction, TryGetBlackMarketMeetingId(world, unit.State, out _));
-				if (appearance != fleetMarker.Appearance)
+				if (appearance != currentAppearance)
 				{
 					unitVisual.Marker.RemoveChild(fleetMarker.Root);
 					fleetMarker.Root.QueueFree();
@@ -136,7 +136,10 @@ public partial class UnitsView : Node3D
 			var mapPosition = MapMapping.ToWorld(sample.X, sample.Z, _width, _height);
 			var worldPosition = mapPosition + Vector3.Up * MarkerYOffset;
 			unitVisual.Marker.Position = worldPosition;
-			unitVisual.Marker.Rotation = new Vector3(0f, sample.HeadingY, 0f);
+			if (sample.HeadingY is { } heading)
+				unitVisual.Marker.Rotation = new Vector3(0f, heading, 0f);
+			else if (unit.State.Type != EType.PlayerFleet)
+				unitVisual.Marker.Rotation = Vector3.Zero;
 
 			if (unitVisual.Beacon is { Root: var beaconRoot })
 			{
@@ -165,7 +168,8 @@ public partial class UnitsView : Node3D
 			var docked = world.DockAt(world.FleetRegistry.FleetOf(unitId).State) is not null;
 			var depth = -camera.ToLocal(visual.Marker.GlobalPosition).Z;
 			fleet.Root.Scale = Vector3.One * Mathf.Clamp(depth / 6f, 1f, 2f);
-			fleet.Hull.Visible = !overview;
+			if (fleet.Hull is { } hull)
+				hull.Visible = !overview;
 			fleet.Flag.Visible = !overview && !docked;
 			fleet.Flag.Scale = Vector3.One * flagScale;
 			fleet.Flag.Position = new Vector3(0f, 0.1f + 0.0855f * (flagScale - 1f), 0f);
@@ -280,12 +284,9 @@ public partial class UnitsView : Node3D
 		var color = ColorForUnit(state);
 		var ringColor = RingColorForUnit(world, state);
 		var isPlayer = state.Type == EType.PlayerFleet;
-		var hullScale = isPlayer ? 1.35f : 1f;
 		var ringScale = isPlayer ? PlayerRingScale : 1f;
 		var ringRadius = RingRadius * ringScale;
 		var ringStroke = RingStroke * ringScale;
-		var shipLength = ShipLength * hullScale;
-		var shipWidth = ShipWidth * hullScale;
 		var root = new Node3D { Name = $"Unit_{state.Id}", Visible = false };
 		var marker = new Node3D { Name = "Marker" };
 		var ring = new MeshInstance3D
@@ -297,33 +298,19 @@ public partial class UnitsView : Node3D
 			MaterialOverride = CreateRingMaterial(ringColor),
 		};
 		marker.AddChild(ring);
-		FleetMarkerVisual? fleetMarker = null;
+		FleetMarkerVisual fleetMarker;
 		if (isPlayer)
 		{
-			marker.AddChild(new MeshInstance3D
-			{
-				Name = "Hull",
-				Position = new Vector3(0f, HullYOffset, 0f),
-				Mesh = BuildShipTriangleMesh(shipLength, shipWidth),
-				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-				MaterialOverride = new StandardMaterial3D
-				{
-					ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-					AlbedoColor = color,
-					EmissionEnabled = true,
-					Emission = color,
-					EmissionEnergyMultiplier = 0.45f,
-					CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-				},
-			});
+			marker.AddChild(FleetMarkerGraphics.CreatePlayerHull(2f * ringRadius - ringStroke));
+			fleetMarker = CreateFleetMarker(null, null, FleetMarkerGraphics.CreatePlayerFlags(_playerFlagTexture, PlayerColor));
 		}
 		else
 		{
 			var appearance = FleetMarkerGraphics.Resolve(
 				state.Type, state.Faction, TryGetBlackMarketMeetingId(world, state, out _));
 			fleetMarker = CreateFleetMarker(appearance);
-			marker.AddChild(fleetMarker.Root);
 		}
+		marker.AddChild(fleetMarker.Root);
 		root.AddChild(marker);
 
 		var beacon = isPlayer ? BuildPlayerBeacon(root, color) : null;
@@ -366,15 +353,20 @@ public partial class UnitsView : Node3D
 		return new UnitVisual(root, marker, ring, trailSegments, beacon) { FleetMarker = fleetMarker };
 	}
 
-	private FleetMarkerVisual CreateFleetMarker(FleetMarkerAppearance appearance)
+	private FleetMarkerVisual CreateFleetMarker(FleetMarkerAppearance appearance) =>
+		CreateFleetMarker(appearance, FleetMarkerGraphics.CreateHull(appearance.Role), _fleetGraphics.CreateFlags(appearance));
+
+	private static FleetMarkerVisual CreateFleetMarker(
+		FleetMarkerAppearance? appearance,
+		MeshInstance3D? hull,
+		(Sprite3D Flag, Sprite3D OverviewFlag) flags)
 	{
 		var root = new Node3D { Name = "FleetAppearance" };
-		var hull = FleetMarkerGraphics.CreateHull(appearance.Role);
-		var (flag, overviewFlag) = _fleetGraphics.CreateFlags(appearance);
-		root.AddChild(hull);
-		root.AddChild(flag);
-		root.AddChild(overviewFlag);
-		return new FleetMarkerVisual(appearance, root, hull, flag, overviewFlag);
+		if (hull is not null)
+			root.AddChild(hull);
+		root.AddChild(flags.Flag);
+		root.AddChild(flags.OverviewFlag);
+		return new FleetMarkerVisual(appearance, root, hull, flags.Flag, flags.OverviewFlag);
 	}
 
 	private static Color RingColorForUnit(StarMap world, Units.State state)
@@ -714,30 +706,6 @@ public partial class UnitsView : Node3D
 		return mesh;
 	}
 
-	private static ArrayMesh BuildShipTriangleMesh(float length, float width)
-	{
-		var halfLength = length * 0.5f;
-		var halfWidth = width * 0.5f;
-		var vertices = new Vector3[]
-		{
-			new(0f, 0f, halfLength),
-			new(-halfWidth, 0f, -halfLength),
-			new(halfWidth, 0f, -halfLength),
-		};
-		var normals = new Vector3[] { Vector3.Up, Vector3.Up, Vector3.Up };
-		var indices = new int[] { 0, 1, 2 };
-
-		var arrays = new Godot.Collections.Array();
-		arrays.Resize((int)Mesh.ArrayType.Max);
-		arrays[(int)Mesh.ArrayType.Vertex] = vertices;
-		arrays[(int)Mesh.ArrayType.Normal] = normals;
-		arrays[(int)Mesh.ArrayType.Index] = indices;
-
-		var mesh = new ArrayMesh();
-		mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-		return mesh;
-	}
-
 	private static TrafficSample ResolveSample(
 		StarMap world,
 		Units.Fleet unit,
@@ -759,9 +727,9 @@ public partial class UnitsView : Node3D
 		}
 
 		var sample = FleetPositionSampler.Sample(world, unit.State, runtime, tickFraction);
-		var heading = sample.Tangent is { } tangent
+		float? heading = sample.Tangent is { } tangent
 			? Mathf.Atan2(tangent.X * 0.001f, tangent.Z * 0.001f)
-			: 0f;
+			: null;
 		return new TrafficSample(sample.X, sample.Z, heading);
 	}
 
@@ -777,9 +745,9 @@ public partial class UnitsView : Node3D
 
 	private sealed record PlayerBeaconVisual(Node3D Root);
 	private sealed record FleetMarkerVisual(
-		FleetMarkerAppearance Appearance, Node3D Root, MeshInstance3D Hull, Sprite3D Flag, Sprite3D OverviewFlag);
+		FleetMarkerAppearance? Appearance, Node3D Root, MeshInstance3D? Hull, Sprite3D Flag, Sprite3D OverviewFlag);
 
-	private readonly record struct TrafficSample(double X, double Z, float HeadingY);
+	private readonly record struct TrafficSample(double X, double Z, float? HeadingY);
 
 	private static double GridDistanceSquared(Coord grid, TrafficSample sample)
 	{

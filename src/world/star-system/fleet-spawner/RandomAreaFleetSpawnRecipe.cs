@@ -49,7 +49,7 @@ public static class RandomAreaFleetSpawnRecipe
 			EType.PirateFleet,
 			EFaction.Pirates,
 			seed,
-			EncounterBudgetRoller.Roll(map.Seed, id, "random-area-fleet", danger),
+			EncounterBudgetRoller.Roll(map.Seed, id, "random-area-fleet", danger, map.DifficultyMultiplier),
 			PatrolRadius,
 			AggressionRatingOverride: tick <= FleetSpawnerConfig.DefaultCadenceTicks ? 0 : null);
 		fleet = MapFleetFactory.CreatePatrolFleet(spec, coord, id, id);

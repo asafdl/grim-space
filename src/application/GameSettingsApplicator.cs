@@ -7,12 +7,6 @@ namespace GrimSpace.Application;
 /// </summary>
 public static class GameSettingsApplicator
 {
-	public enum Host
-	{
-		MainMenu,
-		InRun,
-	}
-
 	public static GameSettingsSessionSnapshot CapturePersisted() =>
 		new(
 			GameSettings.ReadVideoConfig(),
@@ -47,13 +41,11 @@ public static class GameSettingsApplicator
 
 	public static bool TryCommit(
 		GameSettingsSessionSnapshot snapshot,
-		Host host,
 		out string? error)
 	{
 		if (!GameInputBindings.TryValidateCommitted(snapshot.KeyBindings, out error))
 			return false;
 
-		var tutorialsChanged = snapshot.ShowTutorials != GameSettings.ReadShowTutorials();
 		if (GameSettings.SaveAll(
 				snapshot.Video,
 				snapshot.Audio,
@@ -76,12 +68,6 @@ public static class GameSettingsApplicator
 		Preview(snapshot);
 		if (!snapshot.ShowHints)
 			Session.Instance.HintDialogHost.CloseHint();
-		if (tutorialsChanged && host == Host.MainMenu)
-		{
-			Session.Instance.DiscardPreparedRun();
-			Session.Instance.PrepareFirstScene();
-		}
-
 		error = null;
 		return true;
 	}
@@ -106,10 +92,8 @@ public static class GameSettingsApplicator
 		bool invertVerticalCameraMovement,
 		float battleCameraSensitivity,
 		bool showActionLog,
-		bool autoUnpauseOnMove,
-		Host host)
+		bool autoUnpauseOnMove)
 	{
-		var tutorialsChanged = showTutorials != GameSettings.ReadShowTutorials();
 		if (GameSettings.SaveGameplayPreferences(
 				showTutorials,
 				battleMouseCameraPan,
@@ -129,11 +113,6 @@ public static class GameSettingsApplicator
 		GameSettings.ApplyBattleCameraSensitivity(battleCameraSensitivity);
 		GameSettings.ApplyShowActionLog(showActionLog);
 		GameSettings.ApplyAutoUnpauseOnMove(autoUnpauseOnMove);
-		if (tutorialsChanged && host == Host.MainMenu)
-		{
-			Session.Instance.DiscardPreparedRun();
-			Session.Instance.PrepareFirstScene();
-		}
 	}
 
 	public static bool TryCommitKeyBindings(

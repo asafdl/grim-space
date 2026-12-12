@@ -21,4 +21,5 @@ public sealed record StarMapSaveDto(
 	bool WaitingForPlayerInput,
 	TimelineSnapshotDto Timeline,
 	StarMarketDto Market,
+	double DifficultyMultiplier,
 	PendingWorldEvent? PendingWorldEvent = null);

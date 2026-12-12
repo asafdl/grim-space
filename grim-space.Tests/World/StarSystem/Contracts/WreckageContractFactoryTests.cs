@@ -30,6 +30,24 @@ public sealed class WreckageContractFactoryTests(StarMapFixture maps)
 		Assert.True(AreaIntelDisplay.TryParseLinkableSegments(wreckage.SearchArea.Intel, out _));
 	}
 
+	[Theory]
+	[InlineData(0.5, 1)]
+	[InlineData(1.5, 2)]
+	public void TryBuildWreckage_AmbushUsesMapDifficulty(double multiplier, int enemyCount)
+	{
+		var map = maps.Fresh(42);
+		map.DifficultyMultiplier = multiplier;
+		var args = CreateWreckageArgs(map, tick: 3, slot: 1);
+		var contractId = Enumerable.Range(0, 100)
+			.Select(index => $"difficulty-wreck-{index}")
+			.First(id => !WreckageSalvageRoller.RollSalvageOutcome(map.Seed, id));
+
+		Assert.True(ContractFactory.TryBuildWreckage(map, contractId, args, out var contract));
+		var objective = Assert.IsType<WreckageObjective>(contract.Objective);
+		var ambush = Assert.IsType<WreckageOutcome.Ambush>(objective.Outcome);
+		Assert.Equal(enemyCount, ambush.Fleet.Members.Count);
+	}
+
 	[Fact]
 	public void TryBuildWreckage_FailsWhenNoNavigationLandmarks()
 	{

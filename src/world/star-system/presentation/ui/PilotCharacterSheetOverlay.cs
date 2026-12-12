@@ -1,5 +1,4 @@
 using Godot;
-using System.Text;
 using GrimSpace.Components;
 using GrimSpace.Pilots;
 using GrimSpace.Run;
@@ -44,8 +43,6 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 	private readonly ModalShell _shell;
 	private readonly CompactConfirmationPopup _dismissPopup;
 	private string? _pilotId;
-	private Control? _identityEditArea;
-	private Action? _cancelIdentityEdit;
 	private Control? _inventoryView;
 	private bool _inventoryVisible;
 
@@ -74,8 +71,6 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 		_shell.SetDismissVisible(true);
 		_shell.Closed += () =>
 		{
-			_cancelIdentityEdit = null;
-			_identityEditArea = null;
 			_dismissPopup.Hide();
 			Closed?.Invoke();
 		};
@@ -107,23 +102,11 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 
 	public void Close()
 	{
-		_cancelIdentityEdit = null;
-		_identityEditArea = null;
 		_dismissPopup.Hide();
 		_shell.Close();
 	}
 
 	public bool TryHandleInput(InputEvent @event) => _shell.TryHandleInput(@event);
-
-	public override void _Input(InputEvent @event)
-	{
-		if (_shell.IsOpen
-			&& _cancelIdentityEdit is not null
-			&& _identityEditArea is not null
-			&& @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
-			&& !_identityEditArea.GetGlobalRect().HasPoint(_identityEditArea.GetGlobalMousePosition()))
-			_cancelIdentityEdit();
-	}
 
 	public void Open(
 		Pilot pilot,
@@ -136,8 +119,6 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 		if (showInventory is { } inventoryVisible)
 			_inventoryVisible = inventoryVisible;
 		_pilotId = pilot.Id;
-		_cancelIdentityEdit = null;
-		_identityEditArea = null;
 		_dismissPopup.Hide();
 		_shell.Open(_inventoryVisible ? "FLEET INVENTORY" : "Character Sheet");
 		_shell.SetHeader(HudHeaderMode.Close);
@@ -304,15 +285,8 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 
 	private Control BuildIdentityEditor(Pilot pilot)
 	{
-		var host = new Control
-		{
-			CustomMinimumSize = new Vector2(IdentityRailWidth, 64),
-			SizeFlagsHorizontal = SizeFlags.ExpandFill,
-		};
 		var display = new VBoxContainer
 		{
-			AnchorRight = 1f,
-			AnchorBottom = 1f,
 			MouseFilter = MouseFilterEnum.Ignore,
 		};
 		display.AddThemeConstantOverride("separation", 2);
@@ -329,152 +303,23 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 			label.AddThemeColorOverride("font_color", HudPalettes.BlueCyan.Secondary);
 			display.AddChild(label);
 		}
-		host.AddChild(display);
-
-		var displayButton = new Button
+		var editor = new InlineEditor(
+			display,
+			[
+				HudWidgets.CreateIdentityField(pilot.Name, "First name", IdentityMaxLength, IdentityRailWidth),
+				HudWidgets.CreateIdentityField(pilot.Nickname, "Nickname", IdentityMaxLength, IdentityRailWidth),
+			],
+			IdentityRailWidth,
+			64);
+		editor.Saved += values =>
 		{
-			Flat = true,
-			TooltipText = "Edit",
-			MouseDefaultCursorShape = CursorShape.PointingHand,
-			AnchorRight = 1f,
-			AnchorBottom = 1f,
+			var name = string.IsNullOrWhiteSpace(values[0]) ? pilot.Name : values[0].Trim();
+			var nickname = string.IsNullOrWhiteSpace(values[1]) ? pilot.Nickname : values[1].Trim();
+			if (name != pilot.Name || nickname != pilot.Nickname)
+				IdentityEdited?.Invoke(pilot.Id, name, nickname);
 		};
-		host.AddChild(displayButton);
-
-		var fields = new VBoxContainer
-		{
-			Visible = false,
-			AnchorRight = 1f,
-			AnchorBottom = 1f,
-		};
-		fields.AddThemeConstantOverride("separation", 2);
-		var name = BuildIdentityField(pilot.Name, "First name");
-		var nickname = BuildIdentityField(pilot.Nickname, "Nickname");
-		fields.AddChild(name);
-		fields.AddChild(nickname);
-		host.AddChild(fields);
-
-		void UpdateHeight()
-		{
-			var height = Mathf.Max(64, Mathf.Max(
-				display.GetCombinedMinimumSize().Y,
-				fields.GetCombinedMinimumSize().Y));
-			host.CustomMinimumSize = new Vector2(IdentityRailWidth, height);
-		}
-
-		void Cancel()
-		{
-			_cancelIdentityEdit = null;
-			_identityEditArea = null;
-			name.Text = LimitIdentity(pilot.Name);
-			nickname.Text = LimitIdentity(pilot.Nickname);
-			name.ReleaseFocus();
-			nickname.ReleaseFocus();
-			fields.Visible = false;
-			display.Visible = true;
-			displayButton.Visible = true;
-		}
-
-		void Save()
-		{
-			var nextName = string.IsNullOrWhiteSpace(name.Text) ? pilot.Name : name.Text.Trim();
-			var nextNickname = string.IsNullOrWhiteSpace(nickname.Text) ? pilot.Nickname : nickname.Text.Trim();
-			Cancel();
-			if (nextName != pilot.Name || nextNickname != pilot.Nickname)
-				IdentityEdited?.Invoke(pilot.Id, nextName, nextNickname);
-		}
-
-		void HandleInput(InputEvent input, TextEdit field)
-		{
-			if (_cancelIdentityEdit is null
-				|| input is not InputEventKey { Pressed: true, Echo: false } key)
-				return;
-			if (key.Keycode is Key.Enter or Key.KpEnter)
-			{
-				field.AcceptEvent();
-				Save();
-			}
-			else if (key.Keycode == Key.Escape)
-			{
-				field.AcceptEvent();
-				Cancel();
-			}
-		}
-
-		displayButton.Pressed += () =>
-		{
-			display.Visible = false;
-			displayButton.Visible = false;
-			fields.Visible = true;
-			_identityEditArea = host;
-			_cancelIdentityEdit = Cancel;
-			name.GrabFocus();
-		};
-		name.GuiInput += input => HandleInput(input, name);
-		nickname.GuiInput += input => HandleInput(input, nickname);
-		display.MinimumSizeChanged += UpdateHeight;
-		fields.MinimumSizeChanged += UpdateHeight;
-		host.Ready += UpdateHeight;
-		return host;
+		return editor;
 	}
-
-	private static TextEdit BuildIdentityField(string value, string label)
-	{
-		var field = new TextEdit
-		{
-			Text = LimitIdentity(value),
-			TooltipText = $"{label}: Enter to save, Escape to cancel",
-			CustomMinimumSize = new Vector2(40, 0),
-			SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-			ScrollFitContentHeight = true,
-			WrapMode = TextEdit.LineWrappingMode.Boundary,
-			TabInputMode = false,
-			CaretMultiple = false,
-		};
-		field.AddThemeStyleboxOverride("normal", new StyleBoxFlat
-		{
-			BgColor = HudPalettes.BlueCyan.Surface.Lerp(HudPalettes.BlueCyan.Border, 0.2f),
-		});
-		field.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
-		void UpdateWidth()
-		{
-			if (!field.IsInsideTree())
-				return;
-
-			var font = field.GetThemeFont("font");
-			var fontSize = field.GetThemeFontSize("font_size");
-			var width = font.GetStringSize(field.Text, fontSize: fontSize).X;
-			field.CustomMinimumSize = new Vector2(
-				Mathf.Clamp(Mathf.Ceil(width) + 12, 40, IdentityRailWidth),
-				0);
-		}
-
-		var lastValid = field.Text;
-		field.Ready += UpdateWidth;
-		field.TextChanged += () =>
-		{
-			if (field.Text.EnumerateRunes().Count() > IdentityMaxLength
-				|| field.Text.EnumerateRunes().Any(rune =>
-					!Rune.IsLetterOrDigit(rune) && rune.Value is not (' ' or '-')))
-			{
-				var line = field.GetCaretLine();
-				var column = field.GetCaretColumn();
-				field.Text = lastValid;
-				line = Mathf.Min(line, field.GetLineCount() - 1);
-				field.SetCaretLine(line);
-				field.SetCaretColumn(Mathf.Min(column, field.GetLine(line).EnumerateRunes().Count()));
-			}
-			else
-			{
-				lastValid = field.Text;
-			}
-			UpdateWidth();
-		};
-		return field;
-	}
-
-	private static string LimitIdentity(string value) =>
-		string.Concat(value.EnumerateRunes().Take(IdentityMaxLength).Select(rune => rune.ToString()));
 
 	private Control BuildPilotCursor(int direction, bool visible)
 	{

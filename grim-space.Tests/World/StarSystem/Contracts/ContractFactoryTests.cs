@@ -60,6 +60,21 @@ public sealed class ContractFactoryTests(StarMapFixture maps)
 		Assert.Equal(first.SpawnGroups[0].Spawn.Seed, second.SpawnGroups[0].Spawn.Seed);
 	}
 
+	[Theory]
+	[InlineData(0.5, 1)]
+	[InlineData(1.0, 1)]
+	[InlineData(1.5, 2)]
+	public void Build_Hunt_UsesMapDifficulty(double multiplier, int enemyCount)
+	{
+		var map = maps.Fresh(42);
+		map.DifficultyMultiplier = multiplier;
+
+		var contract = ContractFactory.Build(map, "difficulty-hunt", EContractKind.Hunt, CreateGeneratedHuntArgs(map));
+		var objective = Assert.IsType<HuntObjective>(contract.Objective);
+
+		Assert.Equal(enemyCount, Assert.Single(objective.SpawnGroups).Spawn.Members.Count);
+	}
+
 	[Fact]
 	public void Create_Hunt_WithMismatchedArgs_Throws()
 	{

@@ -22,6 +22,8 @@ public partial class StartMenu : Control
 
 	private Control _menuColumn = null!;
 	private GameSettingsMenu _settingsMenu = null!;
+	private NewGameSetupMenu _newGameSetup = null!;
+	private CanvasLayer _newGameSetupLayer = null!;
 	private Control _loadingOverlay = null!;
 	private Control _loadingGear = null!;
 	private Label _loadingLabel = null!;
@@ -41,8 +43,12 @@ public partial class StartMenu : Control
 
 		_menuColumn = GetNode<Control>("%MenuColumn");
 		_settingsMenu = GetNode<GameSettingsMenu>("%SettingsOverlay");
-		_settingsMenu.Host = GameSettingsApplicator.Host.MainMenu;
 		_settingsMenu.CloseRequested += _settingsMenu.Hide;
+		_newGameSetupLayer = new CanvasLayer { Layer = 161 };
+		AddChild(_newGameSetupLayer);
+		_newGameSetup = new NewGameSetupMenu();
+		_newGameSetup.StartRequested += OnStartRun;
+		_newGameSetupLayer.AddChild(_newGameSetup);
 		_loadingOverlay = GetNode<Control>("%LoadingOverlay");
 		_loadingGear = GetNode<Control>("%LoadingGear");
 		_loadingLabel = GetNode<Label>("%LoadingLabel");
@@ -119,9 +125,21 @@ public partial class StartMenu : Control
 	private void PrepareFirstScene() =>
 		Session.Instance.PrepareFirstScene();
 
-	private async void OnNewGame()
+	private void OnNewGame() =>
+		_newGameSetup.Open(GameSettings.ReadShowTutorials());
+
+	private async void OnStartRun(NewGameSetupMenu.Selection selection)
 	{
+		var saveResult = GameSettings.SaveShowTutorials(selection.TutorialsEnabled);
+		if (saveResult != Error.Ok)
+		{
+			_newGameSetup.ShowError("Could not save tutorial setting.");
+			GD.PushError($"Could not save tutorial setting: {saveResult}");
+			return;
+		}
+
 		_startingRun = true;
+		_newGameSetupLayer.Visible = false;
 		_newGameButton.Disabled = true;
 		_menuColumn.Hide();
 		_loadingOverlay.MouseFilter = MouseFilterEnum.Stop;
@@ -131,7 +149,11 @@ public partial class StartMenu : Control
 		SetProcess(true);
 		try
 		{
-			await Session.Instance.BeginMapFromMenuAsync();
+			await Session.Instance.BeginMapFromMenuAsync(
+				selection.DifficultyMultiplier,
+				selection.TutorialsEnabled,
+				selection.FleetName,
+				selection.FlagId);
 		}
 		catch (Exception ex)
 		{
@@ -139,6 +161,8 @@ public partial class StartMenu : Control
 			_newGameButton.Disabled = false;
 			RestoreMenuLoadingState();
 			_menuColumn.Show();
+			_newGameSetupLayer.Visible = true;
+			_newGameSetup.ShowError("Could not start the run.");
 		}
 	}
 

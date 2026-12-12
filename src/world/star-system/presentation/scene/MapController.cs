@@ -239,7 +239,7 @@ public partial class MapController : Node3D
 			world.Height,
 			atmosphere);
 		_routes.Build(world);
-		_units.Build(world);
+		_units.Build(world, Session.Instance.Run.FleetFlagId);
 		_course.Build(world);
 		_camera.Configure(Vector3.Zero, halfX, halfZ);
 
@@ -439,6 +439,13 @@ public partial class MapController : Node3D
 		_wreckage.SetHovered(wreckContractId);
 		_landmarks.SetHovered(landmarkId);
 		_view.SetHovered(poiId);
+		if (target.Kind == MapInteractiveTargetKind.SelfClickNoOp
+			&& IsPlayerFleetVisible(State.PlayerFleetUnitId))
+		{
+			_tooltip.Present(Session.Instance.Run.FleetName, screen);
+			return;
+		}
+
 		UpdateTooltip(world, poiId, landmarkId, dockHover, unitHover, wreckContractId, screen);
 	}
 
@@ -1071,8 +1078,12 @@ public partial class MapController : Node3D
 
 	private static void OnTutorialFlowCompleted(TutorialFlow flow)
 	{
-		if (flow.Id == TutorialController.GraduationFlowId)
-			GameSettings.SaveShowTutorials(false);
+		if (flow.Id != TutorialController.GraduationFlowId)
+			return;
+
+		var error = GameSettings.SaveShowTutorials(false);
+		if (error != Error.Ok)
+			GD.PushError($"Could not save tutorial setting: {error}");
 	}
 
 	private MapInteractiveTarget ResolveInteractiveTarget(Vector2 screen, float? tickFraction = null)

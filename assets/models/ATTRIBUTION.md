@@ -35,3 +35,5 @@ Kenny particle-pack smoke textures used for map dust. The source assets are lice
 "Hi-Tech Missile" (https://skfb.ly/LEvI) by osmosikum is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
 
 "Sparks/explosion" (https://sketchfab.com/3d-models/sparksexplosion-c73eb25e960d4813ae76dbab87e21581) by OPREXT is licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/).
+
+"Spaceship 3" (https://sketchfab.com/3d-models/spaceship-3-93c02cad70594afdb4689071a410c2db) by adrianovalentini is licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The model is reoriented and scaled for the player fleet marker.

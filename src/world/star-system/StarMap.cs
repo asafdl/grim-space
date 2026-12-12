@@ -57,6 +57,17 @@ public sealed class StarMap : IWorld<StarMap>, IActorWorld, IActorStateWorld<Sta
 	public RunPilotRegistry? PilotRegistry { get; set; }
 	public GrimSpace.Run.PilotIdentityAllocator? PilotIdentity { get; set; }
 	public PathfindingTerrain PathfindingTerrain { get; }
+	private double _difficultyMultiplier = 1.0;
+	public double DifficultyMultiplier
+	{
+		get => _difficultyMultiplier;
+		set
+		{
+			if (!double.IsFinite(value) || value <= 0)
+				throw new ArgumentOutOfRangeException(nameof(value), value, "Difficulty multiplier must be finite and positive.");
+			_difficultyMultiplier = value;
+		}
+	}
 
 	public bool WaitingForPlayerInput { get; internal set; }
 
@@ -160,6 +171,7 @@ public sealed class StarMap : IWorld<StarMap>, IActorWorld, IActorStateWorld<Sta
 			WaitingForPlayerInput,
 			PendingWorldEvent)
 		{
+			DifficultyMultiplier = DifficultyMultiplier,
 			DebugAdditionalCompletedContracts = DebugAdditionalCompletedContracts,
 			PilotRegistry = PilotRegistry?.CloneForFork(),
 			PilotIdentity = PilotIdentity?.CloneForFork(),

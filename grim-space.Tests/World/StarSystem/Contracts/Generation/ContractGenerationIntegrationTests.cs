@@ -3,7 +3,9 @@ using GrimSpace.Run;
 using GrimSpace.Tutorials;
 using GrimSpace.World.StarSystem;
 using GrimSpace.World.StarSystem.Contracts;
+using GrimSpace.World.StarSystem.Contracts.Encounter;
 using GrimSpace.World.StarSystem.Contracts.Generation;
+using GrimSpace.World.StarSystem.Contracts.Objectives;
 using GrimSpace.Tests.World.StarSystem;
 using GrimSpace.Tests.World.StarSystem.Traffic;
 
@@ -13,6 +15,26 @@ namespace GrimSpace.Tests.World.StarSystem.Contracts.Generation;
 [IntegrationTestSuite]
 public sealed class ContractGenerationIntegrationTests(StarMapFixture maps)
 {
+	[Theory]
+	[InlineData(0.5)]
+	[InlineData(1.5)]
+	public void CreateNewRun_AppliesDifficultyToPreseededHunts(double multiplier)
+	{
+		using var run = State.CreateNewRun(seed: 42, tutorialsEnabled: false, difficultyMultiplier: multiplier);
+		var map = run.StarSystem.Map;
+		var hunts = map.ContractRegistry.Pending
+			.Where(contract => contract.Objective is HuntObjective)
+			.ToList();
+		Assert.NotEmpty(hunts);
+		foreach (var contract in hunts)
+		{
+			var hunt = (HuntObjective)contract.Objective;
+			Assert.Equal(
+				EncounterBudgetRoller.Roll(map.Seed, contract.Id, "hunt-encounter", contract.Danger, multiplier),
+				Assert.Single(hunt.SpawnGroups).Spawn.Members);
+		}
+	}
+
 	[Fact]
 	public void AdvanceTick_WithGenerationEnabled_TopsUpGeneratedBoardOnCadence()
 	{

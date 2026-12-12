@@ -140,7 +140,7 @@ public sealed class SaveGamePersistenceTests
 		Assert.Equal(
 			LoadResult.UnsupportedFormat,
 			SaveLoadResult.Classify(SaveStorageResult.Success, document));
-		Assert.Equal(18, SaveGameDocument.CurrentFormatVersion);
+		Assert.Equal(19, SaveGameDocument.CurrentFormatVersion);
 	}
 
 	[Fact]
@@ -672,6 +672,24 @@ public sealed class SaveGamePersistenceTests
 
 		Assert.True(restoredListing.Pricing.FixedCost.TryGet(ResourceId.Credits, out var credits));
 		Assert.Equal(999, credits);
+	}
+
+	[Theory]
+	[InlineData(0.5)]
+	[InlineData(1.0)]
+	[InlineData(1.5)]
+	public void SaveDtoMapper_RoundTripsDifficultyMultiplier(double multiplier)
+	{
+		var map = StarMap.Create(42);
+		map.DifficultyMultiplier = multiplier;
+		var registry = PersistenceRegistry.CreateDefault();
+		var document = SaveGameDocument.Create(
+			"test", "map", SaveDtoMapper.CaptureStarMap(map, registry), options: registry.Options);
+
+		var dto = ReflectionJson.Read<StarMapSaveDto>(document.Payload, registry.Options);
+		var restored = SaveDtoMapper.RestoreStarMap(dto, registry);
+
+		Assert.Equal(multiplier, restored.DifficultyMultiplier);
 	}
 
 	[Fact]

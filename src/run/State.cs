@@ -30,6 +30,8 @@ namespace GrimSpace.Run;
 public sealed class State : IDisposable
 {
 	public const string PlayerFleetUnitId = StarSystemActorIds.PlayerFleet;
+	public const string DefaultFleetName = "Fleet";
+	public const string DefaultFleetFlagId = "01-copper-crossing";
 	public Inventory ItemInventory { get; } = new();
 	public RunPilotRegistry PilotRegistry { get; } = new();
 	public PilotIdentityAllocator PilotIdentity { get; } = new();
@@ -43,6 +45,8 @@ public sealed class State : IDisposable
 		_tutorialState?.PendingTutorialGraduation ?? false;
 	public RunTransitionInbox Transitions { get; } = new();
 	public StarSystemOrchestrator StarSystem { get; private set; } = null!;
+	public string FleetName { get; private set; } = DefaultFleetName;
+	public string FleetFlagId { get; private set; } = DefaultFleetFlagId;
 	private PilotBarkDirector? _barks;
 	public PilotBarkDirector Barks => _barks ??= new PilotBarkDirector(this, new Random());
 	public BattleEncounter? ActiveBattle { get; internal set; }
@@ -103,6 +107,8 @@ public sealed class State : IDisposable
 			battleWorld is null ? null : SaveDtoMapper.CaptureBattleWorld(battleWorld, registry),
 			StarSystem.CaptureRuntimeSnapshots(registry),
 			Statistics.CaptureSnapshot(),
+			FleetName,
+			FleetFlagId,
 			PilotIdentity.CaptureSnapshot());
 	}
 
@@ -112,8 +118,10 @@ public sealed class State : IDisposable
 	{
 		ArgumentNullException.ThrowIfNull(snapshot);
 		ArgumentNullException.ThrowIfNull(registry);
+		if (string.IsNullOrWhiteSpace(snapshot.FleetName) || string.IsNullOrWhiteSpace(snapshot.FleetFlagId))
+			throw new InvalidDataException("Fleet identity is missing.");
 
-		var run = new State();
+		var run = new State { FleetName = snapshot.FleetName, FleetFlagId = snapshot.FleetFlagId };
 		run.ItemInventory.RestoreSnapshot(snapshot.InventoryItems.Select(dto =>
 		{
 			if (string.IsNullOrEmpty(dto.OwnerId))
@@ -630,22 +638,34 @@ public sealed class State : IDisposable
 	public void RegenerateMap(int? seed = null)
 	{
 		var nextSeed = seed ?? Random.Shared.Next();
+		var difficultyMultiplier = StarSystem.Map.DifficultyMultiplier;
 		ReleaseBattleOutcomeSubscription();
 		ActiveBattle = null;
 		_launchedEngagementIds.Clear();
-		ReplaceStarSystem(StarSystemOrchestrator.CreateSession(
+		var nextStarSystem = StarSystemOrchestrator.CreateSession(
 			PlayerFleetUnitId,
 			GetFieldedShipIds(),
 			nextSeed,
-			ItemInventory));
+			ItemInventory);
+		nextStarSystem.Map.DifficultyMultiplier = difficultyMultiplier;
+		ReplaceStarSystem(nextStarSystem);
 		SyncStarPlayerPipeline();
 		SyncContractGenerationFromTutorialState();
 		SeedContractBoardIfGenerationEnabled();
 	}
 
-	public static State CreateNewRun(int seed = 0, bool tutorialsEnabled = false)
+	public static State CreateNewRun(
+		int seed = 0,
+		bool tutorialsEnabled = false,
+		double difficultyMultiplier = 1.0,
+		string fleetName = DefaultFleetName,
+		string fleetFlagId = DefaultFleetFlagId)
 	{
-		var run = new State();
+		if (!double.IsFinite(difficultyMultiplier) || difficultyMultiplier <= 0)
+			throw new ArgumentOutOfRangeException(nameof(difficultyMultiplier));
+		ArgumentException.ThrowIfNullOrWhiteSpace(fleetName);
+		ArgumentException.ThrowIfNullOrWhiteSpace(fleetFlagId);
+		var run = new State { FleetName = fleetName.Trim(), FleetFlagId = fleetFlagId };
 		var rng = new Random(seed);
 		BattleUnitType[] starterChassis =
 		[
@@ -670,6 +690,7 @@ public sealed class State : IDisposable
 			run.GetFieldedShipIds(),
 			seed,
 			run.ItemInventory);
+		orchestrator.Map.DifficultyMultiplier = difficultyMultiplier;
 		run.BindStarSystem(orchestrator);
 		run.SyncStarPlayerPipeline();
 		run.ConfigureTutorials(tutorialsEnabled);

@@ -168,6 +168,21 @@ public partial class PlayerFleetHud : MarginContainer
 		}
 	}
 
+	public bool TryGetFleetInventoryScreenPosition(out Vector2 position)
+	{
+		position = default;
+		if (!IsInsideTree() || _fleetButton is null || !GodotObject.IsInstanceValid(_fleetButton)
+			|| !_fleetButton.IsVisibleInTree())
+			return false;
+
+		var rect = _fleetButton.GetGlobalRect();
+		if (rect.Size.X <= 0f || rect.Size.Y <= 0f)
+			return false;
+
+		position = new Vector2(rect.End.X, rect.Position.Y);
+		return true;
+	}
+
 	public Control? PortraitAnchorFor(string pilotId)
 	{
 		if (!_pilots.TryGetValue(pilotId, out var card) || !card.IsVisibleInTree())

@@ -137,6 +137,31 @@ public sealed class StarMapTests
 		Assert.DoesNotContain("fork-only-nickname", run.PilotIdentity.UsedNicknames);
 	}
 
+	[Theory]
+	[InlineData(false, 0.5)]
+	[InlineData(true, 1.5)]
+	public void Fork_PreservesDifficultyMultiplier(bool forSimulation, double multiplier)
+	{
+		var map = StarMap.Create(42);
+		map.DifficultyMultiplier = multiplier;
+
+		var fork = forSimulation ? map.ForkForSimulation() : map.Fork();
+
+		Assert.Equal(multiplier, fork.DifficultyMultiplier);
+	}
+
+	[Theory]
+	[InlineData(0.0)]
+	[InlineData(-1.0)]
+	[InlineData(double.NaN)]
+	[InlineData(double.PositiveInfinity)]
+	public void DifficultyMultiplier_RejectsInvalidValues(double multiplier)
+	{
+		var map = StarMap.Create(42);
+
+		Assert.Throws<ArgumentOutOfRangeException>(() => map.DifficultyMultiplier = multiplier);
+	}
+
 	[Fact]
 	public void Create_HasFiveDocks_NoStarDock()
 	{
