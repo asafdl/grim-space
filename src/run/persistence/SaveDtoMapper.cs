@@ -716,6 +716,7 @@ public static class SaveDtoMapper
 				fleet.State.AggressionRating,
 				Travel = CaptureFleetTravel(fleet.State.Travel),
 				fleet.State.PatrolOrigin, fleet.State.PatrolRadius,
+				fleet.State.RoutePatrol,
 				fleet.State.ChoreDockIds,
 				fleet.State.ChoreIndex, fleet.State.SpeedPerTick,
 				fleet.State.EngageRadius, fleet.State.VisionRadius,
@@ -738,6 +739,7 @@ public static class SaveDtoMapper
 			Travel = RestoreFleetTravel(state.Travel),
 			PatrolOrigin = state.PatrolOrigin,
 			PatrolRadius = state.PatrolRadius,
+			RoutePatrol = state.RoutePatrol,
 			ChoreDockIds = state.ChoreDockIds, ChoreIndex = state.ChoreIndex,
 			SpeedPerTick = state.SpeedPerTick, EngageRadius = state.EngageRadius,
 			VisionRadius = state.VisionRadius,
@@ -922,7 +924,8 @@ public static class SaveDtoMapper
 		EFleetSpawnerSource SpawnerSource,
 		int? FleetSpawnerExpiresAtTick,
 		string? SourceContractId,
-		FleetPursuitDirective? PursuitDirective);
+		FleetPursuitDirective? PursuitDirective,
+		RoutePatrolProgress? RoutePatrol = null);
 
 	private sealed record StarMapTravelData(
 		Coord? AtRestPosition,

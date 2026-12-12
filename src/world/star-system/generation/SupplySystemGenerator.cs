@@ -20,7 +20,15 @@ public static class SupplySystemGenerator
 			SpawnUnits(seed, EType.ComplianceVessel, 8, ComplianceSpawn),
 			SpawnUnits(seed, EType.CargoShuttle, 4, MerchantSpawn),
 			SpawnUnits(seed, EType.ServiceVessel, 6, CivilianSpawn),
-		}.SelectMany(spawns => spawns).ToArray();
+		}.SelectMany(spawns => spawns)
+			.Concat(new[] { plan.AdministrativePoiId, plan.StoragePoiId, plan.TradeHubPoiId }
+				.Select((poiId, index) => new UnitSpawnIntent(
+					TypedIdGenerator.Format("optimality-patrol", $"{index + 1:x}"),
+					EType.ComplianceVessel,
+					poiId,
+					[],
+					PatrolLegsUntilDock: 3 + index)))
+			.ToArray();
 
 		return new StarSystemBlueprint(
 			seed,

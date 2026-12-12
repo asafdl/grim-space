@@ -122,7 +122,7 @@ public partial class UnitsView : Node3D
 			if (unitVisual.FleetMarker is { Appearance: { } currentAppearance } fleetMarker)
 			{
 				var appearance = FleetMarkerGraphics.Resolve(
-					unit.State.Type, unit.State.Faction, TryGetBlackMarketMeetingId(world, unit.State, out _));
+					unit.State, TryGetBlackMarketMeetingId(world, unit.State, out _));
 				if (appearance != currentAppearance)
 				{
 					unitVisual.Marker.RemoveChild(fleetMarker.Root);
@@ -307,7 +307,7 @@ public partial class UnitsView : Node3D
 		else
 		{
 			var appearance = FleetMarkerGraphics.Resolve(
-				state.Type, state.Faction, TryGetBlackMarketMeetingId(world, state, out _));
+				state, TryGetBlackMarketMeetingId(world, state, out _));
 			fleetMarker = CreateFleetMarker(appearance);
 		}
 		marker.AddChild(fleetMarker.Root);

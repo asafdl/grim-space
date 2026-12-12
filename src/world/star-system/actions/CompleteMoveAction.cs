@@ -1,5 +1,6 @@
 using GrimSpace.Core.Actions;
 using GrimSpace.Core.Engine;
+using GrimSpace.Math;
 using GrimSpace.World.StarSystem.Effects;
 using GrimSpace.World.StarSystem.Runtime;
 using GrimSpace.World.StarSystem.Units;
@@ -18,6 +19,8 @@ public sealed record CompleteMoveAction(
 public sealed class CompleteMoveDef
 	: IActionDef<IAction, StarMap, ActorRuntime, IEffect<StarMap, ActorRuntime>>
 {
+	private const int PatrolDockStopTicks = 5;
+
 	public static CompleteMoveDef Instance { get; } = new();
 
 	public IEnumerable<IAction> Discover(StarMap world, ActorRuntime runtime, string actorId) => [];
@@ -51,7 +54,22 @@ public sealed class CompleteMoveDef
 
 		if (world.DocksByPosition.TryGetValue(destination, out var dock))
 		{
-			if (unit.State.ChoreDockIds.Count > 0)
+			if (unit.State.RoutePatrol is { } patrol
+				&& world.DocksByPosition.TryGetValue(journey.Origin, out var previousDock))
+			{
+				var completedLegs = patrol.CompletedLegs + 1;
+				var legsUntilDock = patrol.LegsUntilDock - 1;
+				if (legsUntilDock == 0)
+				{
+					effects.Add(new SetActionCooldownEffect(PatrolDockStopTicks));
+					legsUntilDock = 3 + (int)(StableSeedMixer.From(world.Seed)
+						.Add("route-patrol-dock").Add(complete.UnitId).Add(completedLegs).Value % 3);
+				}
+
+				effects.Add(new UpdateRoutePatrolEffect(
+					complete.UnitId, new RoutePatrolProgress(previousDock.Id, completedLegs, legsUntilDock)));
+			}
+			else if (unit.State.ChoreDockIds.Count > 0)
 				effects.Add(new ReserveWorkOnArrivalEffect(complete.UnitId, dock.Id));
 
 			return effects;

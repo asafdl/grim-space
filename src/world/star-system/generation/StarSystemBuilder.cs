@@ -92,6 +92,22 @@ public static class StarSystemBuilder
 		var spawnedWork = new List<(Fleet Fleet, string PoiId, int RemainingTicks)>();
 		foreach (var intent in blueprint.UnitSpawns)
 		{
+			if (intent.PatrolLegsUntilDock is { } legsUntilDock)
+			{
+				var patrol = Factory.Create(new Spawn(
+					intent.Id,
+					intent.Type,
+					docksByPoiId[intent.StartPoiId].Position,
+					UnitDefaults.SpeedPerTick(intent.Type),
+					UnitDefaults.EngageRadius(intent.Type),
+					UnitDefaults.VisionRadius(intent.Type),
+					[],
+					Faction: blueprint.ControllingFaction));
+				patrol.State.RoutePatrol = new RoutePatrolProgress(null, 0, legsUntilDock);
+				fleetRegistry.Add(patrol);
+				continue;
+			}
+
 			var choreDockIds = intent.ChorePoiIds
 				.Select(poiId => docksByPoiId[poiId].Id)
 				.ToArray();

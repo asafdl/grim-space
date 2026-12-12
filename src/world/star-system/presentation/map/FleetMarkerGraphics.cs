@@ -8,7 +8,7 @@ using ShipType = GrimSpace.Units.Enums.EType;
 
 namespace GrimSpace.World.StarSystem.Presentation.Map;
 
-internal enum FleetMarkerRole { Miner, Hauler, Freighter, Shuttle, Service, Compliance, Pirate, Meeting }
+internal enum FleetMarkerRole { Miner, Hauler, Freighter, Shuttle, Service, Compliance, Patrol, Pirate, Meeting }
 internal enum FleetMarkerPalette { Optimality, Pirate, Neutral }
 internal readonly record struct FleetMarkerAppearance(FleetMarkerRole Role, FleetMarkerPalette Palette);
 
@@ -89,27 +89,28 @@ internal sealed class FleetMarkerGraphics : IDisposable
 
 	private readonly Dictionary<FleetMarkerAppearance, (Texture2D Cinematic, Texture2D Overview)> _textures = [];
 
-	internal static FleetMarkerAppearance Resolve(EType type, EFaction faction, bool blackMarketMeeting)
+	internal static FleetMarkerAppearance Resolve(State fleet, bool blackMarketMeeting)
 	{
 		if (blackMarketMeeting)
 			return new(FleetMarkerRole.Meeting, FleetMarkerPalette.Neutral);
-		var role = type switch
+		var role = fleet.Type switch
 		{
 			EType.MiningBarge or EType.RepurposedMiner => FleetMarkerRole.Miner,
 			EType.RefineryHauler => FleetMarkerRole.Hauler,
 			EType.ExportFreighter => FleetMarkerRole.Freighter,
 			EType.CargoShuttle => FleetMarkerRole.Shuttle,
 			EType.ServiceVessel => FleetMarkerRole.Service,
+			EType.ComplianceVessel when fleet.RoutePatrol is not null => FleetMarkerRole.Patrol,
 			EType.ComplianceVessel => FleetMarkerRole.Compliance,
 			EType.PirateFleet => FleetMarkerRole.Pirate,
-			_ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
+			_ => throw new ArgumentOutOfRangeException(nameof(fleet), fleet.Type, "Unsupported fleet marker type."),
 		};
-		var palette = faction switch
+		var palette = fleet.Faction switch
 		{
 			EFaction.TheOptimality => FleetMarkerPalette.Optimality,
 			EFaction.Pirates => FleetMarkerPalette.Pirate,
 			EFaction.Player => FleetMarkerPalette.Neutral,
-			_ => throw new ArgumentOutOfRangeException(nameof(faction), faction, null),
+			_ => throw new ArgumentOutOfRangeException(nameof(fleet), fleet.Faction, "Unsupported fleet marker faction."),
 		};
 		return new(role, palette);
 	}
@@ -121,7 +122,7 @@ internal sealed class FleetMarkerGraphics : IDisposable
 			FleetMarkerRole.Miner => (RepurposedMinerMesh.CreateHullInstance(), 0.08f),
 			FleetMarkerRole.Hauler => (IndustrialGooperMesh.CreateHullInstance(), 0.0714f),
 			FleetMarkerRole.Freighter => (GunshipMesh.CreateHullInstance(), 0.0455f),
-			FleetMarkerRole.Shuttle => (CarrierMesh.CreateHullInstance(), 0.04f),
+			FleetMarkerRole.Shuttle or FleetMarkerRole.Patrol => (CarrierMesh.CreateHullInstance(), 0.04f),
 			FleetMarkerRole.Service or FleetMarkerRole.Meeting => (ShipMesh.CreateHull(ShipType.Fighter), 0.1111f),
 			FleetMarkerRole.Compliance => (ShipMesh.CreateHull(ShipType.Rogue), 0.1852f),
 			FleetMarkerRole.Pirate => (ShipMesh.CreateHull(ShipType.Buzz), 0.18f),
@@ -347,6 +348,7 @@ internal sealed class FleetMarkerGraphics : IDisposable
 			FleetMarkerRole.Shuttle => (ShuttleIcon, null),
 			FleetMarkerRole.Service => (ServiceIcon, null),
 			FleetMarkerRole.Compliance => (ComplianceIcon, null),
+			FleetMarkerRole.Patrol => ("", EconomyIconCatalog.HazardPayIconPath),
 			FleetMarkerRole.Pirate => ("", TargetOpportunityOverlay.LethalIconPath),
 			FleetMarkerRole.Meeting => ("", ContractHudOverlay.LeadRewardIconPath),
 			_ => throw new ArgumentOutOfRangeException(nameof(appearance), appearance, null),

@@ -86,8 +86,8 @@ public sealed class StarMapTests
 		Assert.NotSame(world.FleetRegistry, fork.FleetRegistry);
 		Assert.NotSame(world.PlayerResources, fork.PlayerResources);
 		Assert.Equal(3, fork.Timeline.Clock.Current);
-		Assert.Equal(26, world.FleetRegistry.Ids.Count());
-		Assert.Equal(26, fork.FleetRegistry.Ids.Count());
+		Assert.Equal(world.FleetRegistry.Ids.Order(StringComparer.Ordinal),
+			fork.FleetRegistry.Ids.Order(StringComparer.Ordinal));
 
 		fork.Timeline.Clock.Set(9);
 		var minerId = FirstUnitOfType(world, EType.MiningBarge).Id;
@@ -168,7 +168,7 @@ public sealed class StarMapTests
 		var world = StarMap.Create(0);
 
 		Assert.Equal(6, world.DocksById.Count);
-		Assert.Equal(26, world.FleetRegistry.Ids.Count());
+		Assert.Equal(29, world.FleetRegistry.Ids.Count());
 		Assert.DoesNotContain(
 			world.PointsOfInterest.First(p => p is Star).Id,
 			world.DocksByPoiId.Keys);

@@ -1137,6 +1137,7 @@ public partial class MapController : Node3D
 			var unitClass = unitHover.Type switch
 			{
 				UnitType.CargoShuttle => "Cargo Shuttle",
+				UnitType.ComplianceVessel when world.StateOf(unitHover.UnitId).RoutePatrol is not null => "Patrol Carrier",
 				UnitType.ComplianceVessel => "Compliance Vessel",
 				UnitType.ServiceVessel => "Service Vessel",
 				UnitType.RepurposedMiner => "Repurposed Miner",

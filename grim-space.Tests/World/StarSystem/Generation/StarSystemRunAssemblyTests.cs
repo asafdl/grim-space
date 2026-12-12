@@ -23,7 +23,7 @@ public sealed class StarSystemRunAssemblyTests(StarMapFixture maps)
 	{
 		using var starSystem = StarSystemOrchestrator.CreateSession(RunState.PlayerFleetUnitId, seed);
 
-		Assert.Equal(27, starSystem.Map.FleetRegistry.Ids.Count());
+		Assert.Equal(30, starSystem.Map.FleetRegistry.Ids.Count());
 		var playerFleet = starSystem.Map.FleetRegistry.FleetOf(RunState.PlayerFleetUnitId);
 		Assert.Equal(EType.PlayerFleet, playerFleet.State.Type);
 		var member = Assert.Single(playerFleet.Members);
@@ -50,11 +50,11 @@ public sealed class StarSystemRunAssemblyTests(StarMapFixture maps)
 	}
 
 	[Fact]
-	public void CreateNewRun_HasTwentySixNpcUnitsOnly()
+	public void CreateNewRun_HasTwentyNineNpcUnitsOnly()
 	{
 		var map = maps.Fresh(42);
 
-		Assert.Equal(26, map.FleetRegistry.Ids.Count());
+		Assert.Equal(29, map.FleetRegistry.Ids.Count());
 		Assert.DoesNotContain(map.FleetRegistry.Ids, id => id == RunState.PlayerFleetUnitId);
 		Assert.All(map.FleetRegistry.All, fleet => Assert.Empty(fleet.Members));
 	}
@@ -97,7 +97,7 @@ public sealed class StarSystemRunAssemblyTests(StarMapFixture maps)
 		var map = maps.Fresh(42);
 		StarSystemTestHarness.AddPlayerFleet(map, RunState.PlayerFleetUnitId);
 
-		Assert.Equal(27, map.FleetRegistry.Ids.Count());
+		Assert.Equal(30, map.FleetRegistry.Ids.Count());
 		var playerFleet = map.FleetRegistry.FleetOf(RunState.PlayerFleetUnitId);
 		Assert.Equal(
 			map.DocksByPoiId[SupplySystemPlan.Copper.TradeHubPoiId].Id,

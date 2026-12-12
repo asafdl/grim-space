@@ -656,7 +656,7 @@ public sealed class StarSystemOrchestrator : IDisposable
 	}
 
 	private static bool NeedsAutonomousAgent(Units.State state) =>
-		state.PatrolRadius > 0 || state.PursuitDirective is not null;
+		state.PatrolRadius > 0 || state.RoutePatrol is not null || state.PursuitDirective is not null;
 
 	// TODO: this shouldn't sit here, it's a leak
 	private void CommitDockedTargetPursuitStops()

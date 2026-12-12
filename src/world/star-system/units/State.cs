@@ -16,6 +16,7 @@ public sealed class State
 	public FleetTravel Travel { get; internal set; } = new FleetTravel.AtRest(default);
 	public Coord PatrolOrigin { get; init; }
 	public int PatrolRadius { get; init; }
+	public RoutePatrolProgress? RoutePatrol { get; internal set; }
 	public IReadOnlyList<string> ChoreDockIds { get; init; } = [];
 	public int ChoreIndex { get; set; }
 	public double SpeedPerTick { get; init; }
@@ -88,6 +89,7 @@ public sealed class State
 			Travel = Travel,
 			PatrolOrigin = PatrolOrigin,
 			PatrolRadius = PatrolRadius,
+			RoutePatrol = RoutePatrol,
 			ChoreDockIds = ChoreDockIds,
 			ChoreIndex = ChoreIndex,
 			SpeedPerTick = SpeedPerTick,
@@ -127,6 +129,8 @@ public sealed class State
 			SourceContractId = spawn.SourceContractId,
 		};
 }
+
+public sealed record RoutePatrolProgress(string? PreviousDockId, int CompletedLegs, int LegsUntilDock);
 
 /// <summary>
 /// Ambient spawner fleet chasing a delivery holder without <see cref="State.SourceContractId"/>.

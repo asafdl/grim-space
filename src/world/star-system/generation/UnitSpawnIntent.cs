@@ -6,4 +6,5 @@ public sealed record UnitSpawnIntent(
 	string Id,
 	EType Type,
 	string StartPoiId,
-	IReadOnlyList<string> ChorePoiIds);
+	IReadOnlyList<string> ChorePoiIds,
+	int? PatrolLegsUntilDock = null);
