@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
 using GrimSpace.Battle.World;
@@ -163,9 +164,17 @@ public partial class Session : Node
 	public HintDialogHost HintDialogHost =>
 		_hintDialogHost ?? throw new InvalidOperationException("Session hint host is not ready.");
 
+	[DllImport("libc", EntryPoint = "_exit")]
+	private static extern void ExitProcess(int status);
+
+	public void Quit() => ExitProcess(0);
+
 	public override void _EnterTree()
 	{
 		_instance = this;
+		var tree = GetTree();
+		tree.AutoAcceptQuit = false;
+		tree.Root.CloseRequested += Quit;
 		ConfigureLogging();
 		var cursorTexture = GD.Load<Texture2D>(
 			ProjectSettings.GetSetting("display/mouse_cursor/custom_image").AsString());
