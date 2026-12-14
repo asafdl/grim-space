@@ -69,7 +69,8 @@ public sealed class CompleteMoveDef
 				effects.Add(new UpdateRoutePatrolEffect(
 					complete.UnitId, new RoutePatrolProgress(previousDock.Id, completedLegs, legsUntilDock)));
 			}
-			else if (unit.State.ChoreDockIds.Count > 0)
+			else if (unit.State.ChoreDockIds.Count > 0
+				&& (!unit.State.CanShelterFromPirates || unit.State.NextChoreDockId() == dock.Id))
 				effects.Add(new ReserveWorkOnArrivalEffect(complete.UnitId, dock.Id));
 
 			return effects;

@@ -5,7 +5,6 @@ using GrimSpace.Math;
 using GrimSpace.Math.Grid;
 using GrimSpace.Math.Routes;
 using GrimSpace.World.StarSystem.Actions;
-using GrimSpace.World.StarSystem.FleetSpawner;
 using GrimSpace.World.StarSystem.Pathfinding;
 using GrimSpace.World.StarSystem.Runtime;
 using GrimSpace.World.StarSystem.Units;
@@ -112,16 +111,7 @@ public sealed class PatrolPlanner
 
 	private Coord[] VisiblePatrolPositions(StarMap world, State pirate)
 	{
-		if (pirate is not
-			{
-				Type: EType.PirateFleet,
-				Faction: Factions.EFaction.Pirates,
-				SpawnerSource: EFleetSpawnerSource.RandomArea,
-				SourceContractId: null,
-				PursuitDirective: null,
-				CurrentEngagement: null,
-				TravelTarget.IsActive: false,
-			})
+		if (!pirate.IsRoamingPirate || pirate.CurrentEngagement is not null || pirate.TravelTarget.IsActive)
 			return [];
 
 		return world.FleetRegistry.All

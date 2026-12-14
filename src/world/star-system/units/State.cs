@@ -17,6 +17,7 @@ public sealed class State
 	public Coord PatrolOrigin { get; init; }
 	public int PatrolRadius { get; init; }
 	public RoutePatrolProgress? RoutePatrol { get; internal set; }
+	public CivilianDockHold? CivilianDockHold { get; internal set; }
 	public IReadOnlyList<string> ChoreDockIds { get; init; } = [];
 	public int ChoreIndex { get; set; }
 	public double SpeedPerTick { get; init; }
@@ -29,6 +30,16 @@ public sealed class State
 	public int? FleetSpawnerExpiresAtTick { get; set; }
 	public string? SourceContractId { get; set; }
 	public FleetPursuitDirective? PursuitDirective { get; set; }
+
+	internal bool IsRoamingPirate =>
+		Type == EType.PirateFleet && Faction == EFaction.Pirates
+		&& SpawnerSource == EFleetSpawnerSource.RandomArea
+		&& SourceContractId is null && PursuitDirective is null;
+
+	internal bool CanShelterFromPirates =>
+		Type is EType.MiningBarge or EType.RefineryHauler or EType.ExportFreighter or EType.CargoShuttle
+		&& ChoreDockIds.Count > 0 && SourceContractId is null && PursuitDirective is null
+		&& CurrentEngagement is null && !TravelTarget.IsActive;
 
 	public string NextChoreDockId() => ChoreDockIds[ChoreIndex];
 
@@ -90,6 +101,7 @@ public sealed class State
 			PatrolOrigin = PatrolOrigin,
 			PatrolRadius = PatrolRadius,
 			RoutePatrol = RoutePatrol,
+			CivilianDockHold = CivilianDockHold,
 			ChoreDockIds = ChoreDockIds,
 			ChoreIndex = ChoreIndex,
 			SpeedPerTick = SpeedPerTick,
@@ -131,6 +143,7 @@ public sealed class State
 }
 
 public sealed record RoutePatrolProgress(string? PreviousDockId, int CompletedLegs, int LegsUntilDock);
+public sealed record CivilianDockHold(int? ClearSinceTick = null);
 
 /// <summary>
 /// Ambient spawner fleet chasing a delivery holder without <see cref="State.SourceContractId"/>.

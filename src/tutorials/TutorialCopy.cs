@@ -7,7 +7,7 @@ internal static class TutorialCopy
 {
 	public static string ShieldApproach =>
 		$"You are in combat simulation mode, here you can plan out your actions and undo anything.\n\n" +
-		$"Move to the marked location {GameInputBindings.RichLabel("battle_primary_click")} and match its heading to face the enemy, an icon should appear.";
+		$"Move to the marked location, and click {GameInputBindings.RichLabel("battle_primary_click")}, this will open the direction picker.";
 
 	public const string PickMoveHeading =
 		"Navigating in 3d space needs 2 movement inputs. You now need to choose your heading and roll direction.";

@@ -53,6 +53,26 @@ public partial class BattleHud : Node
 		return bounds;
 	}
 
+	public bool ContainsInteractivePoint(Vector2 globalPosition) =>
+		ContainsInteractivePoint(this, globalPosition);
+
+	private static bool ContainsInteractivePoint(Node node, Vector2 globalPosition)
+	{
+		if (node is Control control
+			&& control.IsVisibleInTree()
+			&& control.MouseFilter != Control.MouseFilterEnum.Ignore
+			&& control._HasPoint(control.GetGlobalTransformWithCanvas().AffineInverse() * globalPosition))
+			return true;
+
+		foreach (var child in node.GetChildren())
+		{
+			if (ContainsInteractivePoint(child, globalPosition))
+				return true;
+		}
+
+		return false;
+	}
+
 	private bool _strategicBattle;
 
 	private Control _turnBadge = null!;

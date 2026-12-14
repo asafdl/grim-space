@@ -295,9 +295,7 @@ public sealed partial class UserIntentTranslator : Node
 
 		if ((_moveInput.IsPoseSelectionActive || _hud.IsMountSelectorOpen) && !_hud.IsPauseMenuOpen)
 		{
-			if (_moveInput.IsPoseSelectionActive
-				&& @event is InputEventMouse mouse
-				&& Session.Instance.TutorialDialogHost.IsButtonAt(mouse.Position))
+			if (@event is InputEventMouse mouse && IsWhitelistedPointer(mouse))
 				return;
 
 			switch (@event)
@@ -378,6 +376,9 @@ public sealed partial class UserIntentTranslator : Node
 		if (@event is InputEventMouseButton { Pressed: true } click
 			&& IsPrimarySelectClick(click))
 		{
+			if (IsWhitelistedPointer(click))
+				return;
+
 			HandleClick(click.Position);
 			GetViewport().SetInputAsHandled();
 		}
@@ -846,6 +847,12 @@ public sealed partial class UserIntentTranslator : Node
 
 	private bool Enqueue(params IAction[] actions) =>
 		_canIssueActions && _actions.TryEnqueue(actions);
+
+	private bool IsWhitelistedPointer(InputEventMouse mouse) =>
+		GetViewport().GuiGetHoveredControl() is not null
+		|| _hud.ContainsInteractivePoint(mouse.GlobalPosition)
+		|| Session.Instance.HintDialogHost.ContainsPoint(mouse.Position)
+		|| Session.Instance.TutorialDialogHost.IsButtonAt(mouse.Position);
 
 	private bool IsPointerOverHud() =>
 		Session.Instance.HintDialogHost.ContainsPoint(GetViewport().GetMousePosition())

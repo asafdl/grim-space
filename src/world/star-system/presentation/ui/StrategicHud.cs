@@ -25,10 +25,6 @@ public partial class StrategicHud : CanvasLayer
 	private const int ModalCanvasLayer = 14;
 	private const int PilotSpeechCanvasLayer = 12;
 	private const float HintGap = 16f;
-	private const string LandmarkObjectiveHint =
-		"You can click on landmarks in the objective box to see their position in the world";
-	private const string FleetInventoryHint =
-		"You can equip gained items in fleet inventory";
 
 	private static State? _landmarkHintPresentedFor;
 	private static State? _fleetInventoryHintRun;
@@ -282,7 +278,7 @@ public partial class StrategicHud : CanvasLayer
 			return;
 
 		if (!Session.Instance.HintDialogHost.ShowHint(
-			LandmarkObjectiveHint,
+			HintsCopy.LandmarkObjective,
 			hintPosition,
 			new Vector2(1f, 0f)))
 			return;
@@ -321,7 +317,7 @@ public partial class StrategicHud : CanvasLayer
 			return;
 
 		_landmarkHintOpen = false;
-		if (!Session.Instance.HintDialogHost.ShowHint(FleetInventoryHint, hintPosition))
+		if (!Session.Instance.HintDialogHost.ShowHint(HintsCopy.FleetInventory, hintPosition))
 			return;
 
 		_fleetInventoryHintPresentedFor = run;

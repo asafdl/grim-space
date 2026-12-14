@@ -36,6 +36,13 @@ public partial class StartMenu : Control
 	private bool _startingRun;
 	private bool _backgroundFailed;
 
+	public override void _EnterTree()
+	{
+		var tree = GetTree();
+		tree.AutoAcceptQuit = false;
+		tree.Root.CloseRequested += FastQuit;
+	}
+
 	public override void _Ready()
 	{
 		MenuUi.ApplyTheme(this);
@@ -79,7 +86,7 @@ public partial class StartMenu : Control
 		_newGameButton.Pressed += OnNewGame;
 		_continueButton.Pressed += OnContinue;
 		GetNode<Button>("%Settings").Pressed += _settingsMenu.Open;
-		GetNode<Button>("%Quit").Pressed += () => GetTree().Quit();
+		GetNode<Button>("%Quit").Pressed += FastQuit;
 		var discord = GetNode<TextureButton>("%Discord");
 		discord.MouseDefaultCursorShape = CursorShape.PointingHand;
 		discord.Pressed += OnDiscordPressed;
@@ -89,12 +96,23 @@ public partial class StartMenu : Control
 
 	public override void _ExitTree()
 	{
+		var tree = GetTree();
+		tree.Root.CloseRequested -= FastQuit;
+		tree.AutoAcceptQuit = true;
 		if (_backdrop is not null)
 		{
 			_backdrop.InitialBackdropRendered -= OnInitialBackdropRendered;
 			_backdrop.BattlePlaybackRendered -= PrepareFirstScene;
 			_backdrop.PreparationFailed -= OnPreparationFailed;
 		}
+	}
+
+	// Teardown frees the menu battle on the main thread, and a run still held by Session can
+	// wait on timeline GC. This screen has nothing left to write, so end the process here.
+	private void FastQuit()
+	{
+		GetWindow().Hide();
+		System.Environment.Exit(0);
 	}
 
 	private void OnInitialBackdropRendered()
