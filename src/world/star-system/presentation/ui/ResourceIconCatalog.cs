@@ -25,23 +25,11 @@ public static class ResourceIconCatalog
 			_ => new HudTooltipContent(DisplayName(id), ""),
 		};
 
-	public static string IconPath(ResourceId id) =>
-		id switch
-		{
-			ResourceId.Credits => "res://assets/ui/resources/credits.svg",
-			ResourceId.ScrapAlloy => "res://assets/ui/resources/scrap-alloy.svg",
-			ResourceId.IndustrialCore => "res://assets/ui/resources/industrial-core.svg",
-			ResourceId.Fuel => "res://assets/ui/resources/fuel.png",
-			_ => throw new ArgumentOutOfRangeException(nameof(id), id, null),
-		};
+	public static string IconPath(ResourceId id) => HudTooltipIconCatalog.Resolve(id.ToString()).Path;
 
-	public static Color RailColor(ResourceId id) =>
-		id switch
-		{
-			ResourceId.Credits => new Color(0.95f, 0.76f, 0.25f),
-			ResourceId.ScrapAlloy => new Color(0.62f, 0.68f, 0.78f),
-			ResourceId.IndustrialCore => new Color(0.95f, 0.5f, 0.22f),
-			ResourceId.Fuel => new Color(0.3f, 0.82f, 0.62f),
-			_ => throw new ArgumentOutOfRangeException(nameof(id), id, null),
-		};
+	public static ResourceRail CreateRail(ResourceId id)
+	{
+		var icon = HudTooltipIconCatalog.Resolve(id.ToString());
+		return new ResourceRail(icon.Color, icon.Path, slimBorder: true);
+	}
 }

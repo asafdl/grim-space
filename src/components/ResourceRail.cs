@@ -10,6 +10,9 @@ public partial class ResourceRail : Control
 {
 	private const string RailTexturePath =
 		"res://assets/ui/components/runtime/resource_rail_neutral_source.png";
+	private const string SlimBorderPath = "res://assets/ui/components/runtime/icon_border_blue.png";
+	private const float SlimBorderSize = 40f;
+	private const float SlimIconSize = 34f;
 	private const float RailArtworkHeight = 58f;
 	private const float RailSourceWidth = 1359f;
 	private const float RailSourceHeight = 388f;
@@ -45,18 +48,32 @@ public partial class ResourceRail : Control
 
 	private readonly Color _resourceColor;
 	private readonly TextureRect _rail;
+	private readonly TextureRect? _slimBorder;
 	private readonly TextureRect _icon;
 	private readonly Label _valueLabel;
 
-	public ResourceRail(Color color, string iconPath, Color? iconTint = null)
+	public ResourceRail(Color color, string iconPath, Color? iconTint = null, bool slimBorder = false)
 	{
 		_resourceColor = color;
 		CustomMinimumSize = new Vector2(BarWidth, BarHeight);
 		MouseFilter = MouseFilterEnum.Ignore;
 
+		var artwork = GD.Load<Texture2D>(RailTexturePath);
+		if (slimBorder)
+		{
+			// Leave the baked reticle's space empty without shifting the value bar.
+			const float crop = 350f;
+			artwork = new AtlasTexture
+			{
+				Atlas = artwork,
+				Region = new Rect2(crop, 0, RailSourceWidth - crop, RailSourceHeight),
+				Margin = new Rect2(crop, 0, crop, 0),
+			};
+		}
+
 		_rail = new TextureRect
 		{
-			Texture = GD.Load<Texture2D>(RailTexturePath),
+			Texture = artwork,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.Scale,
 			Modulate = color.Lightened(0.24f),
@@ -64,11 +81,28 @@ public partial class ResourceRail : Control
 		};
 		AddChild(_rail);
 
+		if (slimBorder)
+		{
+			_slimBorder = new TextureRect
+			{
+				Texture = GD.Load<Texture2D>(SlimBorderPath),
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				Size = Vector2.One * SlimBorderSize,
+				TextureFilter = TextureFilterEnum.Linear,
+				MouseFilter = MouseFilterEnum.Ignore,
+			};
+			AddChild(_slimBorder);
+		}
+
 		_icon = new TextureRect
 		{
-			Texture = iconTint is { } tint
+			Texture = slimBorder
+				? GD.Load<Texture2D>(iconPath)
+				: iconTint is { } tint
 				? SvgIconLoader.LoadCentered(iconPath, tint, 32)
 				: SvgIconLoader.LoadRawCentered(iconPath, 32),
+			Modulate = slimBorder ? iconTint ?? Colors.White : Colors.White,
+			TextureFilter = slimBorder ? TextureFilterEnum.Linear : TextureFilterEnum.ParentNode,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 			MouseFilter = MouseFilterEnum.Ignore,
@@ -209,8 +243,10 @@ public partial class ResourceRail : Control
 
 		var iconCenterY = _rail.Position.Y + RailArtworkHeight * RailCenterY;
 		var center = new Vector2(Size.X * IconCenterX, iconCenterY);
-		_icon.Position = center - Vector2.One * (IconSize * 0.5f);
-		_icon.Size = Vector2.One * IconSize;
+		if (_slimBorder != null)
+			_slimBorder.Position = center - _slimBorder.Size * 0.5f;
+		_icon.Size = Vector2.One * (_slimBorder == null ? IconSize : SlimIconSize);
+		_icon.Position = center - _icon.Size * 0.5f;
 
 		_valueLabel.Position = new Vector2(Size.X * ValueStartX, (Size.Y - ValueHeight) * 0.5f);
 		_valueLabel.Size = new Vector2(ValueWidth, ValueHeight);

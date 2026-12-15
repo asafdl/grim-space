@@ -9,7 +9,6 @@ namespace GrimSpace.World.StarSystem.Presentation.Ui;
 
 public static class PilotIdentityIconRail
 {
-	private const string IconBorderPath = "res://assets/ui/components/runtime/icon_border_blue.png";
 	private const string ScrapDroneBackgroundIconPath = "res://assets/ui/pilots/scrap-drone.png";
 	private const string SpaceRangerClassIconPath = "res://assets/ui/classes/space-ranger.png";
 	private const string SupportClassIconPath = "res://assets/ui/classes/support.png";
@@ -25,30 +24,15 @@ public static class PilotIdentityIconRail
 	private const string HydraulicAbuserIconPath = "res://assets/ui/pilots/hydraulic-abuser.png";
 	private const string BeanCounterIconPath = "res://assets/ui/pilots/bean-counter.png";
 	private const string GearPsychoIconPath = "res://assets/ui/pilots/gear-psycho.png";
-	private const string CharismaticIconPath = "res://assets/ui/pilots/charismatic.png";
-	private const string PirateHaterIconPath = "res://assets/ui/pilots/positive-quirk-placeholder.svg";
-	private const string ShieldMasterIconPath = "res://assets/ui/pilots/positive-quirk-placeholder.svg";
-	private const string MetalMasterIconPath = "res://assets/ui/pilots/positive-quirk-placeholder.svg";
-	private const string ICanFixThatIconPath = "res://assets/ui/pilots/positive-quirk-placeholder.svg";
-	private const string TeamPlayerIconPath = "res://assets/ui/pilots/positive-quirk-placeholder.svg";
-	private const string IceGearsIconPath = "res://assets/ui/pilots/positive-quirk-placeholder.svg";
-	private const string RadiatorFanaticIconPath = "res://assets/ui/pilots/positive-quirk-placeholder.svg";
-	private const string NeuroDrugAddictIconPath = "res://assets/ui/pilots/neuro-drug-addict.png";
-	private const string BadTechnicianIconPath = "res://assets/ui/pilots/negative-quirk-placeholder.svg";
-	private const string WeakWeldingIconPath = "res://assets/ui/pilots/negative-quirk-placeholder.svg";
-	private const string RoughPatchJobIconPath = "res://assets/ui/pilots/negative-quirk-placeholder.svg";
-	private const string TriggerHappyIconPath = "res://assets/ui/pilots/negative-quirk-placeholder.svg";
-	private const string CowardIconPath = "res://assets/ui/pilots/negative-quirk-placeholder.svg";
-	private const string FurnaceCoreIconPath = "res://assets/ui/pilots/negative-quirk-placeholder.svg";
-	private const string CloggedVentsIconPath = "res://assets/ui/pilots/negative-quirk-placeholder.svg";
+	private const string PositiveQuirkIconPath = "res://assets/ui/pilots/positive-quirk-placeholder.svg";
+	private const string NegativeQuirkIconPath = "res://assets/ui/pilots/negative-quirk-placeholder.svg";
 
 	private const int IconSlotSize = 42;
-	private const int IconSize = 24;
+	private const int IconSize = 36;
 
-	private static readonly Color IdentityIconColor = HudStyles.TextColor(HudTextRole.Body);
-	private static readonly Texture2D IconBorder = GD.Load<Texture2D>(IconBorderPath);
-	private static readonly Color PositiveQuirkColor = HudPalettes.Gold.Primary;
-	private static readonly Color NegativeQuirkColor = HudStyles.TextColor(HudTextRole.Danger);
+	private static readonly Color BackgroundColor = new("#d6e3f2");
+	private static readonly Color PositiveQuirkColor = new("#58efb5");
+	private static readonly Color NegativeQuirkColor = new("#ff786f");
 
 	public static Control BuildFor(Pilot pilot) =>
 		Build(
@@ -64,7 +48,7 @@ public static class PilotIdentityIconRail
 			profile.PositiveQuirkIds,
 			profile.NegativeQuirkIds);
 
-	private static Control Build(
+	internal static Control Build(
 		EPilotBackgroundId backgroundId,
 		EOperatorClassId classId,
 		IReadOnlyList<EPilotQuirkId> positiveQuirkIds,
@@ -79,14 +63,14 @@ public static class PilotIdentityIconRail
 		row.AddThemeConstantOverride("separation", 8);
 		row.AddChild(CreateIcon(
 			BackgroundIconPathFor(backgroundId),
-			IdentityIconColor,
+			BackgroundColor,
 			background.Tooltip));
 		row.AddChild(CreateClassIcon(classId));
 		foreach (var positiveId in positiveQuirkIds)
 		{
 			var positiveQuirk = PilotQuirkCatalog.Get(positiveId);
 			row.AddChild(CreateIcon(
-				QuirkIconPathFor(positiveId),
+				PositiveQuirkIconPath,
 				PositiveQuirkColor,
 				positiveQuirk.Tooltip));
 		}
@@ -95,7 +79,7 @@ public static class PilotIdentityIconRail
 		{
 			var negativeQuirk = PilotQuirkCatalog.Get(negativeId);
 			row.AddChild(CreateIcon(
-				QuirkIconPathFor(negativeId),
+				NegativeQuirkIconPath,
 				NegativeQuirkColor,
 				negativeQuirk.Tooltip));
 		}
@@ -126,10 +110,10 @@ public static class PilotIdentityIconRail
 	private static Control CreateClassIcon(EOperatorClassId classId) =>
 		CreateIcon(
 			ClassIconPathFor(classId),
-			ClassColorFor(classId),
+			iconColor: null,
 			HudTooltipContent.Plain($"Class: {classId.DisplayName()}"));
 
-	private static HudTooltipHost CreateIcon(string iconPath, Color iconColor, HudTooltipContent tooltip)
+	private static HudTooltipHost CreateIcon(string iconPath, Color? iconColor, HudTooltipContent tooltip)
 	{
 		var host = new HudTooltipHost
 		{
@@ -145,8 +129,11 @@ public static class PilotIdentityIconRail
 
 		var button = new Button
 		{
-			CustomMinimumSize = new Vector2(IconSlotSize, IconSlotSize),
-			Icon = SvgIconLoader.LoadCentered(iconPath, iconColor, IconSize),
+			CustomMinimumSize = host.CustomMinimumSize,
+			Size = host.CustomMinimumSize,
+			Icon = iconColor is Color tint
+				? SvgIconLoader.LoadCentered(iconPath, tint, IconSize)
+				: SvgIconLoader.LoadRawCentered(iconPath, IconSize),
 			ExpandIcon = false,
 			IconAlignment = HorizontalAlignment.Center,
 			VerticalIconAlignment = VerticalAlignment.Center,
@@ -154,25 +141,18 @@ public static class PilotIdentityIconRail
 			MouseFilter = Control.MouseFilterEnum.Ignore,
 			MouseDefaultCursorShape = Control.CursorShape.Arrow,
 		};
-		ApplyIconBorder(button, 1f);
+		var frame = new StyleBoxFlat
+		{
+			BgColor = new Color("#0b1726"),
+			BorderColor = HudPalettes.BlueCyan.Secondary,
+		};
+		frame.SetCornerRadiusAll(IconSlotSize / 2);
+		frame.SetBorderWidthAll(1);
+		foreach (var state in new[] { "normal", "hover", "pressed", "disabled" })
+			button.AddThemeStyleboxOverride(state, frame);
 		host.AddChild(button);
 		return host;
 	}
-
-	private static void ApplyIconBorder(Button button, float brightness)
-	{
-		button.AddThemeStyleboxOverride("normal", IconBorderStyle(brightness));
-		button.AddThemeStyleboxOverride("hover", IconBorderStyle(brightness * 1.25f));
-		button.AddThemeStyleboxOverride("pressed", IconBorderStyle(brightness));
-		button.AddThemeStyleboxOverride("disabled", IconBorderStyle(brightness));
-	}
-
-	private static StyleBoxTexture IconBorderStyle(float brightness) =>
-		new()
-		{
-			Texture = IconBorder,
-			ModulateColor = new Color(brightness, brightness, brightness),
-		};
 
 	private static string BackgroundIconPathFor(EPilotBackgroundId backgroundId) =>
 		backgroundId switch
@@ -189,27 +169,5 @@ public static class PilotIdentityIconRail
 			EPilotBackgroundId.BeanCounter => BeanCounterIconPath,
 			EPilotBackgroundId.GearPsycho => GearPsychoIconPath,
 			_ => throw new ArgumentOutOfRangeException(nameof(backgroundId), backgroundId, null),
-		};
-
-	private static string QuirkIconPathFor(EPilotQuirkId quirkId) =>
-		quirkId switch
-		{
-			EPilotQuirkId.Charismatic => CharismaticIconPath,
-			EPilotQuirkId.PirateHater => PirateHaterIconPath,
-			EPilotQuirkId.ShieldMaster => ShieldMasterIconPath,
-			EPilotQuirkId.MetalMaster => MetalMasterIconPath,
-			EPilotQuirkId.ICanFixThat => ICanFixThatIconPath,
-			EPilotQuirkId.TeamPlayer => TeamPlayerIconPath,
-			EPilotQuirkId.IceGears => IceGearsIconPath,
-			EPilotQuirkId.RadiatorFanatic => RadiatorFanaticIconPath,
-			EPilotQuirkId.NeuroDrugAddict => NeuroDrugAddictIconPath,
-			EPilotQuirkId.BadTechnician => BadTechnicianIconPath,
-			EPilotQuirkId.WeakWelding => WeakWeldingIconPath,
-			EPilotQuirkId.RoughPatchJob => RoughPatchJobIconPath,
-			EPilotQuirkId.TriggerHappy => TriggerHappyIconPath,
-			EPilotQuirkId.Coward => CowardIconPath,
-			EPilotQuirkId.FurnaceCore => FurnaceCoreIconPath,
-			EPilotQuirkId.CloggedVents => CloggedVentsIconPath,
-			_ => throw new ArgumentOutOfRangeException(nameof(quirkId), quirkId, null),
 		};
 }

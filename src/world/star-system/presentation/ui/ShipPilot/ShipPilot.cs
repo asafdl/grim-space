@@ -64,8 +64,8 @@ public partial class ShipPilot : Control
 		if (_classId != classId)
 		{
 			var classColor = PilotIdentityIconRail.ClassColorFor(classId);
-			_classIcon.Texture = SvgIconLoader.LoadCentered(
-				PilotIdentityIconRail.ClassIconPathFor(classId), classColor, 20);
+			_classIcon.Texture = SvgIconLoader.LoadRawCentered(
+				PilotIdentityIconRail.ClassIconPathFor(classId), 20, paddingPx: classId == EOperatorClassId.Tank ? 3 : 1);
 			_classBadgeStyle.BorderColor = classColor;
 			HudTooltipCard.SetTooltip(_classBadge, classId.DisplayName());
 			_classId = classId;

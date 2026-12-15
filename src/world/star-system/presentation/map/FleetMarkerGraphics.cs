@@ -1,7 +1,6 @@
 using Godot;
 using GrimSpace.Battle.Presentation.Graphics;
 using GrimSpace.World.Factions;
-using GrimSpace.World.StarSystem.Presentation.Facilities;
 using GrimSpace.World.StarSystem.Presentation.Ui;
 using GrimSpace.World.StarSystem.Units;
 using ShipType = GrimSpace.Units.Enums.EType;
@@ -48,42 +47,54 @@ internal sealed class FleetMarkerGraphics : IDisposable
 		    <path d="M88 13 H108 L93 39 L108 65 H42 Z" fill="url(#secondField)"/>
 		    <path d="M{{GAP_LEFT}} 65 H29 L23 59 V19 L29 13 H108 L93 39 L108 65 H{{GAP_RIGHT}}"
 		          fill="none" stroke="{{BORDER_COLOR}}" stroke-width="{{BORDER_WIDTH}}" stroke-linejoin="round"/>
-		    <g fill="#fff8e9" stroke="#181c1e" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+		    <g fill="#fffdf5" stroke="#091322" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
 		      {{ICON}}
 		    </g>
 		  </g>
 		</svg>
 		""";
 	private const string MinerIcon = """
-		<g transform="rotate(30 62 38)">
-		  <path d="M62 32 V55" fill="none" stroke="#181c1e" stroke-width="10"/>
-		  <path d="M62 32 V55" fill="none" stroke="#fff8e9" stroke-width="6"/>
-		  <path d="M40 34 Q46 20 62 20 Q78 20 84 34 Q75 28 62 28 Q49 28 40 34 Z"/>
+		<g transform="rotate(32 62 38)">
+		  <path d="M57 29 V58 H67 V29 Z"/>
+		  <path d="M36 38 Q42 21 62 21 Q82 21 88 38 Q62 25 36 38 Z"/>
 		</g>
 		""";
 	private const string HaulerIcon = """
-		<path d="M40 49 L45 39 H61 L66 49 V53 H40 Z M61 49 L66 39 H79 L84 49 V53 H61 Z"/>
-		<path d="M49 39 L54 28 H71 L76 39 V43 H49 Z"/>
+		<path d="M38 55 L42 40 H58 L62 55 Z M62 55 L66 40 H82 L86 55 Z M50 40 L54 25 H70 L74 40 Z"/>
 		""";
 	private const string FreighterIcon = """
-		<circle cx="56" cy="39" r="15"/>
-		<path d="M41 39 H71 M56 24 C46 30 46 48 56 54 M56 24 C66 30 66 48 56 54" fill="none"/>
-		<path d="M76 45 V33 H72 L80 25 L88 33 H84 V45 Z"/>
+		<circle cx="52" cy="39" r="17"/>
+		<path d="M35 39 H69 M52 22 C43 29 43 49 52 56 C61 49 61 29 52 22" fill="none" stroke-width="3"/>
+		<path d="M75 54 V36 H69 L80 23 L91 36 H85 V54 Z"/>
 		""";
 	private const string ShuttleIcon = """
-		<path d="M40 32 L57 24 L74 32 V47 L57 55 L40 47 Z"/>
-		<path d="M40 32 L57 40 L74 32 M57 40 V55" fill="none"/>
-		<circle cx="77" cy="47" r="9" fill="#181c1e"/>
-		<path d="M73 47 L76 50 L82 43" fill="none" stroke="#fff8e9" stroke-width="3"/>
+		<path d="M38 30 L57 21 L76 30 V48 L57 57 L38 48 Z"/>
+		<path d="M38 30 L57 39 L76 30 M57 39 V57" fill="none" stroke-width="3.5"/>
+		<circle cx="77" cy="48" r="11" fill="#091322"/>
+		<path d="M70 48 L75 53 L84 43" fill="none" stroke="white" stroke-width="4.5"/>
 		""";
 	private const string ServiceIcon = """
-		<path d="M50 24 L50 33 L56 37 L62 33 V24 Q71 27 72 35 Q72 41 66 45 L66 54 Q64 57 60 57 Q56 57 54 54 V45 Q48 41 47 35 Q46 29 50 24 Z" transform="rotate(35 60 40)"/>
+		<path d="M74 20 L64 30 L71 37 L81 27 Q85 46 66 46 L54 58 C47 64 38 55 44 48 L56 36 Q55 17 74 20 Z"/>
 		""";
 	private const string ComplianceIcon = """
-		<path d="M46 51 H78 V55 H46 Z"/>
-		<g transform="rotate(-40 62 39)">
-		  <path d="M59 37 H65 V53 H59 Z"/>
-		  <path d="M48 27 H76 V37 H48 Z"/>
+		<path d="M41 53 H65 V59 H41 Z"/>
+		<g transform="rotate(-40 59 33)">
+		  <rect x="54" y="36" width="10" height="26" rx="3"/>
+		  <rect x="43" y="26" width="32" height="14" rx="2"/>
+		</g>
+		""";
+	private const string MeetingIcon = """
+		<circle cx="54" cy="36" r="16"/>
+		<path d="M54 26 V36 L60 40" fill="none"/>
+		<path d="M65 40 V34 H76 V40" fill="none"/>
+		<rect x="55" y="40" width="31" height="18" rx="3"/>
+		<path d="M55 47 H86 M70 47 V50" fill="none" stroke-width="3"/>
+		""";
+	private const string PirateIcon = """
+		<path d="M50 57 V49 C37 43 39 19 62 19 C85 19 87 43 74 49 V57 Z"/>
+		<g fill="#091322" stroke="none">
+		  <circle cx="54" cy="36" r="5.5"/><circle cx="70" cy="36" r="5.5"/>
+		  <path d="M62 41 L58 47 H66 Z M56 51 H60 V58 H56 Z M64 51 H68 V58 H64 Z"/>
 		</g>
 		""";
 
@@ -349,8 +360,8 @@ internal sealed class FleetMarkerGraphics : IDisposable
 			FleetMarkerRole.Service => (ServiceIcon, null),
 			FleetMarkerRole.Compliance => (ComplianceIcon, null),
 			FleetMarkerRole.Patrol => ("", EconomyIconCatalog.HazardPayIconPath),
-			FleetMarkerRole.Pirate => ("", TargetOpportunityOverlay.LethalIconPath),
-			FleetMarkerRole.Meeting => ("", ContractHudOverlay.LeadRewardIconPath),
+			FleetMarkerRole.Pirate => (PirateIcon, null),
+			FleetMarkerRole.Meeting => (MeetingIcon, null),
 			_ => throw new ArgumentOutOfRangeException(nameof(appearance), appearance, null),
 		};
 		var offset = includeBeam ? 31 : 0;

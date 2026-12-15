@@ -44,10 +44,10 @@ public static class HudTooltipIconCatalog
 		["ProtectionDrone"] = new("res://assets/ui/abilities/protection_drone.png", new Color(0.55f, 0.85f, 0.95f)),
 		["Cooldown"] = new("res://assets/ui/battle/cooldown.png", new Color(0.2f, 0.38f, 0.68f), "Ability cooldown."), // hex #3361af
 		["KillReset"] = new("res://assets/ui/battle/kill_reset.png", Colors.White, "Refunds heat cost on kill.", TintIcon: false),
-		["Credits"] = new("res://assets/ui/resources/credits.svg", new Color(0.98f, 0.82f, 0.14f)), // hex #feca22
-		["ScrapAlloy"] = new("res://assets/ui/resources/scrap-alloy.svg", new Color(0.7f, 0.78f, 0.82f)), // hex #b3bfc4
-		["IndustrialCore"] = new("res://assets/ui/resources/industrial-core.svg", new Color(0.55f, 0.78f, 1f)), // hex #8bbfe8
-		["Fuel"] = new("res://assets/ui/resources/fuel.png", new Color(0.48f, 0.82f, 0.82f)), // hex #7cc9c9
+		["Credits"] = new("res://assets/ui/resources/outlined/credits.png", new Color("#ffca30"), TintIcon: false),
+		["ScrapAlloy"] = new("res://assets/ui/resources/outlined/scrap-alloy.png", new Color("#bcd0df"), TintIcon: false),
+		["IndustrialCore"] = new("res://assets/ui/resources/outlined/industrial-core.png", new Color("#ad83ff"), TintIcon: false),
+		["Fuel"] = new("res://assets/ui/resources/outlined/fuel.png", new Color("#0fbd94"), TintIcon: false),
 		["Salary"] = new("res://assets/ui/economy/day-symbol.png", new Color(0.98f, 0.82f, 0.14f)), // hex #feca22
 		["HazardPay"] = new("res://assets/ui/economy/hazard-swords-symbol.png", new Color(0.88f, 0.32f, 0.42f)), // hex #e0526a
 	};

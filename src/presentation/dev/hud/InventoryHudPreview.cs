@@ -1,4 +1,6 @@
 using Godot;
+using GrimSpace.Pilots;
+using GrimSpace.Run;
 using GrimSpace.World.StarSystem.Presentation.Ui;
 
 namespace GrimSpace.Presentation.Dev.Hud;
@@ -22,7 +24,21 @@ public sealed partial class InventoryHudPreview : Control
 		_inventory.PaletteRandomizeRequested += commands.RandomizePalette;
 		_inventory.DismissRequested += commands.DismissPilot;
 		_context.StarSystem.WorldUpdated += Sync;
-		_inventory.Open(_context.Run, _context.Run.PilotRegistry.All.First().Id, showInventory: true);
+		var args = OS.GetCmdlineUserArgs();
+		var preview = args.Contains("--skill-preview");
+		var identity = args.Contains("--identity-preview");
+		var pilot = _context.Run.PilotRegistry.All.First();
+		if (identity)
+			_inventory.GetNode<PilotCharacterSheetOverlay>("PilotSheet").IdentityRowPreview = p =>
+				PilotIdentityIconRail.Build(p.BackgroundId, p.ClassId,
+					[EPilotQuirkId.Charismatic], [EPilotQuirkId.NeuroDrugAddict]);
+		if (preview)
+		{
+			_context.Run.PilotRegistry.Update(PilotProgression.AddExperience(pilot, PilotProgression.ExperienceForLevel(3)));
+			if (!_context.Run.TryLearnPilotSkill(pilot.Id, EPilotSkillId.ReinforcedHull))
+				throw new InvalidOperationException("Could not prepare the learned skill preview.");
+		}
+		_inventory.Open(_context.Run, pilot.Id, showInventory: !preview && !identity && !args.Contains("--character-sheet"));
 	}
 
 	private void Sync()

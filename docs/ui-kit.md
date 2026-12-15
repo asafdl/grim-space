@@ -133,15 +133,21 @@ turn-flow bar remain ship/unit icons.
 
 ### HUD screen previews
 
+Run [`resource_hud_preview.tscn`](../scenes/dev/resource_hud_preview.tscn) with **F6** to compare the legacy 22 px icons against the live overworld HUD's 34 px outlined icons in slim 40 px circular badges. Both sets also appear unframed at 22, 36, and 96 px on dark, bright, and hangar backgrounds. Costs, rewards, and travel text use the same outlined artwork at their own inline sizes.
+
+The resource preview also shows inline costs, rewards, estimated distance and tooltip markup. Resource tokens use the `ResourceId` names and preserve the PNG colors; the matching rail color applies to adjacent token text, not the artwork.
+
 Production overlays have dedicated dev scenes under [`scenes/dev/`](../scenes/dev/). Open a scene and press **F6** (Run Current Scene). Each scene uses [`UiHudDevContext`](../src/presentation/dev/hud/UiHudDevContext.cs) to build a seeded run with contracts, merchants, and resources.
 
 | Scene | Overlay |
 |-------|---------|
+| [`inventory_hud_preview.tscn`](../scenes/dev/inventory_hud_preview.tscn) | Select **Character** or append `-- --character-sheet` for the pilot sheet. Use `-- --skill-preview` to give the first pilot examples of all three skill states. Locked skills are gray. Available and learned skills have individual glyph colors and a shared cyan border, thicker with a subtle glow for learned skills. Use `-- --identity-preview` to preview background and class alongside sample positive (+) and negative (-) quirks without changing the pilot's traits. |
 | [`contract_hud_preview.tscn`](../scenes/dev/contract_hud_preview.tscn) | Contract board |
 | [`pilot_hiring_hud_preview.tscn`](../scenes/dev/pilot_hiring_hud_preview.tscn) | Pilot broker |
 | [`black_market_sale_hud_preview.tscn`](../scenes/dev/black_market_sale_hud_preview.tscn) | Black-market sale (one modal with pilot and ship sections) |
 | [`healing_station_hud_preview.tscn`](../scenes/dev/healing_station_hud_preview.tscn) | Healing station |
 | [`engagement_hud_preview.tscn`](../scenes/dev/engagement_hud_preview.tscn) | Engagement (with contract) |
+| [`fleet_design_lab.tscn`](../scenes/dev/fleet_design_lab.tscn) | Inspect eight fleet role icons using the live map's flag renderer at 110% scale. Use the mouse wheel to change zoom. |
 | [`engagement_hud_plain_preview.tscn`](../scenes/dev/engagement_hud_plain_preview.tscn) | Engagement (no contract) |
 | [`wreck_hud_preview.tscn`](../scenes/dev/wreck_hud_preview.tscn) | Wreck decision (salvage) |
 | [`npc_dialog_hud_preview.tscn`](../scenes/dev/npc_dialog_hud_preview.tscn) | NPC dialog |
@@ -186,9 +192,15 @@ opaque dark backing and class-colored outline and glyph. The level label is
 removed; level remains in the portrait tooltip, while XP is shown only by the portrait bar. The level-up chevron sits
 at bottom-left, clear of the bottom-right ship reticle, and still opens the
 character sheet. Deployment, battle, and victory portraits are unchanged.
-Class glyph colors are shared through `PilotIdentityIconRail`: Space Ranger
-amber, Support green, Tank blue, and Rogue violet. The same colors apply to class
-icons in hiring, rescue cards, and character sheets.
+Portrait badges, hiring cards, rescue cards, and character sheets use the same
+full-color class PNGs without tinting to preserve their outlines and shading.
+`PilotIdentityIconRail.ClassColorFor` supplies the matching portrait badge border:
+Space Ranger amber, Support green, Tank blue, and Rogue violet.
+Portrait badges use 20 px textures with 1 px padding for Space Ranger, Support,
+and Rogue, and 3 px for Tank. Identity rows use 36 px icon textures inside
+42 px circles with thin cyan borders.
+Background glyphs are silver. Each quirk keeps its own tooltip and uses a mint
+`+` or coral `-` placeholder until the quirk artwork is reworked.
 The engagement preview includes all four classes and unspent level-ups to check
 badge readability and separation from ship reticles.
 
@@ -305,6 +317,29 @@ Call `SetPalette` on every kit component when the containing HUD changes palette
 `UiToggle` uses blue-cyan source artwork and applies the active palette's primary color for non-default palettes; subtle hue differences may remain until matching source variants are added.
 
 Setting controls own their visual states and palette styling. Compose them into screens rather than adding per-screen theme overrides. `UiToggle.Value`, `UiSlider.Value`, `UiSelect` selection, `UiTabButton.SetSelected`, and `UiKeycap.Text` expose presentation-facing state; screens remain responsible for supplying authoritative values and handling user intent.
+
+## Icon readability and color
+
+**Shape identifies the icon; color reinforces its meaning.** Judge icons beside their
+neighbors at the smallest size players see, not just enlarged in the art editor.
+
+- **Size and center the visible artwork.** Use 16 px for inline text and 34 px in a
+  40 px badge as reference points, not universal sizes. Account for transparent padding.
+  Align by visual weight, especially for asymmetric shapes, and keep the hit area fixed.
+- **Keep the frame quieter than the icon.** On busy backgrounds, try a dark silhouette
+  outline (about 1 display pixel) or a plain backing. Leave space between the glyph
+  and frame. Reserve segmented rings for information such as progress or shield strength.
+- **Give color a consistent job.** Separate neighboring categories by hue and check
+  lightness contrast against the background. Reuse the same identity colors across
+  screens. A contrasting accent can highlight a key detail, but fine texture or glow
+  should never be necessary to recognize the icon.
+- **Distinguish identity from state.** Keep a locked skill recognizable. Use a lock,
+  check mark, or border change alongside color to distinguish locked, available, and
+  learned states. Avoid relying on red versus green alone.
+
+Before adoption, preview the set in a dev scene at actual size on dark, bright, and
+busy backgrounds. Check in grayscale too: can you still tell adjacent icons and their
+states apart? For inline icons, check alignment, clipping, and line height.
 
 ## Interaction states
 

@@ -26,26 +26,21 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 	private const string HealIconPath = "res://assets/ui/battle/heal.png";
 	private const string CritIconPath = "res://assets/ui/battle/crit.png";
 	private const string PaletteIconPath = "res://assets/ui/pilots/randomize-palette.png";
-	private const string SkillReticlePath =
-		"res://assets/ui/components/runtime/reticle_hollow_neutral.png";
 	private const int SkillNodeSize = 60;
-	private const int SkillIconSize = 26;
+	private const int SkillIconSize = 40;
 	private const int PortraitSize = 144;
 	private const int IdentityRailWidth = 204;
 	private const int IdentityMaxLength = 15;
 
-	private static readonly Color AvailableColor = HudPalettes.PurpleRed.Primary;
-	private static readonly Color LearnedColor = new(0.42f, 0.88f, 0.58f);
-	private static readonly Color LockedColor = new(0.32f, 0.38f, 0.46f);
-	private static readonly Color SkillReticleColor =
-		HudPalettes.WithAlpha(HudPalettes.BlueCyan.Highlight, 0.82f);
-	private static readonly Texture2D SkillReticle = GD.Load<Texture2D>(SkillReticlePath);
+	private static readonly Color LockedColor = new("#a6a6a6");
 	private readonly ModalShell _shell;
 	private readonly CompactConfirmationPopup _dismissPopup;
 	private string? _pilotId;
 	private string? _pilotLabel;
 	private Control? _inventoryView;
 	private bool _inventoryVisible;
+
+	internal Func<Pilot, Control>? IdentityRowPreview { get; set; }
 
 	public event Action<string, EPilotSkillId>? SkillLearnRequested;
 	public event Action<string, int>? PilotCycleRequested;
@@ -258,7 +253,7 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 		rail.AddChild(portraitRow);
 		rail.AddChild(BuildIdentityEditor(pilot));
 
-		var identityIcons = PilotIdentityIconRail.BuildFor(pilot);
+		var identityIcons = IdentityRowPreview?.Invoke(pilot) ?? PilotIdentityIconRail.BuildFor(pilot);
 		rail.AddChild(identityIcons);
 
 		if (assignedShip is not null)
@@ -465,7 +460,8 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 	{
 		var isLearned = learned.Contains(definition.Id);
 		var canLearn = available.Contains(definition.Id);
-		var color = isLearned ? LearnedColor : canLearn ? AvailableColor : LockedColor;
+		var locked = !isLearned && !canLearn;
+		var color = locked ? LockedColor : SkillColor(definition.Id);
 
 		var host = new HudTooltipHost
 		{
@@ -474,13 +470,10 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 		};
 		host.SetTooltip(definition.SheetTooltip);
 
-		var frameColor = !isLearned && !canLearn
-			? HudPalettes.WithAlpha(HudPalettes.BlueCyan.Highlight, 0.35f)
-			: SkillReticleColor;
-
 		var button = new Button
 		{
-			CustomMinimumSize = new Vector2(SkillNodeSize, SkillNodeSize),
+			CustomMinimumSize = host.CustomMinimumSize,
+			Size = host.CustomMinimumSize,
 			Disabled = !canLearn,
 			Icon = SvgIconLoader.LoadCentered(IconPathFor(definition.Id), color, SkillIconSize),
 			ExpandIcon = false,
@@ -491,7 +484,7 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 		};
 		button.AddThemeConstantOverride("h_separation", 0);
 		button.AddThemeColorOverride("icon_disabled_color", Colors.White);
-		ApplySkillReticleBorder(button, frameColor);
+		ApplySkillBorder(button, isLearned, locked);
 
 		if (canLearn)
 		{
@@ -510,23 +503,47 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 		return host;
 	}
 
-	private static void ApplySkillReticleBorder(Button button, Color frameColor)
+	private static void ApplySkillBorder(Button button, bool learned, bool locked)
 	{
-		button.AddThemeStyleboxOverride("normal", SkillReticleBorderStyle(frameColor));
-		button.AddThemeStyleboxOverride(
-			"hover",
-			SkillReticleBorderStyle(frameColor.Lightened(0.12f)));
-		button.AddThemeStyleboxOverride("pressed", SkillReticleBorderStyle(frameColor));
-		button.AddThemeStyleboxOverride("disabled", SkillReticleBorderStyle(frameColor));
-		button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		var cyan = HudPalettes.BlueCyan.Secondary;
+		var frame = new StyleBoxFlat
+		{
+			BgColor = new Color("#0b1726"),
+			BorderColor = locked ? new Color("#606060") : cyan,
+			ShadowColor = HudPalettes.WithAlpha(cyan, 0.32f),
+			ShadowSize = learned ? 6 : 0,
+		};
+		frame.SetCornerRadiusAll(SkillNodeSize / 2);
+		frame.SetBorderWidthAll(learned ? 4 : 1);
+		foreach (var state in new[] { "normal", "hover", "pressed", "disabled" })
+			button.AddThemeStyleboxOverride(state, frame);
 	}
 
-	private static StyleBoxTexture SkillReticleBorderStyle(Color modulate) =>
-		new()
-		{
-			Texture = SkillReticle,
-			ModulateColor = modulate,
-		};
+	private static Color SkillColor(EPilotSkillId id) => id switch
+	{
+		EPilotSkillId.ReinforcedHull => new Color("#ff748e"),
+		EPilotSkillId.BetterRam => new Color("#7ee78d"),
+		EPilotSkillId.HeatVents => new Color("#ff9a45"),
+		EPilotSkillId.ShieldsUp => new Color("#5ebaff"),
+		EPilotSkillId.OverchargeEngines => new Color("#ffdb56"),
+		EPilotSkillId.DodgeThis => new Color("#4ce5cd"),
+		EPilotSkillId.IonizedPayload => new Color("#b58aff"),
+		EPilotSkillId.Brace => new Color("#f4c486"),
+		EPilotSkillId.DefensiveManeuvers => new Color("#87a2ff"),
+		EPilotSkillId.InTheFray => new Color("#ff6955"),
+		EPilotSkillId.OneWithTheVoid => new Color("#de80ff"),
+		EPilotSkillId.DronesYearnForMines => new Color("#c2dcef"),
+		EPilotSkillId.HelpABotterOut => new Color("#4af8a6"),
+		EPilotSkillId.IKnowABot => new Color("#ffb4ad"),
+		EPilotSkillId.ReactiveShields => new Color("#65eaff"),
+		EPilotSkillId.ShieldDynamo => new Color("#a4ffda"),
+		EPilotSkillId.MarkWeakspot => new Color("#ff77d1"),
+		EPilotSkillId.ThirstForScrap => new Color("#dcab72"),
+		EPilotSkillId.YouLittleRat => new Color("#c4ef51"),
+		EPilotSkillId.NothingButMetal => new Color("#a9bada"),
+		EPilotSkillId.NotFullyFormed => new Color("#dfbfff"),
+		_ => throw new ArgumentOutOfRangeException(nameof(id), id, null),
+	};
 
 	private static string IconPathFor(EPilotSkillId skillId) =>
 		skillId switch

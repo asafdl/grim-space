@@ -161,6 +161,8 @@ public partial class UnitsView : Node3D
 
 	public void SetFleetPresentation(StarMap world, Camera3D camera, bool overview, float flagScale)
 	{
+		const float flagSizeMultiplier = 1.1f;
+		var cinematicScale = flagScale * flagSizeMultiplier;
 		foreach (var (unitId, visual) in _units)
 		{
 			if (!visual.Root.Visible || visual.FleetMarker is not { } fleet)
@@ -171,8 +173,9 @@ public partial class UnitsView : Node3D
 			if (fleet.Hull is { } hull)
 				hull.Visible = !overview;
 			fleet.Flag.Visible = !overview && !docked;
-			fleet.Flag.Scale = Vector3.One * flagScale;
-			fleet.Flag.Position = new Vector3(0f, 0.1f + 0.0855f * (flagScale - 1f), 0f);
+			fleet.Flag.Scale = Vector3.One * cinematicScale;
+			fleet.Flag.Position = new Vector3(0f, 0.1f + 0.0855f * (cinematicScale - 1f), 0f);
+			fleet.OverviewFlag.Scale = Vector3.One * flagSizeMultiplier;
 			fleet.OverviewFlag.Visible = overview && !docked;
 		}
 	}

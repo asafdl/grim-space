@@ -234,7 +234,7 @@ public partial class ResourceHud : MarginContainer
 		tooltipHost.SetTooltip(ResourceIconCatalog.Tooltip(id));
 		row.AddChild(tooltipHost);
 
-		var rail = new ResourceRail(ResourceIconCatalog.RailColor(id), ResourceIconCatalog.IconPath(id));
+		var rail = ResourceIconCatalog.CreateRail(id);
 		tooltipHost.AddChild(rail);
 		_rails[id] = rail;
 		_displayedAmounts[id] = 0f;

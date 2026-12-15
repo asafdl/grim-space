@@ -1,9 +1,17 @@
 using GrimSpace.Components;
+using GrimSpace.World.StarSystem.Resources;
 
 namespace GrimSpace.Tests.Ui;
 
 public sealed class HudTooltipIconTests
 {
+	[Fact]
+	public void ResourceMarkupPreservesFullColorArtwork()
+	{
+		foreach (var id in Enum.GetValues<ResourceId>())
+			Assert.False(HudTooltipIconCatalog.Resolve(id.ToString()).TintIcon);
+	}
+
 	[Theory]
 	[InlineData(null)]
 	[InlineData("")]
