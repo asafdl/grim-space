@@ -43,6 +43,7 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 	private readonly ModalShell _shell;
 	private readonly CompactConfirmationPopup _dismissPopup;
 	private string? _pilotId;
+	private string? _pilotLabel;
 	private Control? _inventoryView;
 	private bool _inventoryVisible;
 
@@ -119,6 +120,7 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 		if (showInventory is { } inventoryVisible)
 			_inventoryVisible = inventoryVisible;
 		_pilotId = pilot.Id;
+		_pilotLabel = pilot.TaggedName;
 		_dismissPopup.Hide();
 		_shell.Open(_inventoryVisible ? "FLEET INVENTORY" : "Character Sheet");
 		_shell.SetHeader(HudHeaderMode.Close);
@@ -141,11 +143,14 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 
 	private void ShowDismissConfirm(BaseButton anchor)
 	{
-		if (_pilotId is null)
+		if (_pilotId is null || _pilotLabel is null)
 			return;
 
 		var pilotId = _pilotId;
-		_dismissPopup.Request(anchor, () => DismissRequested?.Invoke(pilotId));
+		_dismissPopup.Request(
+			anchor,
+			() => DismissRequested?.Invoke(pilotId),
+			$"This will dismiss {_pilotLabel} from the fleet?");
 	}
 
 	private Control BuildBody(Pilot pilot, bool canCyclePilots, ShipInstance? assignedShip)

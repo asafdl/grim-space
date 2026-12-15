@@ -401,7 +401,7 @@ public partial class Session : Node
 
 		Run.ActiveBattle = null;
 		_devMenu.Close();
-		ChangeToBattleScene();
+		ChangeToBattleScene(devBattle: true);
 	}
 
 	private void GrantDebugResources()
@@ -589,20 +589,23 @@ public partial class Session : Node
 		ChangeToMapScene();
 	}
 
-	private void ChangeToBattleScene() =>
+	private void ChangeToBattleScene(bool devBattle = false) =>
 		BeginSceneChange(
 			() =>
 			{
-				Run?.CompleteBattleLaunch();
-				if (Run?.ActiveBattle is null)
-					return;
+				if (!devBattle)
+				{
+					Run?.CompleteBattleLaunch();
+					if (Run?.ActiveBattle is null)
+						return;
+				}
 
 				_battleScene ??= ResourceLoader.LoadThreadedGetStatus(BattleScenePath) == ResourceLoader.ThreadLoadStatus.InvalidResource
 					? GD.Load<PackedScene>(BattleScenePath)
 					: ResourceLoader.LoadThreadedGet(BattleScenePath) as PackedScene;
 				GetTree().ChangeSceneToPacked(_battleScene!);
 			},
-			() => Run?.IsBattleLaunching == true);
+			() => !devBattle && Run?.IsBattleLaunching == true);
 
 	private void ChangeToMapScene()
 	{

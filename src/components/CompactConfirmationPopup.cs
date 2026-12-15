@@ -92,8 +92,13 @@ public sealed partial class CompactConfirmationPopup : PopupPanel
 			? PopupWidth
 			: Mathf.Max(PopupWidth, Mathf.CeilToInt(_margin.GetCombinedMinimumSize().X));
 		var anchorRect = anchor.GetGlobalRect();
+		var viewport = anchor.GetViewportRect();
+		var x = Mathf.Clamp(
+			anchorRect.End.X - width,
+			viewport.Position.X,
+			Mathf.Max(viewport.Position.X, viewport.End.X - width));
 		var position = new Vector2I(
-			Mathf.RoundToInt(anchorRect.End.X - width),
+			Mathf.RoundToInt(x),
 			Mathf.RoundToInt(anchorRect.End.Y + 4));
 		Popup(new Rect2I(position, new Vector2I(width, PopupHeight)));
 	}

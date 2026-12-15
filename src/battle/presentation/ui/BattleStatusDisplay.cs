@@ -29,8 +29,8 @@ public sealed record BattleStatusDisplay(
 				null,
 				new HudTooltipContent(
 					"Overdrive",
-					$"Deal {unit.Loadout.OverdriveDamageBonusPercent}% additional weapon damage while at capacity. Heat-spend secondaries are blocked only while Overdrive is active.",
-					"Cooling below capacity ends Overdrive. Remaining until the next heat tick enters Overheat.")));
+					$"Deal {unit.Loadout.OverdriveDamageBonusPercent}% additional weapon damage. Can't consume heat while Overdrive is active.",
+					"End turn in Overdrive to enter Overheat.")));
 		if (unit.Overheat)
 			displays.Add(new BattleStatusDisplay(
 				"Overheat",
