@@ -342,7 +342,7 @@ public sealed class PilotRegistryTests
 							"Test",
 							"pilot_01",
 							EPilotBackgroundId.ScrapDrone)),
-					100)
+					PilotProgression.ExperienceForLevel(3))
 				.LearnPilotSkill(EPilotSkillId.DronesYearnForMines);
 			registry.Register(pilot);
 		}
@@ -401,7 +401,7 @@ public sealed class PilotRegistryTests
 		run.PilotRegistry.Update(
 			Pilot.FromPersistence(pilot.ToPersistence() with { BackgroundId = EPilotBackgroundId.ScrapDrone }));
 		Assert.True(run.PilotRegistry.TryGet(pilot.Id, out pilot));
-		run.PilotRegistry.Update(PilotProgression.AddExperience(pilot, 100));
+		run.PilotRegistry.Update(PilotProgression.AddExperience(pilot, PilotProgression.ExperienceForLevel(3)));
 		Assert.True(run.TryLearnPilotSkill(pilot.Id, EPilotSkillId.DronesYearnForMines));
 		var registry = PersistenceRegistry.CreateDefault();
 

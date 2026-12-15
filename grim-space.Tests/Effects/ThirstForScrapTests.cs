@@ -20,12 +20,12 @@ namespace GrimSpace.Tests.Effects;
 public sealed class ThirstForScrapTests
 {
 	[Fact]
-	public void SkillIsLevelFourAndRogueOnly()
+	public void SkillIsTierFourAndRogueOnly()
 	{
 		var skill = PilotSkillCatalog.Get(EPilotSkillId.ThirstForScrap);
 
 		Assert.Equal("Thirst For Scrap", skill.Name);
-		Assert.Equal(4, skill.MinimumEarnedLevel);
+		Assert.Equal(4, skill.Tier);
 		Assert.Equal(PilotSkillAudience.ForOperatorClass(EOperatorClassId.Rogue).Kind, skill.Audience.Kind);
 		Assert.NotNull(skill.Audience.OperatorClassIds);
 		Assert.Equal(EOperatorClassId.Rogue, Assert.Single(skill.Audience.OperatorClassIds));

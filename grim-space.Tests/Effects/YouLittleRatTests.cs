@@ -15,10 +15,10 @@ namespace GrimSpace.Tests.Effects;
 public sealed class YouLittleRatTests
 {
 	[Fact]
-	public void SkillIsLevelFourRoguePassive()
+	public void SkillIsTierFourRoguePassive()
 	{
 		var skill = PilotSkillCatalog.Get(EPilotSkillId.YouLittleRat);
-		Assert.Equal(4, skill.MinimumEarnedLevel);
+		Assert.Equal(4, skill.Tier);
 		Assert.Equal("You Little Rat", skill.Name);
 		Assert.NotNull(skill.Audience.OperatorClassIds);
 		Assert.Equal(EOperatorClassId.Rogue, Assert.Single(skill.Audience.OperatorClassIds));

@@ -14,7 +14,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Reinforced Hull",
 					$"Take {100 - PilotSkillPercents.ReinforcedHull.HullDamageTakenPercent}% less damage to hull."),
-				minimumEarnedLevel: 1,
+				tier: 1,
 				audience: PilotSkillAudience.Global),
 			[EPilotSkillId.BetterRam] = new(
 				EPilotSkillId.BetterRam,
@@ -22,7 +22,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Better RAM",
 					$"Gain XP {PilotSkillPercents.BetterRam.ExperienceGainBonusPercent}% faster."),
-				minimumEarnedLevel: 1,
+				tier: 1,
 				audience: PilotSkillAudience.Global),
 			[EPilotSkillId.HeatVents] = new(
 				EPilotSkillId.HeatVents,
@@ -30,7 +30,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Heat Vents",
 					$"Gain {PilotSkillPercents.HeatVents.HeatGained} heat."),
-				minimumEarnedLevel: 2,
+				tier: 2,
 				audience: PilotSkillAudience.Global),
 			[EPilotSkillId.ShieldsUp] = new(
 				EPilotSkillId.ShieldsUp,
@@ -38,7 +38,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Shields Up",
 					$"Boost each shield face by {PilotSkillPercents.ShieldsUp.TemporaryShieldPercentOfFaceMax}% of its maximum until your next turn; pay AP when that turn begins."),
-				minimumEarnedLevel: 2,
+				tier: 2,
 				audience: PilotSkillAudience.Global),
 			[EPilotSkillId.OverchargeEngines] = new(
 				EPilotSkillId.OverchargeEngines,
@@ -46,7 +46,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Overcharge Engines",
 					$"Refresh {PilotSkillPercents.OverchargeEngines.RefreshedAp} AP this turn (up to max). Get {PilotSkillPercents.OverchargeEngines.NextTurnApPenalty} less AP next turn."),
-				minimumEarnedLevel: 4,
+				tier: 4,
 				audience: PilotSkillAudience.Global),
 			[EPilotSkillId.MarkWeakspot] = new(
 				EPilotSkillId.MarkWeakspot,
@@ -54,7 +54,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Mark Weakspot",
 					$"Mark an enemy shield face within {PilotSkillPercents.MarkWeakspot.RangeCells} km (grid distance) for 1 round. All attacks that hit that face deal {PilotSkillPercents.MarkWeakspot.ShieldDamageBonusPercent}% additional shield damage."),
-				minimumEarnedLevel: 1,
+				tier: 1,
 				audience: PilotSkillAudience.ForOperatorClass(EOperatorClassId.Rogue)),
 			[EPilotSkillId.ThirstForScrap] = new(
 				EPilotSkillId.ThirstForScrap,
@@ -62,7 +62,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Thirst For Scrap",
 					$"Gain a stacking +{PilotSkillPercents.ThirstForScrap.DamageBonusPercentPerKill}% damage for each enemy killed by this unit or its spawned units this battle."),
-				minimumEarnedLevel: 4,
+				tier: 4,
 				audience: PilotSkillAudience.ForOperatorClass(EOperatorClassId.Rogue)),
 			[EPilotSkillId.YouLittleRat] = new(
 				EPilotSkillId.YouLittleRat,
@@ -70,7 +70,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"You Little Rat",
 					$"Take {100 - PilotSkillPercents.YouLittleRat.DamageTakenPercent}% less damage from attacks originating at least {PilotSkillPercents.YouLittleRat.MinimumDistanceCells} km away (grid distance)."),
-				minimumEarnedLevel: 4,
+				tier: 4,
 				audience: PilotSkillAudience.ForOperatorClass(EOperatorClassId.Rogue)),
 			[EPilotSkillId.NothingButMetal] = new(
 				EPilotSkillId.NothingButMetal,
@@ -78,7 +78,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Nothing But Metal",
 					$"Deal +{PilotSkillPercents.NothingButMetal.DamageBonusPercent}% damage when hitting only hull."),
-				minimumEarnedLevel: 5,
+				tier: 5,
 				audience: PilotSkillAudience.ForOperatorClass(EOperatorClassId.Rogue)),
 			[EPilotSkillId.NotFullyFormed] = new(
 				EPilotSkillId.NotFullyFormed,
@@ -86,7 +86,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Not Fully Formed",
 					$"Deal {PilotSkillPercents.NotFullyFormed.SpawnedUnitDamageBonusPercent}% additional damage against spawned units."),
-				minimumEarnedLevel: 6,
+				tier: 6,
 				audience: PilotSkillAudience.ForOperatorClass(EOperatorClassId.Rogue)),
 			[EPilotSkillId.ShieldDynamo] = new(
 				EPilotSkillId.ShieldDynamo,
@@ -94,7 +94,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Shield Dynamo",
 					$"Gain {PilotSkillPercents.ShieldDynamo.ShieldsPerFacePerAp} shields on every face for each AP spent until your next round."),
-				minimumEarnedLevel: 3,
+				tier: 3,
 				audience: PilotSkillAudience.ForOperatorClass(EOperatorClassId.Rogue)),
 			[EPilotSkillId.DodgeThis] = new(
 				EPilotSkillId.DodgeThis,
@@ -102,7 +102,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Dodge This",
 					$"Deal {PilotSkillPercents.DodgeThis.AdditionalDamagePercent}% additional damage when hitting a target at {PilotSkillPercents.DodgeThis.BonusRangeCells} km range ({PilotSkillPercents.DodgeThis.BonusHitDamagePercent}% total weapon damage)."),
-				minimumEarnedLevel: 3,
+				tier: 3,
 				audience: PilotSkillAudience.ForOperatorClass(EOperatorClassId.SpaceRanger)),
 			[EPilotSkillId.IonizedPayload] = new(
 				EPilotSkillId.IonizedPayload,
@@ -110,7 +110,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Ionized Payload",
 					$"Lightning weapons deal {PilotSkillPercents.IonizedPayload.ShieldDamageBonusPercent}% additional damage to shields."),
-				minimumEarnedLevel: 6,
+				tier: 6,
 				audience: PilotSkillAudience.ForOperatorClass(EOperatorClassId.SpaceRanger)),
 			[EPilotSkillId.Brace] = new(
 				EPilotSkillId.Brace,
@@ -118,7 +118,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Brace!",
 					$"Move {PilotSkillPercents.Brace.ShieldConsolidationPercent}% of each shield face to one face you choose until your next turn. That face can exceed its maximum. Shield damage it absorbs is spread to your other faces when the brace ends."),
-				minimumEarnedLevel: 2,
+				tier: 2,
 				audience: PilotSkillAudience.ForOperatorClass(EOperatorClassId.Support)),
 			[EPilotSkillId.DefensiveManeuvers] = new(
 				EPilotSkillId.DefensiveManeuvers,
@@ -126,7 +126,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Defensive Maneuvers",
 					$"If you spend no maneuver points during your turn, gain {100 - PilotSkillPercents.DefensiveManeuvers.DamageTakenPercent}% damage resistance from each hit until your next turn ends."),
-				minimumEarnedLevel: 3,
+				tier: 3,
 				audience: PilotSkillAudience.ForOperatorClasses(
 					EOperatorClassId.Support,
 					EOperatorClassId.Tank)),
@@ -136,7 +136,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Help a Botter Out",
 					$"Healing skills have +{PilotSkillPercents.HelpABotterOut.HealingRangeBonusCells} range."),
-				minimumEarnedLevel: 5,
+				tier: 5,
 				audience: PilotSkillAudience.ForOperatorClass(EOperatorClassId.Support)),
 			[EPilotSkillId.InTheFray] = new(
 				EPilotSkillId.InTheFray,
@@ -144,7 +144,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"In The Fray",
 					$"If at least {PilotSkillPercents.InTheFray.MinimumDistanceCells} km from at least {PilotSkillPercents.InTheFray.MinimumEnemyCount} enemies, take {100 - PilotSkillPercents.InTheFray.DamageTakenPercent}% less damage from hits."),
-				minimumEarnedLevel: 5,
+				tier: 5,
 				audience: PilotSkillAudience.ForOperatorClasses(
 					EOperatorClassId.SpaceRanger,
 					EOperatorClassId.Tank)),
@@ -154,7 +154,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"Reactive Shields",
 					$"After each hit, gain damage resistance {100 - PilotSkillPercents.ReactiveShields.DamageTakenPercentPerStack}%."),
-				minimumEarnedLevel: 3,
+				tier: 3,
 				audience: PilotSkillAudience.ForOperatorClass(EOperatorClassId.Tank)),
 			[EPilotSkillId.OneWithTheVoid] = new(
 				EPilotSkillId.OneWithTheVoid,
@@ -162,7 +162,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"One With The Void",
 					"Void bombs you launch never damage allies or your own ship."),
-				minimumEarnedLevel: 4,
+				tier: 4,
 				audience: PilotSkillAudience.ForOperatorClass(EOperatorClassId.SpaceRanger)),
 			[EPilotSkillId.DronesYearnForMines] = new(
 				EPilotSkillId.DronesYearnForMines,
@@ -170,7 +170,7 @@ public static class PilotSkillCatalog
 				new HudTooltipContent(
 					"The Drones Yearn for the Mines",
 					$"Gain {PilotSkillPercents.DronesYearnForMines.ScrapRewardBonusPercent}% more Scrap Alloy from destroyed ships and successful wreckage investigations."),
-				minimumEarnedLevel: 2,
+				tier: 2,
 				audience: PilotSkillAudience.ForBackground(EPilotBackgroundId.ScrapDrone)),
 		};
 

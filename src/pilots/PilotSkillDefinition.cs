@@ -12,7 +12,8 @@ public sealed class PilotSkillDefinition
 	public string Name => Tooltip.Title!;
 	public string Description => Tooltip.Body;
 	public IReadOnlyList<EPilotSkillId> Prerequisites { get; }
-	public int MinimumEarnedLevel { get; }
+	/// <summary>One-based skill tree row. A pilot unlocks this tier at the next level.</summary>
+	public int Tier { get; }
 	public PilotSkillAudience Audience { get; }
 
 	public PilotSkillDefinition(
@@ -20,7 +21,7 @@ public sealed class PilotSkillDefinition
 		IReadOnlyList<EPilotCapabilityId> capabilityIds,
 		HudTooltipContent tooltip,
 		IReadOnlyList<EPilotSkillId>? prerequisites = null,
-		int minimumEarnedLevel = 1,
+		int tier = 1,
 		PilotSkillAudience audience = default)
 	{
 		ArgumentNullException.ThrowIfNull(tooltip);
@@ -31,7 +32,7 @@ public sealed class PilotSkillDefinition
 		ArgumentNullException.ThrowIfNull(capabilityIds);
 		if (capabilityIds.Count == 0)
 			throw new ArgumentException("A pilot skill must grant at least one capability.", nameof(capabilityIds));
-		ArgumentOutOfRangeException.ThrowIfLessThan(minimumEarnedLevel, 1);
+		ArgumentOutOfRangeException.ThrowIfLessThan(tier, 1);
 
 		Id = id;
 		CapabilityIds = capabilityIds;
@@ -39,7 +40,7 @@ public sealed class PilotSkillDefinition
 		Audience.Validate();
 		Tooltip = tooltip;
 		Prerequisites = prerequisites ?? Array.Empty<EPilotSkillId>();
-		MinimumEarnedLevel = minimumEarnedLevel;
+		Tier = tier;
 	}
 
 	private static HudTooltipContent WithOriginLine(

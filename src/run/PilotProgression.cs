@@ -28,7 +28,7 @@ public static class PilotProgression
 	/// Cumulative XP required to reach each level (index 0 = level 1).
 	/// Early band is fast (~1–3 A-rank fights); mid/late curve steepens hard.
 	/// </summary>
-	private static readonly int[] LevelThresholds = [0, 100, 300, 550, 1300, 3000];
+	private static readonly int[] LevelThresholds = [0, 100, 300, 550, 1300, 3000, 7000];
 
 	public static int MaxLevel => LevelThresholds.Length;
 

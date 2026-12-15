@@ -24,6 +24,8 @@ public sealed class PilotProgressionTests
 	[InlineData(1300, 5)]
 	[InlineData(2999, 5)]
 	[InlineData(3000, 6)]
+	[InlineData(6999, 6)]
+	[InlineData(7000, 7)]
 	public void LevelFor_MatchesThresholdTable(int experiencePoints, int expectedLevel)
 	{
 		Assert.Equal(expectedLevel, PilotProgression.LevelFor(experiencePoints));

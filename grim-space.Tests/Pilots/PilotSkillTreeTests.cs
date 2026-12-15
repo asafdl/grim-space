@@ -60,6 +60,23 @@ public sealed class PilotSkillTreeTests
 		Assert.True(PilotProgression.LevelFor(pilot.ExperiencePoints) > pilot.ClaimedLevel);
 	}
 
+	[Theory]
+	[InlineData(EPilotSkillId.ReinforcedHull, 2)]
+	[InlineData(EPilotSkillId.ShieldsUp, 3)]
+	[InlineData(EPilotSkillId.DodgeThis, 4)]
+	[InlineData(EPilotSkillId.OverchargeEngines, 5)]
+	[InlineData(EPilotSkillId.InTheFray, 6)]
+	[InlineData(EPilotSkillId.IonizedPayload, 7)]
+	public void SkillBecomesAvailableAtItsTierPlusOne(EPilotSkillId skill, int unlockLevel)
+	{
+		var pilot = Pilot.CreateForShip("fighter-a");
+		var before = PilotProgression.AddExperience(pilot, PilotProgression.ExperienceForLevel(unlockLevel) - 1);
+		var atUnlock = PilotProgression.AddExperience(before, 1);
+
+		Assert.DoesNotContain(skill, PilotSkillAvailability.AvailableToLearn(before));
+		Assert.Contains(skill, PilotSkillAvailability.AvailableToLearn(atUnlock));
+	}
+
 	[Fact]
 	public void Learn_ConsumesOneUnclaimedLevelPick()
 	{

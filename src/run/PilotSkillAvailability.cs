@@ -27,7 +27,7 @@ public static class PilotSkillAvailability
 
 	public static bool MeetsCatalogGates(Pilot pilot, PilotSkillDefinition definition)
 	{
-		if (PilotProgression.LevelFor(pilot.ExperiencePoints) < definition.MinimumEarnedLevel)
+		if (definition.Tier >= PilotProgression.LevelFor(pilot.ExperiencePoints))
 			return false;
 
 		foreach (var prerequisite in definition.Prerequisites)

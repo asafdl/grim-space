@@ -2,8 +2,11 @@ namespace GrimSpace.World.StarSystem.Units;
 
 public static class UnitDefaults
 {
-	public static double SpeedPerTick(EType type) =>
-		type switch
+	private const double AmbientTrafficSpeedScale = 0.7;
+
+	public static double SpeedPerTick(EType type)
+	{
+		var speed = type switch
 		{
 			EType.MiningBarge => 5,
 			EType.RefineryHauler => 6,
@@ -16,6 +19,10 @@ public static class UnitDefaults
 			EType.RepurposedMiner => 6,
 			_ => throw new ArgumentOutOfRangeException(nameof(type), type, "No default speed for unit type."),
 		};
+		return type is EType.PlayerFleet or EType.PirateFleet or EType.RepurposedMiner
+			? speed
+			: speed * AmbientTrafficSpeedScale;
+	}
 
 	public static double PatrolSpeedPerTick(EType type) =>
 		type == EType.PirateFleet ? 3 : SpeedPerTick(type);

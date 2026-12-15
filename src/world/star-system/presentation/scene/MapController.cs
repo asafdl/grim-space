@@ -287,7 +287,7 @@ public partial class MapController : Node3D
 			_camera,
 			_view,
 			() => _orchestrator.Map,
-			() => _director.CurrentModeId == OverviewPresentationMode.ModeId && !IsBlockingModalOpen());
+			() => ShowOverviewIcons && !IsBlockingModalOpen());
 		_uiLayer.AddChild(_poiContractOverlay);
 
 		_worldFocus = new MapWorldFocus(
@@ -767,13 +767,16 @@ public partial class MapController : Node3D
 	private bool IsPlayerFleetVisible(string fleetId) =>
 		_revealAllUnits || _playerVisibleFleetIds.Contains(fleetId);
 
+	private bool ShowOverviewIcons =>
+		!_director.IsTransitioning && _director.CurrentModeId == OverviewPresentationMode.ModeId;
+
 	private void UpdateFleetPresentation()
 	{
 		var limits = _cinematicMode.Limits;
 		var scale = Mathf.Lerp(1f, 1.5f, Mathf.Clamp(
 			Mathf.InverseLerp(limits.MinDistance, limits.MaxDistance, _camera.Distance), 0f, 1f));
 		_units.SetFleetPresentation(
-			_orchestrator.Map, _camera, _director.CurrentModeId == OverviewPresentationMode.ModeId, scale);
+			_orchestrator.Map, _camera, ShowOverviewIcons, scale);
 	}
 
 	private bool CanUseMapDevMenu() =>

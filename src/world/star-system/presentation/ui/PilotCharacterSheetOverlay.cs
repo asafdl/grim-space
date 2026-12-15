@@ -409,15 +409,15 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 
 		var available = PilotSkillAvailability.AvailableToLearn(pilot).ToHashSet();
 		var learned = pilot.LearnedSkills.ToHashSet();
-		for (var level = 1; level <= PilotProgression.MaxLevel; level++)
-			body.AddChild(BuildLevelRow(pilot, level, learned, available));
+		for (var tier = 1; tier < PilotProgression.MaxLevel; tier++)
+			body.AddChild(BuildTierRow(pilot, tier, learned, available));
 
 		return body;
 	}
 
-	private Control BuildLevelRow(
+	private Control BuildTierRow(
 		Pilot pilot,
-		int level,
+		int tier,
 		HashSet<EPilotSkillId> learned,
 		HashSet<EPilotSkillId> available)
 	{
@@ -428,36 +428,26 @@ public sealed partial class PilotCharacterSheetOverlay : Control
 		};
 		row.AddThemeConstantOverride("separation", 10);
 
-		var levelLabel = new Label
-		{
-			Text = $"LEVEL {level}",
-			CustomMinimumSize = new Vector2(72, 0),
-			VerticalAlignment = VerticalAlignment.Center,
-		};
-		HudStyles.ApplyTextRole(levelLabel, HudTextRole.Metadata);
-		levelLabel.AddThemeColorOverride("font_color", HudPalettes.BlueCyan.Primary);
-		row.AddChild(levelLabel);
-
 		var definitions = PilotSkillAvailability.TreeFor(pilot)
-			.Where(definition => definition.MinimumEarnedLevel == level)
+			.Where(definition => definition.Tier == tier)
 			.ToArray();
 		if (definitions.Length == 0)
 		{
-			row.AddChild(CreateLevelLine(expand: true));
+			row.AddChild(CreateTierLine(expand: true));
 			return row;
 		}
 
-		row.AddChild(CreateLevelLine(expand: false));
+		row.AddChild(CreateTierLine(expand: false));
 		foreach (var definition in definitions)
 		{
 			row.AddChild(BuildSkillNode(pilot, definition, learned, available));
-			row.AddChild(CreateLevelLine(expand: true));
+			row.AddChild(CreateTierLine(expand: true));
 		}
 
 		return row;
 	}
 
-	private static ColorRect CreateLevelLine(bool expand) =>
+	private static ColorRect CreateTierLine(bool expand) =>
 		new()
 		{
 			Color = HudPalettes.WithAlpha(HudPalettes.BlueCyan.Border, 0.7f),

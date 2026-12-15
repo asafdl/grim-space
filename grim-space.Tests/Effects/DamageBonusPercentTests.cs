@@ -14,11 +14,11 @@ namespace GrimSpace.Tests.Effects;
 public sealed class DamageBonusPercentTests
 {
 	[Fact]
-	public void NotFullyFormedIsLevelSixRoguePassive()
+	public void NotFullyFormedIsTierSixRoguePassive()
 	{
 		var skill = PilotSkillCatalog.Get(EPilotSkillId.NotFullyFormed);
 
-		Assert.Equal(6, skill.MinimumEarnedLevel);
+		Assert.Equal(6, skill.Tier);
 		Assert.Equal("Not Fully Formed", skill.Name);
 		Assert.Equal(EOperatorClassId.Rogue, Assert.Single(skill.Audience.OperatorClassIds!));
 		Assert.Equal(EPilotCapabilityId.SpawnedUnitDamageBonus, Assert.Single(skill.CapabilityIds));
