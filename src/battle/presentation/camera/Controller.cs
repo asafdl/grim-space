@@ -455,7 +455,7 @@ public partial class Controller : Camera3D, ICameraRig
 
 	public override void _Process(double delta)
 	{
-		if (GestureInputBlocked)
+		if (GestureInputBlocked || ManualInputSuppressed)
 			return;
 
 		var (flatPan, verticalPan) = ReadPanInput();
@@ -523,7 +523,7 @@ public partial class Controller : Camera3D, ICameraRig
 
 	public override void _Input(InputEvent @event)
 	{
-		if (GestureInputBlocked)
+		if (GestureInputBlocked || ManualInputSuppressed)
 			return;
 
 		if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.O or Key.P } shotKey
@@ -619,6 +619,9 @@ public partial class Controller : Camera3D, ICameraRig
 	}
 
 	public bool GestureInputBlocked { get; private set; }
+
+	/// <summary>Ignores player camera input without cancelling a scripted shot.</summary>
+	public bool ManualInputSuppressed { get; set; }
 
 	public void SetGestureInputBlocked(bool blocked)
 	{

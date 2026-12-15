@@ -209,13 +209,23 @@ public partial class BattleController : Node3D
 		AddChild(_abilitySourcePicker);
 
 		var gridCenter = WorldMapping.GridCenter(layout.Grid);
-		var playerPositions = UnitRegistry.For(_battle.Engine.World).All
-			.Where(unit => unit.Team == ETeam.Player && unit.State.IsAlive)
-			.Select(unit => WorldMapping.ToWorld(unit.State.Position))
-			.ToArray();
+		var openingStates = _battle.PendingReplay?.StartStates;
+		var playerPositions = new List<Vector3>();
+		foreach (var unit in UnitRegistry.For(_battle.Engine.World).All)
+		{
+			if (unit.Team != ETeam.Player)
+				continue;
+
+			var state = openingStates is null ? unit.State : openingStates.GetValueOrDefault(unit.State.Id);
+			if (state is { IsAlive: true })
+				playerPositions.Add(WorldMapping.ToWorld(state.Position));
+		}
 		var viewportSize = GetViewport().GetVisibleRect().Size;
+		var leadState = openingStates is null
+			? _battle.Engine.World.StateOf(_battle.PlayerId)
+			: openingStates[_battle.PlayerId];
 		var openingPose = BattleCameraPoses.PlayerTeamOpening(
-			_battle.Engine.World.StateOf(_battle.PlayerId), playerPositions,
+			leadState, playerPositions,
 			_camera.Fov, viewportSize.X / viewportSize.Y);
 		_camera.SetFocus(
 			openingPose.Pivot,
@@ -413,13 +423,50 @@ public partial class BattleController : Node3D
 		_battle.PhaseChanged += OnPhaseChanged;
 		_battle.TurnResolved += OnTurnResolved;
 
+		_camera.ManualInputSuppressed = true;
 		_cameraDirector.EnterManual();
-		if (_battle.Phase == EBattlePhase.PlayerTurn)
+		if (_battle.Phase == EBattlePhase.Replaying && _battle.PendingReplay is { } openingReplay)
+			OnTurnResolved(openingReplay, _battle.PendingReplayTurn);
+		else if (_battle.Phase == EBattlePhase.PlayerTurn)
 			SyncAuthoritativeUnitViewsFromWorld();
 		_requestedSimulationVisuals = false;
 		RefreshPresentation();
 		ApplySimulationVisuals(false);
-		GetTree().CreateTimer(OpeningCameraHoldSeconds).Timeout += OnOpeningHoldElapsed;
+		_lastPhase = _battle.Phase;
+		FinishOpening();
+	}
+
+	private async void FinishOpening()
+	{
+		var session = Session.Instance;
+		var needsStart = _battle.Phase == EBattlePhase.Preloaded;
+		if (needsStart)
+			session.HoldSceneFade();
+		try
+		{
+			if (needsStart)
+				await _battle.StartAsync("battle scene");
+
+			if (_exiting || !IsInsideTree())
+				return;
+
+			_replayDirector.ShowOpeningReplay();
+			GetTree().CreateTimer(OpeningCameraHoldSeconds).Timeout += OnOpeningHoldElapsed;
+		}
+		catch (InvalidOperationException ex)
+		{
+			GD.PushError($"Battle opening failed: {ex}");
+			if (!_exiting)
+			{
+				_openingVisualTransitionPending = false;
+				_camera.ManualInputSuppressed = false;
+			}
+		}
+		finally
+		{
+			if (needsStart)
+				session.ReleaseSceneFade();
+		}
 	}
 
 	private void OnOpeningHoldElapsed()
@@ -427,12 +474,14 @@ public partial class BattleController : Node3D
 		if (!IsInsideTree() || _exiting)
 			return;
 
-		_battle.Start("opening camera hold complete");
 		_openingVisualTransitionPending = false;
 		if (_battle.Phase == EBattlePhase.PlayerTurn)
 			BeginFirstPlayerEntry();
 		else
+		{
+			_camera.ManualInputSuppressed = false;
 			TransitionSimulationVisualsForPhase(_battle.Phase, battleOpening: true);
+		}
 	}
 
 	private void BeginFirstPlayerEntry()
@@ -516,6 +565,7 @@ public partial class BattleController : Node3D
 			&& _firstPlayerEntryPending && !_cameraDirector.IsOpeningPlayerFocusMoving
 			&& !_requestedSimulationVisuals)
 		{
+			_camera.ManualInputSuppressed = false;
 			_requestedSimulationVisuals = true;
 			_simulationTransition.Transition(() => ApplySimulationVisuals(true));
 		}

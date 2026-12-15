@@ -11,6 +11,7 @@ public sealed class EngagementController : IDisposable
 	private readonly Func<IReadOnlyList<string>, PendingEngagement?> _pendingEngagement;
 	private readonly Func<IReadOnlyList<string>, bool> _tryEngage;
 	private readonly Func<bool> _tryFlee;
+	private readonly Action<IReadOnlyList<string>> _prepareBattle;
 	private readonly Action<string, string> _presentSystemError;
 	private readonly IDisposable _contactSubscription;
 
@@ -22,8 +23,10 @@ public sealed class EngagementController : IDisposable
 		Func<IReadOnlyList<string>, bool> tryEngage,
 		Func<bool> tryFlee,
 		Func<Action, IDisposable> subscribeContact,
+		Action<IReadOnlyList<string>> prepareBattle,
 		Action<string, string> presentSystemError)
 	{
+		ArgumentNullException.ThrowIfNull(prepareBattle);
 		ArgumentNullException.ThrowIfNull(presentSystemError);
 		_hud = hud;
 		_deployment = deployment;
@@ -31,6 +34,7 @@ public sealed class EngagementController : IDisposable
 		_pendingEngagement = pendingEngagement;
 		_tryEngage = tryEngage;
 		_tryFlee = tryFlee;
+		_prepareBattle = prepareBattle;
 		_presentSystemError = presentSystemError;
 		_hud.EngageRequested += OnEngageRequested;
 		_hud.FleeRequested += OnFleeRequested;
@@ -55,7 +59,10 @@ public sealed class EngagementController : IDisposable
 	private void SyncSelection()
 	{
 		if (_pendingEngagement(_deployment.DeployedPilotIds) is { } pending)
+		{
 			_hud.Sync(pending, _deployment);
+			_prepareBattle(_deployment.DeployedPilotIds);
+		}
 		else if (_hud.IsOpen)
 			_hud.Close();
 	}

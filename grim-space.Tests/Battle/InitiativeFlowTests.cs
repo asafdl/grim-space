@@ -74,7 +74,7 @@ public sealed class InitiativeFlowTests
 	}
 
 	[Fact]
-	public void Preload_StaysPreloadedWhenEnemyActsFirst()
+	public async Task Preload_StaysPreloadedWhenEnemyActsFirst_ThenStartAsyncWaitsForReplay()
 	{
 		using var battle = BattleOrchestrator.PrepareFromEncounter(
 			new BattleEncounter
@@ -93,8 +93,10 @@ public sealed class InitiativeFlowTests
 		battle.Preload("test");
 		Assert.Equal(EBattlePhase.Preloaded, battle.Phase);
 
-		battle.Start("test");
-		Assert.Equal(EBattlePhase.Resolving, battle.Phase);
+		await battle.StartAsync("test").WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+		Assert.Equal(EBattlePhase.Replaying, battle.Phase);
+		Assert.Equal(["enemy"], battle.PendingReplay!.ActivationOrder);
 	}
 
 	private static BattleSpawn Spawn(

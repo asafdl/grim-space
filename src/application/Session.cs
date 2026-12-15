@@ -27,9 +27,11 @@ public partial class Session : Node
 	private DevMenuOverlay _devMenu = null!;
 	private Label _fpsLabel = null!;
 	private ColorRect _sceneFade = null!;
+	private SceneLoadingIndicator _sceneLoading = null!;
 	private bool _beginningMapFromMenu;
 	private bool _mapScenePreloadRequested;
 	private bool _sceneTransitioning;
+	private volatile bool _holdSceneFade;
 	private PackedScene? _preloadedMapScene;
 	private PackedScene? _battleScene;
 	private TutorialDialogHost? _tutorialDialogHost;
@@ -255,6 +257,8 @@ public partial class Session : Node
 			AnchorBottom = 1f,
 		};
 		fadeLayer.AddChild(_sceneFade);
+		_sceneLoading = new SceneLoadingIndicator();
+		fadeLayer.AddChild(_sceneLoading);
 	}
 
 	/// <summary>Fades out, swaps scene, then fades in. Prefer this over <see cref="SceneTree.ChangeSceneToFile"/>.</summary>
@@ -269,24 +273,41 @@ public partial class Session : Node
 	public void ReloadCurrentScene() =>
 		BeginSceneChange(() => GetTree().ReloadCurrentScene());
 
-	private async void BeginSceneChange(Action changeScene)
+	/// <summary>Keeps the scene fade opaque after the new scene's first frames. Safe to call off the main thread.</summary>
+	internal void HoldSceneFade() => _holdSceneFade = true;
+
+	/// <summary>Lets the scene fade lift. Safe to call off the main thread.</summary>
+	internal void ReleaseSceneFade() => _holdSceneFade = false;
+
+	private async void BeginSceneChange(Action changeScene, Func<bool>? waitUnderBlack = null)
 	{
 		if (_sceneTransitioning)
 			return;
 
 		_sceneTransitioning = true;
+		_holdSceneFade = false;
 		_sceneFade.MouseFilter = Control.MouseFilterEnum.Stop;
 		try
 		{
 			await FadeSceneOverlay(1f);
+			_sceneLoading.ShowLoading();
+			while (waitUnderBlack?.Invoke() == true)
+				await ToSignal(GetTree().CreateTimer(0), SceneTreeTimer.SignalName.Timeout);
+
 			_hintDialogHost?.CloseHint();
 			changeScene();
+			// The scene swap is deferred, so the new scene's _Ready lands between these frames.
 			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+			while (_holdSceneFade)
+				await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+			_sceneLoading.Hide();
 			await FadeSceneOverlay(0f);
 		}
 		finally
 		{
+			_holdSceneFade = false;
+			_sceneLoading.Hide();
 			_sceneFade.Color = new Color(0f, 0f, 0f, 0f);
 			_sceneFade.MouseFilter = Control.MouseFilterEnum.Ignore;
 			_sceneTransitioning = false;
@@ -510,13 +531,6 @@ public partial class Session : Node
 		if (holdSeconds > 0f)
 			await ToSignal(GetTree().CreateTimer(holdSeconds), SceneTreeTimer.SignalName.Timeout);
 
-		while (Run?.IsBattleLaunching == true)
-			await ToSignal(GetTree().CreateTimer(0), SceneTreeTimer.SignalName.Timeout);
-
-		Run?.CompleteBattleLaunch();
-		if (Run?.ActiveBattle is null)
-			return;
-
 		ChangeToBattleScene();
 	}
 
@@ -575,13 +589,20 @@ public partial class Session : Node
 		ChangeToMapScene();
 	}
 
-	private void ChangeToBattleScene()
-	{
-		_battleScene ??= ResourceLoader.LoadThreadedGetStatus(BattleScenePath) == ResourceLoader.ThreadLoadStatus.InvalidResource
-			? GD.Load<PackedScene>(BattleScenePath)
-			: ResourceLoader.LoadThreadedGet(BattleScenePath) as PackedScene;
-		ChangeSceneToPacked(_battleScene!);
-	}
+	private void ChangeToBattleScene() =>
+		BeginSceneChange(
+			() =>
+			{
+				Run?.CompleteBattleLaunch();
+				if (Run?.ActiveBattle is null)
+					return;
+
+				_battleScene ??= ResourceLoader.LoadThreadedGetStatus(BattleScenePath) == ResourceLoader.ThreadLoadStatus.InvalidResource
+					? GD.Load<PackedScene>(BattleScenePath)
+					: ResourceLoader.LoadThreadedGet(BattleScenePath) as PackedScene;
+				GetTree().ChangeSceneToPacked(_battleScene!);
+			},
+			() => Run?.IsBattleLaunching == true);
 
 	private void ChangeToMapScene()
 	{

@@ -1,6 +1,7 @@
 using Godot;
 using GrimSpace.Application;
 using GrimSpace.Core.Log;
+using GrimSpace.Presentation;
 
 namespace GrimSpace.Presentation.Menu;
 
@@ -9,16 +10,6 @@ public partial class StartMenu : Control
 	private const string IntroScenePath = "res://scenes/intro.tscn";
 	private const string DiscordInviteUrl = "https://discord.gg/dMPX9SH3Dd";
 	private const string MenuHoverSfxPath = "res://assets/sfx/ui/menu_hover_click.wav";
-	private static readonly string[] LoadingMessages =
-	[
-		"Lighting galaxy on fire...",
-		"Scrapping all rust boxes...",
-		"Cooking neuro-drugs...",
-		"Counting suspicious oxygen tanks...",
-		"Polishing the escape pods...",
-		"Hunting down any remaining humans...",
-		"Grooming Syndi's beard..."
-	];
 
 	private Control _menuColumn = null!;
 	private GameSettingsMenu _settingsMenu = null!;
@@ -215,12 +206,13 @@ public partial class StartMenu : Control
 
 	private void SetLoadingMessage()
 	{
-		var nextIndex = Random.Shared.Next(LoadingMessages.Length);
-		while (LoadingMessages.Length > 1 && nextIndex == _loadingMessageIndex)
-			nextIndex = Random.Shared.Next(LoadingMessages.Length);
+		var messages = SceneLoadingIndicator.Messages;
+		var nextIndex = Random.Shared.Next(messages.Length);
+		while (messages.Length > 1 && nextIndex == _loadingMessageIndex)
+			nextIndex = Random.Shared.Next(messages.Length);
 
 		_loadingMessageIndex = nextIndex;
-		_loadingLabel.Text = LoadingMessages[nextIndex];
+		_loadingLabel.Text = messages[nextIndex];
 		_loadingMessageNextChangeAt = Time.GetTicksMsec() / 1000.0 + 2.5;
 	}
 }

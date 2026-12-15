@@ -1192,7 +1192,9 @@ public sealed class State : IDisposable
 		if (fact.DeployedPilotIds is { } deployed)
 			PilotRegistry.RecordDeployment(deployed);
 
-		var build = TakePreparedBattle(fact);
+		var build = TakePreparedBattle(fact) is { } preparation
+			? Task.Run(() => OpenPreparedBattleAsync(preparation))
+			: null;
 		if (build is { IsCompleted: false })
 		{
 			_battleLaunch = (fact, build);
@@ -1242,6 +1244,24 @@ public sealed class State : IDisposable
 		}
 	}
 
+	private static async Task<PreparedBattleBuild> OpenPreparedBattleAsync(Task<PreparedBattleBuild> preparation)
+	{
+		var build = await preparation;
+		var battle = build.Battle;
+		try
+		{
+			await battle.StartAsync("engagement committed");
+			if (battle.Phase == EBattlePhase.PlayerTurn)
+				battle.MovePreview.GetPaths(battle.PlayerAgent.Sim, battle.PlayerId);
+			return build;
+		}
+		catch
+		{
+			battle.Dispose();
+			throw;
+		}
+	}
+
 	private BattleEncounter CreateEncounter(EngagementCommitted fact)
 	{
 		var fleets = fact.ParticipantFleetIds
@@ -1273,15 +1293,33 @@ public sealed class State : IDisposable
 			coreDropProgressionMultiplier: CoreDropProgressionMultiplier());
 	}
 
-	private void PrepareBattle()
+	/// <summary>
+	/// Rebuilds the background battle for the engagement HUD's current pilots.
+	/// The opening only runs once the matching deployment is committed.
+	/// </summary>
+	public void PreparePendingBattle(IReadOnlyList<string> deployedPilotIds)
 	{
-		DiscardPreparedBattle();
+		ArgumentNullException.ThrowIfNull(deployedPilotIds);
+		if (deployedPilotIds.Count == 0)
+		{
+			DiscardPreparedBattle();
+			return;
+		}
+
+		PrepareBattle(deployedPilotIds);
+	}
+
+	private void PrepareBattle(IReadOnlyList<string>? deployedPilotIds = null)
+	{
 		var map = StarSystem.Map;
 		if (!map.FleetRegistry.TryGet(PlayerFleetUnitId, out var player)
 			|| player.State.CurrentEngagement is not { Phase: EEngagementPhase.AwaitingDecision } engagement
 			|| EngagementQueries.ResolveCounterpartyId(player.State) is not { } counterpartyId
 			|| !map.FleetRegistry.TryGet(counterpartyId, out var counterparty))
+		{
+			DiscardPreparedBattle();
 			return;
+		}
 
 		try
 		{
@@ -1289,6 +1327,26 @@ public sealed class State : IDisposable
 				.OrderBy(fleet => fleet.State.Id, StringComparer.Ordinal)
 				.ToArray();
 			var participantIds = fleets.Select(fleet => fleet.State.Id).ToArray();
+			var deployShips = deployedPilotIds is null
+				? GetFieldedShipIds()
+				: ShipsForPilots(deployedPilotIds);
+			if (deployShips.Count == 0)
+			{
+				DiscardPreparedBattle();
+				return;
+			}
+
+			var initiatorId = EngagementQueries.ResolveInitiatorId(
+				PlayerFleetUnitId, player.State, counterpartyId, counterparty.State);
+			var crews = Crews(deployShips);
+			if (_preparedBattle is { } existing
+				&& string.Equals(existing.EngagementId, engagement.Id, StringComparison.Ordinal)
+				&& string.Equals(existing.InitiatorFleetId, initiatorId, StringComparison.Ordinal)
+				&& existing.ParticipantFleetIds.SequenceEqual(participantIds, StringComparer.Ordinal)
+				&& existing.Crews.SetEquals(crews))
+				return;
+
+			DiscardPreparedBattle();
 			EnsureRegistryForFleets(fleets);
 			var inventory = new Inventory();
 			foreach (var fleet in fleets)
@@ -1297,9 +1355,11 @@ public sealed class State : IDisposable
 					inventory.Register(ItemInventory.Get(member.Id).Clone(), fleet.State.Id);
 			}
 
-			var initiatorId = EngagementQueries.ResolveInitiatorId(
-				PlayerFleetUnitId, player.State, counterpartyId, counterparty.State);
-			var pilots = BuildPilotBattleSnapshots(null);
+			IReadOnlySet<string>? playerDeployShipIds = deployedPilotIds is null
+				? null
+				: deployShips.ToHashSet(StringComparer.Ordinal);
+			var pilots = BuildPilotBattleSnapshots(playerDeployShipIds);
+			var preferredPlayerId = PreferredDeployedShipId(deployShips);
 			var tutorialScriptedSpawn = TutorialBeatContracts.RequiresCanonicalFirstBattleLayout(
 				_tutorialState, map, participantIds);
 			var seed = Random.Shared.Next();
@@ -1310,7 +1370,7 @@ public sealed class State : IDisposable
 				engagementId,
 				initiatorId,
 				participantIds,
-				Crews(GetFieldedShipIds()),
+				crews,
 				Task.Run(() =>
 				{
 					var encounter = EngagementBattleFactory.Create(
@@ -1321,11 +1381,11 @@ public sealed class State : IDisposable
 						initiatorId,
 						pilots,
 						tutorialScriptedSpawn: tutorialScriptedSpawn,
+						playerDeployShipIds: playerDeployShipIds,
 						coreDropProgressionMultiplier: coreDropProgressionMultiplier);
-					var battle = BattleOrchestrator.PrepareFromEncounter(encounter);
-					battle.Preload("encounter ready");
-					if (battle.Phase == EBattlePhase.PlayerTurn)
-						battle.MovePreview.GetPaths(battle.PlayerAgent.Sim, battle.PlayerId);
+					var battle = BattleOrchestrator.PrepareFromEncounter(
+						encounter,
+						preferredPlayerId: preferredPlayerId);
 					return new PreparedBattleBuild(encounter, battle);
 				}));
 		}
@@ -1335,6 +1395,19 @@ public sealed class State : IDisposable
 			GameLog.LogException(ex, "Failed to prepare battle for pending engagement.");
 		}
 	}
+
+	private string[] ShipsForPilots(IReadOnlyList<string> pilotIds) =>
+		pilotIds
+			.Select(id => PilotRegistry.TryGet(id, out var pilot) ? pilot.AssignedShipId : null)
+			.OfType<string>()
+			.Distinct(StringComparer.Ordinal)
+			.ToArray();
+
+	private string PreferredDeployedShipId(IReadOnlyList<string> shipIds) =>
+		PilotRegistry.LastDeployment
+			.Select(pilotId => PilotRegistry.TryGet(pilotId, out var pilot) ? pilot.AssignedShipId : null)
+			.FirstOrDefault(shipId => shipId is not null && shipIds.Contains(shipId, StringComparer.Ordinal))
+		?? shipIds[0];
 
 	private double CoreDropProgressionMultiplier() =>
 		CoreItemRoller.ProgressionMultiplierForDangerWeights(

@@ -147,6 +147,7 @@ public partial class MapController : Node3D
 			sync => WorldEventController.Join(
 				_orchestrator.Subscribe<ReachContactAction>(_ => sync()),
 				_orchestrator.Subscribe<ReachWreckageAction>(_ => sync())),
+			pilotIds => Session.Instance.Run.PreparePendingBattle(pilotIds),
 			_strategicHud.PresentSystemError);
 		_deliveryMeetingDialog = new DeliveryTurnInDialogPresenter(_uiLayer, _orchestrator);
 		_mapBinding = new MapSceneBinding(

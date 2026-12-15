@@ -1,3 +1,4 @@
+using GrimSpace.Battle;
 using GrimSpace.Battle.Objectives;
 using GrimSpace.Core.Actions;
 using GrimSpace.Math.Grid;
@@ -414,6 +415,42 @@ public sealed class EngagementCommitTests(StarMapFixture maps)
 			creditsBefore - HazardPayrollAccounting.HazardPayCreditsFor(crewed[0]),
 			run.StarSystem.Map.PlayerResources.GetBalance(ResourceId.Credits));
 		Assert.Equal([crewed[0].Id], run.PilotRegistry.LastDeployment);
+	}
+
+	[Fact]
+	public void EngageWithChangedDeployment_OpensMatchingPreparedBattle()
+	{
+		using var run = RunState.CreateNewRun(42);
+		var crewed = run.PilotRegistry.All.Where(pilot => pilot.AssignedShipId is not null).ToArray();
+		Assert.True(crewed.Length > 1);
+		FundHazardPay(run);
+		ReachPlayerContact(run, "pirate-a");
+		run.PreparePendingBattle([crewed[1].Id]);
+		run.PreparePendingBattle([crewed[0].Id]);
+
+		run.StarSystem.PlayerAgent!.TryEnqueue(
+			[new EngageAction(RunState.PlayerFleetUnitId, [crewed[0].Id])]);
+		run.StarSystem.AdvanceClock();
+		Assert.True(SpinWait.SpinUntil(() => !run.IsBattleLaunching, TimeSpan.FromSeconds(30)));
+		run.CompleteBattleLaunch();
+
+		Assert.Equal(
+			[crewed[0].AssignedShipId!],
+			run.ActiveBattle!.Spawns.Where(spawn => spawn.Team == ETeam.Player).Select(spawn => spawn.Ship.Id));
+		using var battle = run.CreateActiveBattleOrchestrator(start: false);
+		Assert.NotEqual(EBattlePhase.Preloaded, battle.Phase);
+		Assert.NotEqual(EBattlePhase.Resolving, battle.Phase);
+		if (battle.Phase == EBattlePhase.PlayerTurn)
+		{
+			Assert.Equal(1, battle.MovePreview.BuildCount);
+			battle.MovePreview.GetPaths(battle.PlayerAgent.Sim, battle.PlayerId);
+			Assert.Equal(1, battle.MovePreview.BuildCount);
+		}
+		else
+		{
+			Assert.Equal(EBattlePhase.Replaying, battle.Phase);
+			Assert.NotNull(battle.PendingReplay);
+		}
 	}
 
 	[Fact]

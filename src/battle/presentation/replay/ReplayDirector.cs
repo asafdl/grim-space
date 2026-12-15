@@ -25,13 +25,13 @@ public sealed partial class ReplayDirector : Node
 	private TurnReplay? _pendingReplay;
 	private TurnReplay? _entryReplay;
 	private Action? _entryFocus;
-	private bool _entryApplied;
+	private bool _entryStateApplied;
 	private int _pendingCompletedTurn;
 	private IReadOnlyDictionary<string, State>? _playbackEndStates;
 	private EBattlePhase? _lastPhase;
 	private string _lastPlayerId = "";
 
-	public bool IsShowingReplay => _entryApplied;
+	public bool IsShowingReplay => _entryStateApplied;
 
 	public void Configure(
 		BattleOrchestrator battle,
@@ -50,10 +50,19 @@ public sealed partial class ReplayDirector : Node
 		_playbackReady = playbackReady ?? (() => true);
 		_syncAsteroidBelts = syncAsteroidBelts ?? (_ => { });
 		_lastPlayerId = battle.ActivePlayerId;
+		_lastPhase = battle.Phase;
 
 		_battle.PhaseChanged += OnPhaseChanged;
-		_battle.TurnResolved += OnTurnResolved;
 		_replayPlayer.PlaybackComplete += OnPlaybackComplete;
+	}
+
+	public void ShowOpeningReplay()
+	{
+		if (_battle.Phase != EBattlePhase.Replaying)
+			return;
+
+		QueuePendingReplay();
+		ApplyReplayStartState();
 	}
 
 	public override void _Process(double delta)
@@ -67,12 +76,6 @@ public sealed partial class ReplayDirector : Node
 
 		_pendingReplay = null;
 		StartPlayback(replay, _pendingCompletedTurn);
-	}
-
-	private void OnTurnResolved(TurnReplay replay, int completedTurn)
-	{
-		_pendingReplay = replay;
-		_pendingCompletedTurn = completedTurn;
 	}
 
 	private void OnPhaseChanged(EBattlePhase phase)
@@ -93,17 +96,28 @@ public sealed partial class ReplayDirector : Node
 				break;
 
 			case EBattlePhase.Replaying:
-				_cameraDirector.BeginPlayback();
-				PrepareReplayEntry(_battle.PendingReplay
-					?? throw new InvalidOperationException("Replay phase started without a pending replay."));
+				QueuePendingReplay();
 				break;
 		}
+	}
+
+	private void QueuePendingReplay()
+	{
+		var replay = _battle.PendingReplay
+			?? throw new InvalidOperationException("Replay phase started without a pending replay.");
+		if (ReferenceEquals(_entryReplay, replay))
+			return;
+
+		_pendingReplay = replay;
+		_pendingCompletedTurn = _battle.PendingReplayTurn;
+		_cameraDirector.BeginPlayback();
+		PrepareReplayEntry(replay);
 	}
 
 	private void PrepareReplayEntry(TurnReplay replay)
 	{
 		_entryReplay = replay;
-		_entryApplied = false;
+		_entryStateApplied = false;
 		var participants = ParticipantTeams();
 		var actors = ReplayActorPhase.EnemyOverviewActorsForReplay(replay.ActivationOrder, participants);
 		var points = new List<Vector3>();
@@ -134,7 +148,14 @@ public sealed partial class ReplayDirector : Node
 
 	public void ApplyReplayEntry()
 	{
-		if (_entryReplay is not { } replay || _entryApplied)
+		ApplyReplayStartState();
+		_entryFocus?.Invoke();
+		_entryFocus = null;
+	}
+
+	private void ApplyReplayStartState()
+	{
+		if (_entryReplay is not { } replay || _entryStateApplied)
 			return;
 
 		_replayPlayer.ResetToLive(
@@ -143,9 +164,7 @@ public sealed partial class ReplayDirector : Node
 			interest => _cameraDirector.ReportInterest(interest),
 			scale => _cameraDirector.PlayImpactShake(scale));
 		_syncAsteroidBelts(replay.StartAsteroidBelts);
-		_entryFocus?.Invoke();
-		_entryFocus = null;
-		_entryApplied = true;
+		_entryStateApplied = true;
 	}
 
 	private void StartPlayback(TurnReplay replay, int completedTurn)
@@ -176,7 +195,7 @@ public sealed partial class ReplayDirector : Node
 		_playbackEndStates = null;
 		_entryReplay = null;
 		_entryFocus = null;
-		_entryApplied = false;
+		_entryStateApplied = false;
 		_battle.NotifyReplayComplete();
 		GameLog.Log(
 			$"Turn {_pendingCompletedTurn} replay teardown: "

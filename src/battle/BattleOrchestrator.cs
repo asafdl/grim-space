@@ -261,11 +261,24 @@ public sealed class BattleOrchestrator : IDisposable
 			BeginTurn(reason);
 	}
 
-	public void Start(string reason)
+	public void Start(string reason) => _ = StartAsync(reason);
+
+	/// <summary>
+	/// Waits for the opening activation: player turn, or the leading
+	/// enemy segment through <see cref="EBattlePhase.Replaying"/>.
+	/// </summary>
+	public Task StartAsync(string reason)
 	{
-		Preload(reason);
-		if (Phase == EBattlePhase.Preloaded)
-			BeginTurn(reason);
+		if (Phase != EBattlePhase.Preloaded)
+			return Task.CompletedTask;
+
+		if (IsBattleOver)
+		{
+			SetPhase(EBattlePhase.BattleOver, reason);
+			return Task.CompletedTask;
+		}
+
+		return BeginTurn(reason);
 	}
 
 	internal void EnterPlayerTurn(string reason = "player turn")
@@ -286,16 +299,16 @@ public sealed class BattleOrchestrator : IDisposable
 
 	public IActionBatchWriter WriterFor(string actorId) => _actionSink.WriterFor(actorId);
 
-	private void BeginTurn(string reason)
+	private Task BeginTurn(string reason)
 	{
 		if (_resumeSavedTurn)
 			_resumeSavedTurn = false;
 		else
 			PrepareTurn();
-		ContinueTurn(reason);
+		return ContinueTurn(reason);
 	}
 
-	private void ContinueTurn(string reason)
+	private Task ContinueTurn(string reason)
 	{
 		var next = NextLivingActivation();
 		if (next is null)
@@ -306,12 +319,12 @@ public sealed class BattleOrchestrator : IDisposable
 			ActivePlayerId = next.State.Id;
 			EnsureAgentInitialized(ActivePlayerId);
 			SetPhase(EBattlePhase.PlayerTurn, reason);
-			return;
+			return Task.CompletedTask;
 		}
 
 		SetPhase(EBattlePhase.Resolving, $"{reason}; resolving initiative leaders");
 		var version = ++_resolveVersion;
-		_ = ResolveSegmentAndReplay(TurnNumber, version, playerActorId: null);
+		return ResolveSegmentAndReplay(TurnNumber, version, playerActorId: null);
 	}
 
 	private void PrepareTurn()
@@ -379,7 +392,7 @@ public sealed class BattleOrchestrator : IDisposable
 		if (turnAdvanced)
 			BeginTurn("next turn");
 		else
-			ContinueTurn("replay complete");
+			_ = ContinueTurn("replay complete");
 	}
 
 	public void Retire()
