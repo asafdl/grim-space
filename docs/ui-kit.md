@@ -315,6 +315,8 @@ Interactive components derive hover, focus, and pressed presentation from `BaseB
 - `SetEnabled(bool)`: disables interaction and reduces visual emphasis on controls that support it.
 - `HudActionKind`: distinguishes secondary, primary, and destructive buttons.
 
+Enabled `UiButton` and `UiListItem` controls brighten and lift on hover or keyboard focus, then darken and lower while pressed. Only their artwork and content move; layout and click targets stay fixed.
+
 Disabled or hidden UI is explanatory presentation only. Domain actions and execution agents remain authoritative for legality.
 
 ## Layout rules

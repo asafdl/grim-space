@@ -114,6 +114,7 @@ public sealed partial class UiButton : BaseButton, IUiSized
 		FocusExited += RefreshVisualState;
 		ButtonDown += RefreshVisualState;
 		ButtonUp += RefreshVisualState;
+		AddChild(new ButtonFeedback());
 		RefreshVisualState();
 		UpdateMinimumSize();
 	}

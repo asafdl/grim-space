@@ -189,6 +189,7 @@ public partial class UiListItem : BaseButton, IUiSized
 		FocusExited += RefreshVisualState;
 		ButtonDown += RefreshVisualState;
 		ButtonUp += RefreshVisualState;
+		AddChild(new ButtonFeedback());
 		RefreshVisualState();
 	}
 
