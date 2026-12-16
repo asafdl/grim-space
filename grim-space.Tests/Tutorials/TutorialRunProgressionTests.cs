@@ -1,4 +1,5 @@
 using GrimSpace.Run;
+using GrimSpace.Run.Persistence;
 using GrimSpace.Education;
 using GrimSpace.Tutorials;
 using GrimSpace.Tests.World.StarSystem;
@@ -10,12 +11,46 @@ using GrimSpace.World.StarSystem.Contracts.Objectives;
 using GrimSpace.World.StarSystem.Objectives;
 using GrimSpace.World.StarSystem.Contracts.Generation;
 using GrimSpace.World.StarSystem.Poi;
+using GrimSpace.World.StarSystem.Economy;
+using GrimSpace.World.StarSystem.Resources;
 
 namespace GrimSpace.Tests.Tutorials;
 
 [IntegrationTestSuite]
 public sealed class TutorialRunProgressionTests(StarMapFixture maps)
 {
+	[Fact]
+	public void DealerPayment_SurvivesRestoreAndSettlesOnce()
+	{
+		var registry = PersistenceRegistry.CreateDefault();
+		using var run = State.CreateNewRun(42, tutorialsEnabled: true);
+		Assert.False(run.TryConsumeOpening());
+		Assert.NotNull(run.TutorialState!.BeatAContractId);
+		Assert.Equal(0, run.Statistics.CreditsEarned);
+		using var pending = State.FromSnapshot(run.CaptureSnapshot(registry), registry);
+		var wallet = pending.StarSystem.Map.PlayerResources;
+		Assert.Equal(StrategicEconomyConfig.StartingCredits + 850, wallet.GetBalance(ResourceId.Credits));
+		Assert.True(pending.TryCollectDealerPayment());
+		Assert.False(pending.TryCollectDealerPayment());
+		Assert.Equal(StrategicEconomyConfig.StartingCredits, wallet.GetBalance(ResourceId.Credits));
+
+		using var settled = State.FromSnapshot(pending.CaptureSnapshot(registry), registry);
+		Assert.False(settled.TryCollectDealerPayment());
+		Assert.False(settled.TryConsumeOpening());
+		Assert.Equal(StrategicEconomyConfig.StartingCredits, settled.StarSystem.Map.PlayerResources.GetBalance(ResourceId.Credits));
+	}
+
+	[Fact]
+	public void EnablingTutorialsLater_DoesNotFundOrCollectDealerPayment()
+	{
+		using var run = State.CreateNewRun(42, tutorialsEnabled: false);
+		Assert.True(run.TryConsumeOpening());
+		Assert.False(run.TryCollectDealerPayment());
+		run.ConfigureTutorials(true);
+		Assert.False(run.TryCollectDealerPayment());
+		Assert.Equal(StrategicEconomyConfig.StartingCredits, run.StarSystem.Map.PlayerResources.GetBalance(ResourceId.Credits));
+	}
+
 	[Theory]
 	[InlineData(0, 0)]
 	[InlineData(1, 0)]

@@ -49,6 +49,14 @@ public partial class StrategicHud : CanvasLayer
 	public PlayerFleetHud PlayerFleet => _playerFleetHud;
 	public bool IsBlockingModalOpen => _pilotSheet.IsOpen;
 	public void PresentInsufficientFunds() => _resourceHud.PresentInsufficientFunds();
+
+	internal PilotSpeechHost CreateOpeningSpeech(string dealerId, Func<PilotSpeechHost.Anchor?> dealerAnchor) =>
+		new(id => id == dealerId
+			? dealerAnchor()
+			: PilotSpeechHost.PortraitAnchor(_playerFleetHud.PortraitAnchorFor(id)), PilotSpeechCanvasLayer)
+		{
+			Timing = PilotSpeechTiming.Cutscene,
+		};
 	public void PresentSystemError(string summary, string technicalDetails)
 	{
 		GD.PushError(technicalDetails);
@@ -58,6 +66,8 @@ public partial class StrategicHud : CanvasLayer
 	public override void _Ready()
 	{
 		_objectivesHud = GetNode<ObjectivesHud>("ObjectivesHud");
+		if (Session.Instance.Run.TutorialState?.DealerPaymentPending == true)
+			_objectivesHud.Hide();
 		_resourceHud = GetNode<ResourceHud>("ResourceHud");
 		_playerFleetHud = GetNode<PlayerFleetHud>("PlayerFleetHud");
 		_modalLayer = new CanvasLayer { Layer = ModalCanvasLayer };
@@ -101,7 +111,8 @@ public partial class StrategicHud : CanvasLayer
 	public override void _Process(double delta)
 	{
 		SyncObjectives();
-		PresentFleetInventoryHint();
+		if (_objectivesHud.Visible)
+			PresentFleetInventoryHint();
 		SyncTravelFuelStatus();
 		_playerFleetHud.Sync(Session.Instance.Run);
 	}
@@ -249,6 +260,9 @@ public partial class StrategicHud : CanvasLayer
 
 	private void SyncObjectives()
 	{
+		if (!_objectivesHud.Visible)
+			return;
+
 		var objectives = ObjectivesCollector.Collect(_orchestrator.Map, State.PlayerFleetUnitId);
 		_objectivesHud.Sync(objectives);
 		PresentLandmarkHint(objectives);

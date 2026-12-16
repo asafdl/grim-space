@@ -3,6 +3,14 @@ using GrimSpace.Components;
 
 namespace GrimSpace.Ui.Components;
 
+public readonly record struct PilotSpeechTiming(double CharInterval, double BaseHold, double HoldPerChar, double MaxHold)
+{
+	public static PilotSpeechTiming Bark => new(0.035, 0.7, 0.015, 2.5);
+	public static PilotSpeechTiming Cutscene => new(0.040, 1.0, 0.020, 3.5);
+
+	public double HoldSeconds(int length) => System.Math.Min(MaxHold, BaseHold + HoldPerChar * length);
+}
+
 public sealed partial class PilotSpeechBubble : Control
 {
 	public const float TailWidth = 16f;
@@ -15,10 +23,6 @@ public sealed partial class PilotSpeechBubble : Control
 	private const float TailEdgeWidth = 2f;
 	private const int FontSize = 32;
 	private const float MaxTextWidth = 420f;
-	private const double CharIntervalSeconds = 0.03;
-	private const double HoldBaseSeconds = 0.4;
-	private const double HoldSecondsPerCharacter = 0.015;
-	private const double MaxHoldSeconds = 2.0;
 	private const double FadeSeconds = 0.25;
 
 	private static readonly HudPalette Palette = HudPalettes.BlueCyan;
@@ -34,7 +38,7 @@ public sealed partial class PilotSpeechBubble : Control
 	public event Action? Finished;
 	public bool ShowTail { set => _tail.Visible = value; }
 
-	public PilotSpeechBubble(string text)
+	public PilotSpeechBubble(string text, PilotSpeechTiming timing)
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(text);
 		MouseFilter = MouseFilterEnum.Ignore;
@@ -84,8 +88,8 @@ public sealed partial class PilotSpeechBubble : Control
 		_pager.ConfigureCharacterCounts(
 			1,
 			_ => _body.GetTotalCharacterCount(),
-			charIntervalSeconds: CharIntervalSeconds,
-			autoAdvanceSeconds: System.Math.Min(MaxHoldSeconds, HoldBaseSeconds + HoldSecondsPerCharacter * text.Length));
+			charIntervalSeconds: timing.CharInterval,
+			autoAdvanceSeconds: timing.HoldSeconds(text.Length));
 	}
 
 	/// <summary>Vertical position, relative to the bubble, that the tail points at.</summary>

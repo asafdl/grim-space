@@ -79,11 +79,12 @@ public sealed class StarSystemRunAssemblyTests(StarMapFixture maps)
 		var map = maps.Fresh(42);
 		StarSystemTestHarness.AddPlayerFleet(map, RunState.PlayerFleetUnitId);
 		using var starSystem = StarSystemOrchestrator.FromMap(map, RunState.PlayerFleetUnitId);
-		GrantDebugResourcesAction? received = null;
-		using var subscription = starSystem.Subscribe<GrantDebugResourcesAction>(
+		ChangeResourcesAction? received = null;
+		using var subscription = starSystem.Subscribe<ChangeResourcesAction>(
 			action => received = action);
-		var action = new GrantDebugResourcesAction(
+		var action = new ChangeResourcesAction(
 			RunState.PlayerFleetUnitId,
+			TransactionSource.DebugGrant,
 			ResourceBundle.Create((ResourceId.Credits, 1)));
 
 		starSystem.CommitSetup(action);

@@ -6,4 +6,5 @@ public sealed record TutorialStateDto(
 	string? ActiveFlowId,
 	int ActiveStepIndex,
 	bool PendingTutorialGraduation,
-	IReadOnlyList<string> CompletedFlows);
+	IReadOnlyList<string> CompletedFlows,
+	bool DealerPaymentPending);

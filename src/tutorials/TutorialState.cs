@@ -12,6 +12,8 @@ public sealed class TutorialState
 
 	public bool PendingTutorialGraduation { get; set; }
 
+	public bool DealerPaymentPending { get; internal set; }
+
 	public bool IsFlowCompleted(string flowId) => _completedFlows.Contains(flowId);
 
 	public void CompleteFlow(string flowId) => _completedFlows.Add(flowId);

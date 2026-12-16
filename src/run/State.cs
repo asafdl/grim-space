@@ -57,6 +57,7 @@ public sealed class State : IDisposable
 	public bool IsRunOver { get; private set; }
 
 	private bool _openingPending;
+	public const int DealerPaymentCredits = 850;
 
 	/// <summary>True once for a freshly created run; not persisted, so loaded saves never report it.</summary>
 	public bool TryConsumeOpening()
@@ -96,7 +97,8 @@ public sealed class State : IDisposable
 					? _tutorialState.ActiveStepIndex
 					: Tutorials?.BattleCheckpointStepIndex ?? _tutorialState.ActiveStepIndex,
 				_tutorialState.PendingTutorialGraduation,
-				_tutorialState.CaptureCompletedFlows()),
+				_tutorialState.CaptureCompletedFlows(),
+				_tutorialState.DealerPaymentPending),
 			SaveDtoMapper.CaptureStarMap(StarSystem.Map, registry),
 			StarSystem.ContractGenerationEnabled,
 			StarSystem.SimMode,
@@ -170,6 +172,7 @@ public sealed class State : IDisposable
 				BeatBContractId = tutorial.BeatBContractId,
 				ActiveStepIndex = tutorial.ActiveStepIndex,
 				PendingTutorialGraduation = tutorial.PendingTutorialGraduation,
+				DealerPaymentPending = tutorial.DealerPaymentPending,
 			};
 			run._tutorialState.RestoreCompletedFlows(tutorial.CompletedFlows);
 			run.Tutorials = new TutorialController(run.StarSystem, run._tutorialState);
@@ -696,8 +699,26 @@ public sealed class State : IDisposable
 		run.ConfigureTutorials(tutorialsEnabled);
 		run.SeedContractBoardIfGenerationEnabled();
 		run.RefreshRunOver();
-		run._openingPending = true;
+		run._openingPending = !tutorialsEnabled;
+		if (run._tutorialState is { } tutorial)
+		{
+			if (!orchestrator.Map.PlayerResources.TryApply(ResourceBundle.Of(ResourceId.Credits, DealerPaymentCredits)))
+				throw new InvalidOperationException("Could not seed tutorial dealer credits.");
+			tutorial.DealerPaymentPending = true;
+		}
 		return run;
+	}
+
+	public bool TryCollectDealerPayment()
+	{
+		if (_tutorialState is not { DealerPaymentPending: true } tutorial)
+			return false;
+
+		var payment = ResourceBundle.Of(ResourceId.Credits, -DealerPaymentCredits);
+		if (!StarSystem.TryChangeResources(TransactionSource.WorldEvent, payment))
+			throw new InvalidOperationException("Could not collect tutorial dealer payment.");
+		tutorial.DealerPaymentPending = false;
+		return true;
 	}
 
 	private void SeedContractBoardIfGenerationEnabled()
@@ -719,6 +740,7 @@ public sealed class State : IDisposable
 
 	public void ConfigureTutorials(bool enabled)
 	{
+		TryCollectDealerPayment();
 		if (Tutorials is not null)
 			Tutorials.FlowCompleted -= OnTutorialFlowCompleted;
 

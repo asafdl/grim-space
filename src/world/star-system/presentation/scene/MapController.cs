@@ -57,6 +57,7 @@ public partial class MapController : Node3D
 	private IDisposable _deliveryMeetingSubscription = null!;
 	private IDisposable _pursuitChangedSubscription = null!;
 	private TutorialPresentationBinding? _mapTutorialBinding;
+	private DealerOpening? _opening;
 	private IWorldFocus _worldFocus = null!;
 	private IWorldIndicator _worldIndicator = null!;
 	private WorldLinkNavigator? _objectivesLinks;
@@ -312,27 +313,20 @@ public partial class MapController : Node3D
 		if (Session.Instance.Run.IsRunOver)
 			return;
 
-		if (ShouldInitializeTutorials())
+		if (Session.Instance.Run.TutorialState?.DealerPaymentPending == true)
 		{
-			var run = Session.Instance.Run;
-			if (run.Tutorials is null)
-				run.ConfigureTutorials(true);
-
-			if (run.Tutorials is { } tutorials)
-			{
-				var host = Session.Instance.TutorialDialogHost;
-				host.ApplyMapLayout();
-				tutorials.EnsureContractObservation();
-				tutorials.FlowCompleted += OnTutorialFlowCompleted;
-				tutorials.ReconcileFromWorldState(cancelBattleFlowWhenOffBattlefield: true);
-				tutorials.PresentGraduationIfPending();
-				_mapTutorialBinding = new TutorialPresentationBinding(
-					tutorials,
-					host.Dialog,
-					new WorldLinkNavigator(_worldFocus, _worldIndicator));
-				_mapTutorialBinding.Attach();
-			}
+			_opening = new DealerOpening();
+			_opening.DealerGone += () => _camera.ApplyInputPolicy(_director.EffectiveInputPolicy, false);
+			_opening.ZoomRequested += direction => _camera.ApplyDistanceDelta(
+				MapZoomNavigation.ProportionalStep(_camera.Distance, _cinematicMode.Limits, direction,
+					MapZoomNavigation.LinearBandStepPolicy));
+			_opening.Finished += FinishOpening;
+			AddChild(_opening);
+			_camera.SetManualInputEnabled(false);
+			StartOpeningAfterCameraSetup();
 		}
+		else
+			AttachMapTutorials();
 
 		_orchestrator.PlayerAgent!.PlanningChanged += OnPlayerPlanningChanged;
 
@@ -371,12 +365,60 @@ public partial class MapController : Node3D
 #endif
 	}
 
+	private async void StartOpeningAfterCameraSetup()
+	{
+		// Let the spring arm place the camera before projecting the approach.
+		var tree = GetTree();
+		await ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+		await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		if (IsInstanceValid(this) && IsInsideTree() && !IsQueuedForDeletion())
+			_opening?.Start(Session.Instance.Run, _camera, _strategicHud, ResolvePlayerTravelSample().WorldPosition);
+	}
+
+	private void FinishOpening()
+	{
+		_opening = null;
+		_strategicHud.Objectives.Show();
+		_camera.ApplyInputPolicy(_director.EffectiveInputPolicy, IsBlockingModalOpen());
+		AttachMapTutorials();
+		TryAutoEnterDockedFacade();
+	}
+
+	private void AttachMapTutorials()
+	{
+		if (!ShouldInitializeTutorials())
+			return;
+
+		var run = Session.Instance.Run;
+		if (run.Tutorials is null)
+			run.ConfigureTutorials(true);
+		if (run.Tutorials is not { } tutorials)
+			return;
+
+		var host = Session.Instance.TutorialDialogHost;
+		host.ApplyMapLayout();
+		tutorials.EnsureContractObservation();
+		tutorials.FlowCompleted += OnTutorialFlowCompleted;
+		tutorials.ReconcileFromWorldState(cancelBattleFlowWhenOffBattlefield: true);
+		tutorials.PresentGraduationIfPending();
+		_mapTutorialBinding = new TutorialPresentationBinding(
+			tutorials,
+			host.Dialog,
+			new WorldLinkNavigator(_worldFocus, _worldIndicator));
+		_mapTutorialBinding.Attach();
+	}
+
 	public override void _Process(double delta)
 	{
 		if (Session.Instance.Run.IsRunOver)
 			return;
 
 		_view.SetCameraDistance(_camera.Distance);
+		if (_opening is not null)
+		{
+			UpdateFleetPresentation();
+			return;
+		}
 		SyncRosterModalPause();
 
 		if (_orchestrator.CanAdvance && (!_director.IsTransitioning || _advanceDuringMoveExit))
@@ -658,7 +700,8 @@ public partial class MapController : Node3D
 	}
 
 	private bool IsBlockingModalOpen() =>
-		_pauseMenu.Visible
+		_opening is not null
+		|| _pauseMenu.Visible
 		|| _pauseMenu.IsReportDialogOpen
 		|| _pauseMenu.IsSettingsOpen
 		|| _strategicHud.IsBlockingModalOpen

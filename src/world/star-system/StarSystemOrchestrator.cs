@@ -434,14 +434,20 @@ public sealed class StarSystemOrchestrator : IDisposable
 		return true;
 	}
 
-	public bool TryGrantDebugResources(ResourceBundle resources)
+	public bool TryGrantDebugResources(ResourceBundle resources) =>
+		TryChangeResources(TransactionSource.DebugGrant, resources);
+
+	internal bool TryChangeResources(string source, ResourceBundle resources)
 	{
-		if (resources.IsEmpty || PlayerId is null || !Map.PlayerResources.CanApply(resources))
+		if (PlayerId is null)
+			return false;
+		var action = new ChangeResourcesAction(PlayerId, source, resources);
+		if (!action.Definition.IsLegal(action, Map, _engine.ActorRuntimes.For(action)))
 			return false;
 
 		var before = Map.PlayerResources.EnumerateBalances()
 			.ToDictionary(entry => entry.Id, entry => entry.Balance);
-		Commit(new GrantDebugResourcesAction(PlayerId, resources));
+		Commit(action);
 		var applied = resources.All(entry =>
 			Map.PlayerResources.GetBalance(entry.Key)
 			== before.GetValueOrDefault(entry.Key) + entry.Value);

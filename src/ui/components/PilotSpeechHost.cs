@@ -15,6 +15,7 @@ public sealed partial class PilotSpeechHost : CanvasLayer
 	private const float AvatarSize = 64f;
 
 	public readonly record struct Anchor(Rect2 Rect, bool Above = false, string? PortraitId = null);
+	public PilotSpeechTiming Timing { get; init; } = PilotSpeechTiming.Bark;
 
 	private readonly Func<string, Anchor?> _resolveAnchor;
 	private readonly Control _root;
@@ -95,7 +96,7 @@ public sealed partial class PilotSpeechHost : CanvasLayer
 			if (ResolveAnchorRect(line.PilotId) is not { } anchor)
 				continue;
 
-			var bubble = new PilotSpeechBubble(line.Text);
+			var bubble = new PilotSpeechBubble(line.Text, Timing);
 			bubble.Finished += () => OnFinished(bubble);
 			_bubble = bubble;
 			_speakerId = line.PilotId;

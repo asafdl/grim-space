@@ -2,6 +2,19 @@ namespace GrimSpace.Pilots.Barks;
 
 public static class PilotBarkCatalog
 {
+	public static string DealerGreeting(string pilotNickname) =>
+		$"Hey, {pilotNickname}. You thought a system hop would make me lose you? Your logic chips must be fried from all those drugs.";
+	public const string PilotExcuse = "Oh, hey... I was actually about to ping you.";
+	public static IReadOnlyList<string> DealerReply { get; } = Array.AsReadOnly<string>(
+	[
+		"Of course you were.",
+		"You know what? I was coming here to SCRAP you, but I need something done in this system. Come through for me and we're green.",
+		"The Optimality rustboxes have been down my neck for a while, I made a deal to square things with them. Do this for me and you're off the hook.",
+		"Oh and the credits you owe me, plus extra.",
+	]);
+	public const string PilotReaction = "...De-frag-it.";
+	public const string PilotNeedsWork = "Let's see what those Optimality lunatics want.";
+
 	public static IReadOnlyList<string> OpeningLines { get; } = Array.AsReadOnly<string>(
 	[
 		"Oh, Syndi's beard, WHAT. A. RUSTBOX. this system is, how did I even end up here?",

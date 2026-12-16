@@ -35,8 +35,8 @@ public sealed class EngineCommitTests(StarMapFixture maps)
 	{
 		using var engine = CreateEngine();
 		var actorId = RunState.PlayerFleetUnitId;
-		var received = new List<GrantDebugResourcesAction>();
-		using var subscription = engine.Subscribe<GrantDebugResourcesAction>(received.Add);
+		var received = new List<ChangeResourcesAction>();
+		using var subscription = engine.Subscribe<ChangeResourcesAction>(received.Add);
 		var direct = Grant(actorId, 1);
 		var committed = Grant(actorId, 2);
 
@@ -52,7 +52,7 @@ public sealed class EngineCommitTests(StarMapFixture maps)
 		using var engine = CreateEngine();
 		var actorId = RunState.PlayerFleetUnitId;
 		var notifications = 0;
-		var subscription = engine.Subscribe<GrantDebugResourcesAction>(_ => notifications++);
+		var subscription = engine.Subscribe<ChangeResourcesAction>(_ => notifications++);
 
 		subscription.Dispose();
 		subscription.Dispose();
@@ -74,8 +74,8 @@ public sealed class EngineCommitTests(StarMapFixture maps)
 		Assert.Equal(0, notifications);
 	}
 
-	private static GrantDebugResourcesAction Grant(string actorId, int credits) =>
-		new(actorId, ResourceBundle.Create((ResourceId.Credits, credits)));
+	private static ChangeResourcesAction Grant(string actorId, int credits) =>
+		new(actorId, TransactionSource.DebugGrant, ResourceBundle.Create((ResourceId.Credits, credits)));
 
 	private Engine<StarMap, ActorRuntime> CreateEngine()
 	{

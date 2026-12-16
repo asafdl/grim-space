@@ -5,31 +5,36 @@ using GrimSpace.World.StarSystem.Runtime;
 
 namespace GrimSpace.World.StarSystem.Actions;
 
-public sealed record GrantDebugResourcesAction(
+public sealed record ChangeResourcesAction(
 	string ActorId,
+	string Source,
 	ResourceBundle Resources) : IAction<StarMap, ActorRuntime>
 {
 	public IActionDef<IAction, StarMap, ActorRuntime, IEffect<StarMap, ActorRuntime>> Definition =>
-		GrantDebugResourcesActionDef.Instance;
+		ChangeResourcesActionDef.Instance;
 }
 
-public sealed class GrantDebugResourcesActionDef
+public sealed class ChangeResourcesActionDef
 	: IActionDef<IAction, StarMap, ActorRuntime, IEffect<StarMap, ActorRuntime>>
 {
-	public static GrantDebugResourcesActionDef Instance { get; } = new();
+	public static ChangeResourcesActionDef Instance { get; } = new();
 
 	public IEnumerable<IAction> Discover(StarMap world, ActorRuntime runtime, string actorId) => [];
 
 	public bool IsPossible(IAction action, StarMap world, ActorRuntime runtime) => true;
 
 	public bool IsLegal(IAction action, StarMap world, ActorRuntime runtime) =>
-		action is GrantDebugResourcesAction grant
-		&& !grant.Resources.IsEmpty
-		&& world.PlayerResources.CanApply(grant.Resources);
+		action is ChangeResourcesAction change
+		&& !string.IsNullOrWhiteSpace(change.Source)
+		&& !change.Resources.IsEmpty
+		&& world.PlayerResources.CanApply(change.Resources);
 
 	public IReadOnlyList<IEffect<StarMap, ActorRuntime>> Resolve(
 		IAction action,
 		StarMap world,
-		ActorRuntime runtime) =>
-		[new ChangeResourceEffect(TransactionSource.DebugGrant, ((GrantDebugResourcesAction)action).Resources)];
+		ActorRuntime runtime)
+	{
+		var change = (ChangeResourcesAction)action;
+		return [new ChangeResourceEffect(change.Source, change.Resources)];
+	}
 }
