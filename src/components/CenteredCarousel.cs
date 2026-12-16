@@ -31,6 +31,8 @@ public sealed partial class CenteredCarousel : PanelContainer
 	public event Action<string>? ItemClicked;
 	public event Action<int>? IndexChanged;
 	public bool IsAnimating => _handoffTween is not null;
+	internal int HighlightedIndex => _highlightedIndex;
+	internal Func<int, float>? ItemOpacity { get; set; }
 
 	public CenteredCarousel()
 	{
@@ -325,7 +327,8 @@ public sealed partial class CenteredCarousel : PanelContainer
 			var icon = _iconFor(item.Id);
 			var iconTint = _iconTintFor(item.Id);
 			var highlighted = itemIndex == _highlightedIndex;
-			var opacity = visibleSlot == CenterSlot - 1 || visibleSlot == CenterSlot + 1 ? 0.85f : 0.55f;
+			var opacity = ItemOpacity?.Invoke(itemIndex)
+				?? (visibleSlot == CenterSlot - 1 || visibleSlot == CenterSlot + 1 ? 0.85f : 0.55f);
 			_slots[slot].ShowItem(item, icon, iconTint, highlighted, opacity, _itemVisualFor);
 		}
 	}

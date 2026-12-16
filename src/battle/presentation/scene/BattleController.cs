@@ -714,6 +714,8 @@ public partial class BattleController : Node3D
 
 	private void OnPhaseChanged(EBattlePhase phase)
 	{
+		if (phase != EBattlePhase.PlayerTurn)
+			_battleHud.TurnFlowBar.SetPlayerPlanning(false);
 		var previous = _lastPhase;
 		_lastPhase = phase;
 		_animateTurnFlowForPhaseTransition =
@@ -977,7 +979,9 @@ public partial class BattleController : Node3D
 
 	private void RefreshPresentation()
 	{
-		if (_battle.Phase == EBattlePhase.PlayerTurn && !_replayPlayer.IsPlaying)
+		var playerPlanning = _battle.Phase == EBattlePhase.PlayerTurn && !_replayPlayer.IsPlaying;
+		_battleHud.TurnFlowBar.SetPlayerPlanning(playerPlanning);
+		if (playerPlanning)
 		{
 			RebuildTurnFlowTimeline();
 			var activeIndex = TurnFlowTimeline.IndexOfUnit(_turnFlowTimeline, _battle.ActivePlayerId);
@@ -1233,7 +1237,22 @@ public partial class BattleController : Node3D
 			if (icon is null)
 				return null;
 
-			_enemyTurnFlowHalo ??= new GradientTexture2D
+			return CreateEnemyTurnVisual(icon, PortraitTintForUnit(unitId), ref _enemyTurnFlowHalo);
+		}
+
+		if (!_playerPilotPortraitIdsByShipId.TryGetValue(unitId, out var portraitId))
+			return null;
+
+		var registry = UnitRegistry.For(_battle.Engine.World);
+		if (!registry.TryGet(unitId, out var unit))
+			return null;
+
+		return CreatePilotTurnVisual(portraitId, unit.State.Type, PortraitTintForUnit(unitId));
+	}
+
+	internal static Control CreateEnemyTurnVisual(Texture2D icon, Color tint, ref GradientTexture2D? halo)
+	{
+			halo ??= new GradientTexture2D
 			{
 				Width = CenteredCarousel.SlotSize,
 				Height = CenteredCarousel.SlotSize,
@@ -1254,7 +1273,7 @@ public partial class BattleController : Node3D
 			var enemyVisual = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
 			enemyVisual.AddChild(new TextureRect
 			{
-				Texture = _enemyTurnFlowHalo,
+				Texture = halo,
 				Position = Vector2.One * -6f,
 				Size = Vector2.One * (CenteredCarousel.SlotSize + 12f),
 				MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -1262,7 +1281,7 @@ public partial class BattleController : Node3D
 			enemyVisual.AddChild(new TextureRect
 			{
 				Texture = icon,
-				Modulate = PortraitTintForUnit(unitId),
+				Modulate = tint,
 				Position = Vector2.One * 6f,
 				Size = Vector2.One * (CenteredCarousel.SlotSize - 12f),
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -1270,21 +1289,14 @@ public partial class BattleController : Node3D
 				MouseFilter = Control.MouseFilterEnum.Ignore,
 			});
 			return enemyVisual;
-		}
+	}
 
-		if (!_playerPilotPortraitIdsByShipId.TryGetValue(unitId, out var portraitId))
-			return null;
-
-		var registry = UnitRegistry.For(_battle.Engine.World);
-		if (!registry.TryGet(unitId, out var unit))
-			return null;
-
+	internal static Control CreatePilotTurnVisual(string portraitId, EType type, Color shipTint)
+	{
 		const float portraitInset = 4f;
 		const float portraitSize = CenteredCarousel.SlotSize - (portraitInset * 2f);
 		const float badgeSize = 30f;
 		const float reticleSize = CenteredCarousel.SlotSize;
-		var shipTint = ShipGearTierTint.ModulateFor(
-			ShipLoadoutGearTier.FromLoadout(unit.State.Loadout, unit.State.Type));
 		var visual = new Control
 		{
 			CustomMinimumSize = Vector2.One * reticleSize,
@@ -1301,9 +1313,9 @@ public partial class BattleController : Node3D
 			Size = Vector2.One * badgeSize,
 			MouseFilter = Control.MouseFilterEnum.Ignore,
 		};
-		var shipIcon = UnitPortraitCatalog.For(unit.State.Type)
+		var shipIcon = UnitPortraitCatalog.For(type)
 			?? throw new InvalidOperationException(
-				$"Missing ship portrait for turn-flow unit '{unitId}' ({unit.State.Type}).");
+				$"Missing ship portrait for turn-flow unit type '{type}'.");
 		var badgeBacking = new Panel
 		{
 			Position = Vector2.One * 7f,

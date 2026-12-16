@@ -174,12 +174,13 @@ public partial class BattleHud : Node
 		{
 			AnchorsPreset = (int)Control.LayoutPreset.TopWide,
 			AnchorRight = 1f,
-			OffsetTop = 12f,
-			OffsetBottom = 100f,
+			OffsetTop = 28f,
+			OffsetBottom = 116f,
 			GrowHorizontal = Control.GrowDirection.Both,
 			MouseFilter = Control.MouseFilterEnum.Ignore,
 		};
 		TurnFlowBar = new TurnFlowBar();
+		TurnFlowBar.EnableTurnGrouping();
 		flowCenter.AddChild(TurnFlowBar);
 		AddChild(_topHud);
 		_turnFlowLayer = new CanvasLayer { Layer = 10 };
