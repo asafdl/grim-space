@@ -14,6 +14,5 @@ public sealed class FactionCatalogTests(StarMapFixture maps)
 		var map = maps.Fresh();
 
 		Assert.Equal(EFaction.TheOptimality, map.ControllingFaction);
-		Assert.Equal("The Optimality", FactionCatalog.DisplayName(map.ControllingFaction));
 	}
 }

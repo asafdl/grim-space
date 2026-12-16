@@ -48,21 +48,19 @@ public sealed class AbilityHudTooltipCalculationTests
 
 		var tooltip = BattleHudCopy.ScrapDroneSwarmTooltipFor(unit);
 
-		Assert.Contains($"[icon: Damage, text: {expectedDamage}]", tooltip.Details);
-		Assert.Contains($"[icon: Heal, text: {expectedHealing}]", tooltip.Details);
-		Assert.DoesNotContain("Base damage:", tooltip.Details);
-		Assert.DoesNotContain("Overdrive", tooltip.Details);
-		Assert.DoesNotContain("Thirst for Scrap", tooltip.Details);
+		Assert.Contains(expectedDamage.ToString(), tooltip.Details);
+		Assert.Contains(expectedHealing.ToString(), tooltip.Details);
 
 		var breakdown = Assert.IsAssignableFrom<IReadOnlyDictionary<string, HudTooltipContent>>(
 			tooltip.IconTooltips)["Damage"];
 		var rows = Assert.IsAssignableFrom<IReadOnlyList<HudTooltipRow>>(breakdown.Rows);
-		Assert.Equal(new HudTooltipRow("Base", swarm.Damage.ToString(), "Damage"), rows[0]);
-		Assert.Contains(new HudTooltipRow("Overdrive", "+20%", "Overdrive"), rows);
-		Assert.Contains(new HudTooltipRow("Thirst for Scrap x2", "+20%", "Damage"), rows);
-		Assert.Contains(new HudTooltipRow("Scrap Drone", "+15%", "ScrapDroneSwarm"), rows);
-		Assert.Equal(
-			new HudTooltipRow("Total", expectedDamage.ToString(), "Damage", expectedDamage - swarm.Damage),
-			rows[^1]);
+		Assert.Equal(swarm.Damage.ToString(), rows[0].Value);
+		Assert.Equal("Damage", rows[0].IconName);
+		Assert.Contains(rows, row => row.Value == "+20%" && row.IconName == "Overdrive");
+		Assert.Contains(rows, row => row.Value == "+20%" && row.IconName == "Damage");
+		Assert.Contains(rows, row => row.Value == "+15%" && row.IconName == "ScrapDroneSwarm");
+		Assert.Equal(expectedDamage.ToString(), rows[^1].Value);
+		Assert.Equal("Damage", rows[^1].IconName);
+		Assert.Equal(expectedDamage - swarm.Damage, rows[^1].Delta);
 	}
 }

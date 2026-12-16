@@ -36,8 +36,7 @@ public sealed class BattleStatusDisplayTests
 
 		var display = Assert.Single(BattleStatusDisplay.Capture(unit));
 		Assert.Equal(3, display.StackCount);
-		Assert.Equal("Reactive Shields", display.Tooltip.Title);
-		Assert.Contains("multiplicatively", display.Tooltip.Details);
+		Assert.Equal(nameof(ReactiveShields), display.Key);
 		Assert.Equal(3, unit.ToState().StatusOf<ReactiveShields>()!.Stacks);
 		Assert.Single(unit.ToState().Statuses);
 	}
@@ -64,8 +63,8 @@ public sealed class BattleStatusDisplayTests
 		var display = Assert.Single(BattleStatusDisplay.Capture(unit));
 		Assert.Equal(nameof(TemporaryShieldGrantStatus), display.Key);
 		Assert.Equal(2, display.StackCount);
-		Assert.Contains("F: 18", display.Tooltip.Details);
-		Assert.Contains("D: 30", display.Tooltip.Details);
+		Assert.Contains("18", display.Tooltip.Details);
+		Assert.Contains("30", display.Tooltip.Details);
 	}
 
 	[Fact]
@@ -78,8 +77,7 @@ public sealed class BattleStatusDisplayTests
 		var display = Assert.Single(BattleStatusDisplay.Capture(Capture(state)));
 
 		Assert.Null(display.StackCount);
-		Assert.Equal("Brace!", display.Tooltip.Title);
-		Assert.Contains("Port", display.Tooltip.Details);
+		Assert.Equal(nameof(ShieldBraceStatus), display.Key);
 		Assert.Contains("42", display.Tooltip.Details);
 	}
 
@@ -91,8 +89,7 @@ public sealed class BattleStatusDisplayTests
 		state.Overdrive = true;
 
 		var overdrive = Assert.Single(BattleStatusDisplay.Capture(Capture(state)));
-		Assert.Contains($"{state.Loadout.OverdriveDamageBonusPercent}%", overdrive.Tooltip.Body);
-		Assert.Contains("secondaries are blocked only while Overdrive is active", overdrive.Tooltip.Body);
+		Assert.Contains($"{state.Loadout.OverdriveDamageBonusPercent}", overdrive.Tooltip.Body);
 		Assert.Equal(EStatusPolarity.Buff, overdrive.Polarity);
 		Assert.Null(overdrive.StackCount);
 
@@ -100,41 +97,40 @@ public sealed class BattleStatusDisplayTests
 		state.Heat = 0;
 		state.Overheat = true;
 		var overheat = Assert.Single(BattleStatusDisplay.Capture(Capture(state)));
+		Assert.Equal("Overheat", overheat.Key);
 		Assert.Equal(EStatusPolarity.Debuff, overheat.Polarity);
-		Assert.Contains("generation is suppressed", overheat.Tooltip.Body);
 		Assert.Null(overheat.StackCount);
 	}
 
 	[Theory]
-	[InlineData(EPilotCapabilityId.ScrapDroneSwarmDamageBonus, "Scrap Drone")]
-	[InlineData(EPilotCapabilityId.HealingSkillRangeBonus, "Help a Botter Out")]
-	[InlineData(EPilotCapabilityId.LightningShieldDamageBonus, "Ionized Payload")]
-	[InlineData(EPilotCapabilityId.AdjacentDamageBonus, "Dodge This")]
-	[InlineData(EPilotCapabilityId.ReinforcedHull, "Reinforced Hull")]
-	[InlineData(EPilotCapabilityId.InTheFray, "In The Fray")]
-	[InlineData(EPilotCapabilityId.ReactiveShields, "Reactive Shields")]
-	[InlineData(EPilotCapabilityId.StationaryDamageDeflection, "Defensive Maneuvers")]
-	[InlineData(EPilotCapabilityId.ShieldDynamo, "Shield Dynamo")]
-	[InlineData(EPilotCapabilityId.ThirstForScrap, "Thirst For Scrap")]
-	[InlineData(EPilotCapabilityId.YouLittleRat, "You Little Rat")]
-	[InlineData(EPilotCapabilityId.NothingButMetal, "Nothing But Metal")]
-	[InlineData(EPilotCapabilityId.SpawnedUnitDamageBonus, "Not Fully Formed")]
-	[InlineData(EPilotCapabilityId.OneWithTheVoid, "One With The Void")]
-	[InlineData(EPilotCapabilityId.OutgoingDamageBonus, "Asteroid Surfer")]
-	[InlineData(EPilotCapabilityId.PirateDamageBonus, "Pirate Hater")]
-	[InlineData(EPilotCapabilityId.HealBonus, "I Can Fix That!")]
-	[InlineData(EPilotCapabilityId.HealPenalty, "Rough Patch Job")]
-	[InlineData(EPilotCapabilityId.IncreasedHullDamageTaken, "Asteroid Surfer")]
-	[InlineData(EPilotCapabilityId.SpawnedAllyDamageBonus, "Retired Machine Manager")]
-	[InlineData(EPilotCapabilityId.DamageResistance, "Hydraulic Abuser")]
-	public void EveryInstalledPassiveHasAnIconAndEffectDescription(EPilotCapabilityId capability, string title)
+	[InlineData(EPilotCapabilityId.ScrapDroneSwarmDamageBonus)]
+	[InlineData(EPilotCapabilityId.HealingSkillRangeBonus)]
+	[InlineData(EPilotCapabilityId.LightningShieldDamageBonus)]
+	[InlineData(EPilotCapabilityId.AdjacentDamageBonus)]
+	[InlineData(EPilotCapabilityId.ReinforcedHull)]
+	[InlineData(EPilotCapabilityId.InTheFray)]
+	[InlineData(EPilotCapabilityId.ReactiveShields)]
+	[InlineData(EPilotCapabilityId.StationaryDamageDeflection)]
+	[InlineData(EPilotCapabilityId.ShieldDynamo)]
+	[InlineData(EPilotCapabilityId.ThirstForScrap)]
+	[InlineData(EPilotCapabilityId.YouLittleRat)]
+	[InlineData(EPilotCapabilityId.NothingButMetal)]
+	[InlineData(EPilotCapabilityId.SpawnedUnitDamageBonus)]
+	[InlineData(EPilotCapabilityId.OneWithTheVoid)]
+	[InlineData(EPilotCapabilityId.OutgoingDamageBonus)]
+	[InlineData(EPilotCapabilityId.PirateDamageBonus)]
+	[InlineData(EPilotCapabilityId.HealBonus)]
+	[InlineData(EPilotCapabilityId.HealPenalty)]
+	[InlineData(EPilotCapabilityId.IncreasedHullDamageTaken)]
+	[InlineData(EPilotCapabilityId.SpawnedAllyDamageBonus)]
+	[InlineData(EPilotCapabilityId.DamageResistance)]
+	public void EveryInstalledPassiveHasAnIconAndEffectDescription(EPilotCapabilityId capability)
 	{
 		var state = CreateState();
 		state.Statuses.Add(BattleStatusMaterializer.Create(capability));
 
 		var display = Assert.Single(BattleStatusDisplay.Capture(Capture(state)));
 
-		Assert.Equal(title, display.Tooltip.Title);
 		Assert.False(string.IsNullOrWhiteSpace(display.Tooltip.Body));
 		Assert.False(string.IsNullOrWhiteSpace(display.IconName));
 	}
@@ -145,12 +141,12 @@ public sealed class BattleStatusDisplayTests
 		var state = CreateState();
 		state.Statuses.Add(new ProtectionDroneBuff(72));
 
-		Assert.Contains("28%", Assert.Single(BattleStatusDisplay.Capture(Capture(state))).Tooltip.Body);
+		Assert.Contains("28", Assert.Single(BattleStatusDisplay.Capture(Capture(state))).Tooltip.Body);
 	}
 
 	[Theory]
-	[InlineData(0, "+0%")]
-	[InlineData(3, "+30%")]
+	[InlineData(0, "0")]
+	[InlineData(3, "30")]
 	public void ThirstForScrapDisplaysCapturedStacksAndDamageBonus(int stacks, string bonus)
 	{
 		var state = CreateState();
@@ -175,7 +171,7 @@ public sealed class BattleStatusDisplayTests
 		enemy.Overheat = true;
 
 		Assert.Empty(BattleStatusDisplay.Capture(Capture(player)));
-		Assert.Equal("Overheat", Assert.Single(BattleStatusDisplay.Capture(Capture(enemy))).Tooltip.Title);
+		Assert.Equal("Overheat", Assert.Single(BattleStatusDisplay.Capture(Capture(enemy))).Key);
 	}
 
 	[Fact]

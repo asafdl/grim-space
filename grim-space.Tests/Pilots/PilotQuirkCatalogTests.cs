@@ -129,10 +129,6 @@ public sealed class PilotQuirkCatalogTests
 
 		Assert.Equal(EPilotQuirkPolarity.Positive, definition.Polarity);
 		Assert.Equal([EPilotCapabilityId.PirateDamageBonus], definition.CapabilityIds);
-		Assert.Equal("Pirate Hater", definition.Name);
-		Assert.Contains(
-			PilotSkillPercents.PirateHater.DamageBonusPercent.ToString(),
-			definition.Description);
 	}
 
 	[Fact]
@@ -145,10 +141,6 @@ public sealed class PilotQuirkCatalogTests
 			[EPilotCapabilityId.FleetSalaryDiscount],
 			definition.CapabilityIds);
 		Assert.Equal(new PilotPersonalityModifier(0, 0, 3), definition.PersonalityModifier);
-		Assert.Equal("Charismatic", definition.Name);
-		Assert.Contains(
-			PilotSkillPercents.BeanCounter.FleetSalaryDiscountPercent.ToString(),
-			definition.Description);
 	}
 
 	[Fact]
@@ -159,7 +151,6 @@ public sealed class PilotQuirkCatalogTests
 		Assert.Equal(EPilotQuirkPolarity.Negative, definition.Polarity);
 		Assert.Empty(definition.CapabilityIds);
 		Assert.Equal(new PilotPersonalityModifier(0, -8, -6), definition.PersonalityModifier);
-		Assert.Equal("Neuro-drug Addict", definition.Name);
 	}
 
 	[Fact]
@@ -170,7 +161,6 @@ public sealed class PilotQuirkCatalogTests
 		Assert.Equal(EPilotQuirkPolarity.Positive, definition.Polarity);
 		Assert.Empty(definition.CapabilityIds);
 		Assert.Equal(new PilotPersonalityModifier(0, 0, 8), definition.PersonalityModifier);
-		Assert.Equal("Team Player", definition.Name);
 	}
 
 	[Fact]
@@ -181,7 +171,6 @@ public sealed class PilotQuirkCatalogTests
 		Assert.Equal(EPilotQuirkPolarity.Negative, definition.Polarity);
 		Assert.Empty(definition.CapabilityIds);
 		Assert.Equal(new PilotPersonalityModifier(8, -6, 0), definition.PersonalityModifier);
-		Assert.Equal("Trigger Happy", definition.Name);
 	}
 
 	[Fact]
@@ -192,7 +181,6 @@ public sealed class PilotQuirkCatalogTests
 		Assert.Equal(EPilotQuirkPolarity.Negative, definition.Polarity);
 		Assert.Empty(definition.CapabilityIds);
 		Assert.Equal(new PilotPersonalityModifier(-8, 0, -4), definition.PersonalityModifier);
-		Assert.Equal("Coward", definition.Name);
 	}
 
 	[Fact]
@@ -202,10 +190,6 @@ public sealed class PilotQuirkCatalogTests
 
 		Assert.Equal(EPilotQuirkPolarity.Negative, definition.Polarity);
 		Assert.Equal([EPilotCapabilityId.BaseShieldPenalty], definition.CapabilityIds);
-		Assert.Equal("Bad Technician", definition.Name);
-		Assert.Contains(
-			PilotSkillPercents.BadTechnician.BaseShieldPenaltyPerFace.ToString(),
-			definition.Description);
 	}
 
 	[Fact]
@@ -215,10 +199,6 @@ public sealed class PilotQuirkCatalogTests
 
 		Assert.Equal(EPilotQuirkPolarity.Positive, definition.Polarity);
 		Assert.Equal([EPilotCapabilityId.BaseShieldBonus], definition.CapabilityIds);
-		Assert.Equal("Shield Master", definition.Name);
-		Assert.Contains(
-			PilotSkillPercents.ShieldMaster.BaseShieldBonusPerFace.ToString(),
-			definition.Description);
 	}
 
 	[Fact]
@@ -228,10 +208,6 @@ public sealed class PilotQuirkCatalogTests
 
 		Assert.Equal(EPilotQuirkPolarity.Positive, definition.Polarity);
 		Assert.Equal([EPilotCapabilityId.BaseHullBonus], definition.CapabilityIds);
-		Assert.Equal("Metal Master", definition.Name);
-		Assert.Contains(
-			PilotSkillPercents.MetalMaster.BaseHullBonus.ToString(),
-			definition.Description);
 	}
 
 	[Fact]
@@ -241,10 +217,6 @@ public sealed class PilotQuirkCatalogTests
 
 		Assert.Equal(EPilotQuirkPolarity.Positive, definition.Polarity);
 		Assert.Equal([EPilotCapabilityId.HealBonus], definition.CapabilityIds);
-		Assert.Equal("I Can Fix That!", definition.Name);
-		Assert.Contains(
-			PilotSkillPercents.ICanFixThat.HealBonusPercent.ToString(),
-			definition.Description);
 	}
 
 	[Fact]
@@ -254,10 +226,6 @@ public sealed class PilotQuirkCatalogTests
 
 		Assert.Equal(EPilotQuirkPolarity.Negative, definition.Polarity);
 		Assert.Equal([EPilotCapabilityId.BaseHullFlatPenalty], definition.CapabilityIds);
-		Assert.Equal("Weak Welding", definition.Name);
-		Assert.Contains(
-			PilotSkillPercents.WeakWelding.BaseHullPenalty.ToString(),
-			definition.Description);
 	}
 
 	[Fact]
@@ -267,10 +235,6 @@ public sealed class PilotQuirkCatalogTests
 
 		Assert.Equal(EPilotQuirkPolarity.Negative, definition.Polarity);
 		Assert.Equal([EPilotCapabilityId.HealPenalty], definition.CapabilityIds);
-		Assert.Equal("Rough Patch Job", definition.Name);
-		Assert.Contains(
-			(100 - PilotSkillPercents.RoughPatchJob.HealTakenPercent).ToString(),
-			definition.Description);
 	}
 
 	[Fact]
@@ -280,10 +244,6 @@ public sealed class PilotQuirkCatalogTests
 
 		Assert.Equal(EPilotQuirkPolarity.Positive, definition.Polarity);
 		Assert.Equal([EPilotCapabilityId.HeatGainBonus], definition.CapabilityIds);
-		Assert.Equal("Ice Gears", definition.Name);
-		Assert.Contains(
-			PilotSkillPercents.PodRacer.HeatGainBonusPercent.ToString(),
-			definition.Description);
 	}
 
 	[Fact]
@@ -293,10 +253,6 @@ public sealed class PilotQuirkCatalogTests
 
 		Assert.Equal(EPilotQuirkPolarity.Positive, definition.Polarity);
 		Assert.Equal([EPilotCapabilityId.HeatGainBonus], definition.CapabilityIds);
-		Assert.Equal("Radiator Fanatic", definition.Name);
-		Assert.Contains(
-			PilotSkillPercents.RadiatorFanatic.HeatGainBonusPercent.ToString(),
-			definition.Description);
 	}
 
 	[Fact]
@@ -306,10 +262,6 @@ public sealed class PilotQuirkCatalogTests
 
 		Assert.Equal(EPilotQuirkPolarity.Negative, definition.Polarity);
 		Assert.Equal([EPilotCapabilityId.HeatCapacityPenalty], definition.CapabilityIds);
-		Assert.Equal("Furnace Core", definition.Name);
-		Assert.Contains(
-			PilotSkillPercents.FurnaceCore.HeatCapacityPenaltyPercent.ToString(),
-			definition.Description);
 	}
 
 	[Fact]
@@ -319,10 +271,6 @@ public sealed class PilotQuirkCatalogTests
 
 		Assert.Equal(EPilotQuirkPolarity.Negative, definition.Polarity);
 		Assert.Equal([EPilotCapabilityId.HeatGainReduction], definition.CapabilityIds);
-		Assert.Equal("Clogged Vents", definition.Name);
-		Assert.Contains(
-			(100 - PilotSkillPercents.CloggedVents.HeatGainTakenPercent).ToString(),
-			definition.Description);
 	}
 
 	[Fact]

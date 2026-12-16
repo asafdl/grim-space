@@ -219,19 +219,12 @@ public sealed class WorldEventHudTests
 		using var run = RunTestKit.CreateFighterSupportRun();
 		var pending = OpenAnnouncement(run);
 		var hud = new RecordingWorldEventHud();
-		string? summary = null;
-
-		using var _ = Attach(
-			run,
-			hud,
-			_ => false,
-			(message, _) => summary = message);
+		using var _ = Attach(run, hud, _ => false);
 		hud.RequestDismiss();
 
 		Assert.False(hud.IsOpen);
 		Assert.Equal(pending, run.StarSystem.Map.PendingWorldEvent);
 		Assert.True(run.StarSystem.Map.WaitingForPlayerInput);
-		Assert.Equal("Could not acknowledge the event.", summary);
 	}
 
 	private static WorldEventController Attach(

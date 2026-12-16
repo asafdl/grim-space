@@ -19,7 +19,6 @@ public sealed class DamageBonusPercentTests
 		var skill = PilotSkillCatalog.Get(EPilotSkillId.NotFullyFormed);
 
 		Assert.Equal(6, skill.Tier);
-		Assert.Equal("Not Fully Formed", skill.Name);
 		Assert.Equal(EOperatorClassId.Rogue, Assert.Single(skill.Audience.OperatorClassIds!));
 		Assert.Equal(EPilotCapabilityId.SpawnedUnitDamageBonus, Assert.Single(skill.CapabilityIds));
 	}

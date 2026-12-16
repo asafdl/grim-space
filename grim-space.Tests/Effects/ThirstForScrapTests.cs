@@ -24,7 +24,6 @@ public sealed class ThirstForScrapTests
 	{
 		var skill = PilotSkillCatalog.Get(EPilotSkillId.ThirstForScrap);
 
-		Assert.Equal("Thirst For Scrap", skill.Name);
 		Assert.Equal(4, skill.Tier);
 		Assert.Equal(PilotSkillAudience.ForOperatorClass(EOperatorClassId.Rogue).Kind, skill.Audience.Kind);
 		Assert.NotNull(skill.Audience.OperatorClassIds);

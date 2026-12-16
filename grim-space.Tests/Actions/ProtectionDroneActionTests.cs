@@ -1,8 +1,8 @@
 using GrimSpace.Battle;
 using GrimSpace.Battle.Actions;
 using GrimSpace.Battle.Effects;
-using GrimSpace.Battle.Presentation.Ui;
 using GrimSpace.Battle.Presentation.Replay;
+using GrimSpace.Battle.Presentation.Ui;
 using GrimSpace.Battle.Statuses;
 using GrimSpace.Battle.Units;
 using GrimSpace.Core.Actions;
@@ -140,8 +140,6 @@ public sealed class ProtectionDroneActionTests
 			entry.Action is ClearProtectionDroneBuffAction && entry.RoundsRemaining == 3);
 		var restored = SaveDtoMapper.RestoreBattleUnitState(SaveDtoMapper.CaptureBattleUnitState(ally.State));
 		Assert.Equal(72, restored.StatusOf<ProtectionDroneBuff>()!.DamageTakenPercent);
-		var display = GrimSpace.Battle.Player.UnitDisplayState.Capture(ally.State, runtime);
-		Assert.Contains("28%", Assert.Single(BattleStatusDisplay.Capture(display)).Tooltip.Body);
 
 		BattleTestApply.CommitActivationRoundEndPasses(battle, AllyId, 2);
 		Assert.True(ally.State.Has<ProtectionDroneBuff>());

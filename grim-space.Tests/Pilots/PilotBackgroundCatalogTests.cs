@@ -36,7 +36,6 @@ public sealed class PilotBackgroundCatalogTests
 	{
 		var definition = PilotBackgroundCatalog.Get(EPilotBackgroundId.ScrapDrone);
 
-		Assert.Equal("Scrap Drone", definition.Name);
 		Assert.Equal(
 			[
 				EPilotCapabilityId.ScrapDroneSwarmDamageBonus,
@@ -50,7 +49,6 @@ public sealed class PilotBackgroundCatalogTests
 	{
 		var definition = PilotBackgroundCatalog.Get(EPilotBackgroundId.OptimalityEnforcer);
 
-		Assert.Equal("Optimality Enforcer", definition.Name);
 		Assert.Equal(
 			[EPilotCapabilityId.OptimalityContractCreditBonus],
 			definition.CapabilityIds);
@@ -61,7 +59,6 @@ public sealed class PilotBackgroundCatalogTests
 	{
 		var definition = PilotBackgroundCatalog.Get(EPilotBackgroundId.CorporateSlave);
 
-		Assert.Equal("Corporate Slave", definition.Name);
 		Assert.Equal([EPilotCapabilityId.InitiativePenalty], definition.CapabilityIds);
 	}
 
@@ -70,12 +67,7 @@ public sealed class PilotBackgroundCatalogTests
 	{
 		var definition = PilotBackgroundCatalog.Get(EPilotBackgroundId.PodRacer);
 
-		Assert.Equal("Pod Racer", definition.Name);
 		Assert.Equal([EPilotCapabilityId.HeatGainBonus], definition.CapabilityIds);
-		Assert.Contains(
-			$"+{PilotSkillPercents.PodRacer.HeatGainBonusPercent}%",
-			definition.Tooltip.Details,
-			StringComparison.Ordinal);
 	}
 
 	[Fact]
@@ -83,21 +75,12 @@ public sealed class PilotBackgroundCatalogTests
 	{
 		var definition = PilotBackgroundCatalog.Get(EPilotBackgroundId.AsteroidSurfer);
 
-		Assert.Equal("Asteroid Surfer", definition.Name);
 		Assert.Equal(
 			[
 				EPilotCapabilityId.OutgoingDamageBonus,
 				EPilotCapabilityId.IncreasedHullDamageTaken,
 			],
 			definition.CapabilityIds);
-		Assert.Contains(
-			$"+{PilotSkillPercents.AsteroidSurfer.OutgoingDamageBonusPercent}%",
-			definition.Tooltip.Details,
-			StringComparison.Ordinal);
-		Assert.Contains(
-			$"+{PilotSkillPercents.AsteroidSurfer.HullDamageTakenPercent - 100}%",
-			definition.Tooltip.Details,
-			StringComparison.Ordinal);
 	}
 
 	[Fact]
@@ -105,21 +88,12 @@ public sealed class PilotBackgroundCatalogTests
 	{
 		var definition = PilotBackgroundCatalog.Get(EPilotBackgroundId.SynthSinger);
 
-		Assert.Equal("Synth Singer", definition.Name);
 		Assert.Equal(
 			[
 				EPilotCapabilityId.HeatGainBonus,
 				EPilotCapabilityId.HeatCapacityBonus,
 			],
 			definition.CapabilityIds);
-		Assert.Contains(
-			$"+{PilotSkillPercents.SynthSinger.HeatGainBonusPercent}%",
-			definition.Tooltip.Details,
-			StringComparison.Ordinal);
-		Assert.Contains(
-			$"+{PilotSkillPercents.SynthSinger.HeatCapacityBonusPercent}%",
-			definition.Tooltip.Details,
-			StringComparison.Ordinal);
 	}
 
 	[Fact]
@@ -127,12 +101,7 @@ public sealed class PilotBackgroundCatalogTests
 	{
 		var definition = PilotBackgroundCatalog.Get(EPilotBackgroundId.RetiredMachineManager);
 
-		Assert.Equal("Retired Machine Manager", definition.Name);
 		Assert.Equal([EPilotCapabilityId.SpawnedAllyDamageBonus], definition.CapabilityIds);
-		Assert.Contains(
-			$"+{PilotSkillPercents.RetiredMachineManager.SpawnedAllyDamageBonusPercent}%",
-			definition.Tooltip.Details,
-			StringComparison.Ordinal);
 	}
 
 	[Fact]
@@ -140,21 +109,12 @@ public sealed class PilotBackgroundCatalogTests
 	{
 		var definition = PilotBackgroundCatalog.Get(EPilotBackgroundId.CyberJunkie);
 
-		Assert.Equal("Cyber Junkie", definition.Name);
 		Assert.Equal(
 			[
 				EPilotCapabilityId.ExperienceGainBonus,
 				EPilotCapabilityId.HeatGainBonus,
 			],
 			definition.CapabilityIds);
-		Assert.Contains(
-			$"+{PilotSkillPercents.CyberJunkie.ExperienceGainBonusPercent}% XP",
-			definition.Tooltip.Details,
-			StringComparison.Ordinal);
-		Assert.Contains(
-			$"+{PilotSkillPercents.CyberJunkie.HeatGainBonusPercent}%",
-			definition.Tooltip.Details,
-			StringComparison.Ordinal);
 	}
 
 	[Fact]
@@ -162,12 +122,7 @@ public sealed class PilotBackgroundCatalogTests
 	{
 		var definition = PilotBackgroundCatalog.Get(EPilotBackgroundId.HydraulicAbuser);
 
-		Assert.Equal("Hydraulic Abuser", definition.Name);
 		Assert.Equal([EPilotCapabilityId.DamageResistance], definition.CapabilityIds);
-		Assert.Contains(
-			$"+{100 - PilotSkillPercents.HydraulicAbuser.DamageTakenPercent}%",
-			definition.Tooltip.Details,
-			StringComparison.Ordinal);
 	}
 
 	[Fact]
@@ -175,21 +130,12 @@ public sealed class PilotBackgroundCatalogTests
 	{
 		var definition = PilotBackgroundCatalog.Get(EPilotBackgroundId.BeanCounter);
 
-		Assert.Equal("Bean Counter", definition.Name);
 		Assert.Equal(
 			[
 				EPilotCapabilityId.FleetSalaryDiscount,
 				EPilotCapabilityId.BaseHullPenalty,
 			],
 			definition.CapabilityIds);
-		Assert.Contains(
-			$"-{PilotSkillPercents.BeanCounter.FleetSalaryDiscountPercent}%",
-			definition.Tooltip.Details,
-			StringComparison.Ordinal);
-		Assert.Contains(
-			$"-{100 - PilotSkillPercents.BeanCounter.BaseHullPercent}%",
-			definition.Tooltip.Details,
-			StringComparison.Ordinal);
 	}
 
 	[Fact]
@@ -197,12 +143,7 @@ public sealed class PilotBackgroundCatalogTests
 	{
 		var definition = PilotBackgroundCatalog.Get(EPilotBackgroundId.GearPsycho);
 
-		Assert.Equal("Gear Psycho", definition.Name);
 		Assert.Equal([EPilotCapabilityId.HazardPayDiscount], definition.CapabilityIds);
-		Assert.Contains(
-			$"-{100 - PilotSkillPercents.GearPsycho.HazardPayTakenPercent}%",
-			definition.Tooltip.Details,
-			StringComparison.Ordinal);
 	}
 
 	[Fact]

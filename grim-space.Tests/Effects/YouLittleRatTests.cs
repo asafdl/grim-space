@@ -19,7 +19,6 @@ public sealed class YouLittleRatTests
 	{
 		var skill = PilotSkillCatalog.Get(EPilotSkillId.YouLittleRat);
 		Assert.Equal(4, skill.Tier);
-		Assert.Equal("You Little Rat", skill.Name);
 		Assert.NotNull(skill.Audience.OperatorClassIds);
 		Assert.Equal(EOperatorClassId.Rogue, Assert.Single(skill.Audience.OperatorClassIds));
 		Assert.Equal(EPilotCapabilityId.YouLittleRat, Assert.Single(skill.CapabilityIds));

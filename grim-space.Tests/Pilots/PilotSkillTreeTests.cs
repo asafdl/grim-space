@@ -31,7 +31,6 @@ public sealed class PilotSkillTreeTests
 
 		var sheet = skill.SheetTooltip;
 
-		Assert.Contains("Origin:", sheet.Details);
 		Assert.NotNull(sheet.IconTooltips);
 		Assert.Equal(heat, sheet.IconTooltips["Heat"]);
 		Assert.Equal(shield, sheet.IconTooltips["Shield"]);

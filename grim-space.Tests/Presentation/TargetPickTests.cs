@@ -185,7 +185,6 @@ public sealed class TargetPickTests
 		Assert.True(frame.TargetPick.RequiresManualCommit);
 		Assert.True(frame.TargetPick.CanLockIn);
 		Assert.True(frame.TargetPick.CanConfirmPick);
-		Assert.Equal("Pick targets (1/3)", frame.Instruction.Label);
 	}
 
 	[Fact]

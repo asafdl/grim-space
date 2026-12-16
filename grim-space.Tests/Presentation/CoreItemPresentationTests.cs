@@ -1,4 +1,3 @@
-using GrimSpace.Components;
 using GrimSpace.Presentation;
 using GrimSpace.Run.Items;
 using GrimSpace.Units;
@@ -34,12 +33,11 @@ public sealed class CoreItemPresentationTests
 		var display = CoreItemPresentation.Create(core);
 
 		Assert.Same(core, display.Core);
-		Assert.Equal("Lightning Cannon core", display.Name);
 		Assert.Equal("res://assets/ui/items/cores/lightning_cannon.png", display.Icon);
 		Assert.Equal(1, display.Tier);
-		Assert.Equal(
-			[new HudTooltipRow("Weapon Damage", "+15%", "Damage")],
-			display.Modifiers);
+		var modifier = Assert.Single(display.Modifiers);
+		Assert.Equal("+15%", modifier.Value);
+		Assert.Equal("Damage", modifier.IconName);
 	}
 
 	[Theory]

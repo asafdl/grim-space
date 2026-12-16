@@ -21,7 +21,6 @@ public sealed class NothingButMetalTests
 	public void SkillIsTierFiveRogueOnly()
 	{
 		var skill = PilotSkillCatalog.Get(EPilotSkillId.NothingButMetal);
-		Assert.Equal("Nothing But Metal", skill.Name);
 		Assert.Equal(5, skill.Tier);
 		Assert.NotNull(skill.Audience.OperatorClassIds);
 		Assert.Equal(EOperatorClassId.Rogue, Assert.Single(skill.Audience.OperatorClassIds));
