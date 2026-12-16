@@ -83,6 +83,8 @@ public sealed class StarterContractTests(StarMapFixture maps)
 
 		var contract = Assert.Single(map.ContractRegistry.Pending);
 		var hunt = Assert.IsType<HuntObjective>(contract.Objective);
-		Assert.Equal(TutorialBeatContracts.BeatAHuntMembers, Assert.Single(hunt.SpawnGroups).Spawn.Members);
+		var spawn = Assert.Single(hunt.SpawnGroups).Spawn;
+		Assert.Equal(TutorialBeatContracts.BeatAHuntMembers, spawn.Members);
+		Assert.Equal(TutorialBeatContracts.BeatAHuntAggressionRating, spawn.AggressionRatingOverride);
 	}
 }

@@ -14,6 +14,7 @@ namespace GrimSpace.Tutorials;
 public static class TutorialBeatContracts
 {
 	internal const int BeatAHuntRewardCredits = 100;
+	internal const int BeatAHuntAggressionRating = 10;
 	internal const int BeatBDeliveryRewardCredits = 75;
 	internal static readonly (GrimSpace.Units.Enums.EType Chassis, GrimSpace.Units.Enums.EShipGearTier GearTier)[]
 		BeatAHuntMembers =
@@ -43,14 +44,14 @@ public static class TutorialBeatContracts
 		var contractId = BeatAContractId(map.Seed);
 		var plan = map.Blueprint.SupplyPlan;
 		var areaArgs = new AreaPickerArgs(plan.OperationalPoiIds, DeterministicPickMix: map.Seed);
-		var objective = ContractFactory.CreateHuntObjective(
+		var objective = WithBeatAAggression(ContractFactory.CreateHuntObjective(
 			map,
 			contractId,
 			areaArgs,
 			EDangerLevel.VeryLow,
 			FleetType.PirateFleet,
 			EFaction.Pirates,
-			BeatAHuntMembers);
+			BeatAHuntMembers));
 		var contract = new Contract(
 			contractId,
 			objective,
@@ -235,6 +236,17 @@ public static class TutorialBeatContracts
 		var group = hunt.SpawnGroups[0];
 		return $"{beatAContractId}.{group.GroupId}.0";
 	}
+
+	private static HuntObjective WithBeatAAggression(HuntObjective objective) =>
+		objective with
+		{
+			SpawnGroups = objective.SpawnGroups
+				.Select(group => group with
+				{
+					Spawn = group.Spawn with { AggressionRatingOverride = BeatAHuntAggressionRating },
+				})
+				.ToArray(),
+		};
 
 	private static string BeatAContractId(int mapSeed) => $"tutorial-beat-a-hunt-{mapSeed}";
 
