@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/posters/memory-wipe.png" id="1_art"]
+[ext_resource type="Material" path="res://assets/shaders/poster_display.tres" id="2_display"]
+
+[node name="PosterDisplayPreview" type="Node2D"]
+
+[node name="Backdrop" type="ColorRect" parent="."]
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(0.033, 0.058, 0.078, 1)
+
+[node name="Neon" type="Sprite2D" parent="."]
+material = ExtResource("2_display")
+position = Vector2(340, 560)
+scale = Vector2(0.56, 0.56)
+texture = ExtResource("1_art")
+instance_shader_parameters/finish = 0
+
+[node name="Label" type="Label" parent="Neon"]
+offset_left = -500.0
+offset_top = -760.0
+offset_right = 500.0
+theme_override_font_sizes/font_size = 56
+text = "NEON"
+horizontal_alignment = 1
+
+[node name="Screen" type="Sprite2D" parent="."]
+material = ExtResource("2_display")
+position = Vector2(960, 560)
+scale = Vector2(0.56, 0.56)
+texture = ExtResource("1_art")
+instance_shader_parameters/finish = 1
+
+[node name="Label" type="Label" parent="Screen"]
+offset_left = -500.0
+offset_top = -760.0
+offset_right = 500.0
+theme_override_font_sizes/font_size = 56
+text = "SCREEN"
+horizontal_alignment = 1
+
+[node name="LED" type="Sprite2D" parent="."]
+material = ExtResource("2_display")
+position = Vector2(1580, 560)
+scale = Vector2(0.56, 0.56)
+texture = ExtResource("1_art")
+instance_shader_parameters/finish = 2
+
+[node name="Label" type="Label" parent="LED"]
+offset_left = -500.0
+offset_top = -760.0
+offset_right = 500.0
+theme_override_font_sizes/font_size = 56
+text = "LED"
+horizontal_alignment = 1

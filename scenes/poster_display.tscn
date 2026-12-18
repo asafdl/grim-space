@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/presentation/PosterDisplay.cs" id="1_script"]
+[ext_resource type="ShaderMaterial" path="res://assets/shaders/poster_display.tres" id="2_display"]
+[ext_resource type="Texture2D" path="res://assets/posters/memory-wipe.png" id="3_art"]
+
+[node name="PosterDisplay" type="Polygon2D"]
+material = ExtResource("2_display")
+texture = ExtResource("3_art")
+polygon = PackedVector2Array(-150, -180, 150, -180, 150, 180, -150, 180)
+script = ExtResource("1_script")

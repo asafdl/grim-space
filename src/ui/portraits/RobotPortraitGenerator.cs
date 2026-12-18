@@ -6,8 +6,18 @@ public sealed record RobotPortraitColors(
 public sealed record GeneratedRobotPortrait(
 	RobotPortraitParts Parts, RobotPortraitColors Colors, RobotPortraitBody Body);
 
+public readonly record struct RobotSurfaceWear(int OffsetX, int OffsetY, int Cut, int Chips, int Scratches);
+
 public static class RobotPortraitGenerator
 {
+	public static RobotSurfaceWear GenerateSurfaceWear(int seed)
+	{
+		// Keep wear independent of the part and palette rolls.
+		var random = new Random(seed);
+		return new(random.Next(4096), random.Next(4096),
+			random.Next(30, 56), random.Next(75, 101), random.Next(60, 91));
+	}
+
 	private static readonly float[] BodyWidths = [RobotPortraitBody.ThinWidth, 1f, RobotPortraitBody.WideWidth];
 	private static readonly float[] BodyHeights = [RobotPortraitBody.ShortHeight, 1f, RobotPortraitBody.TallHeight];
 	private static readonly (string Name, RobotPortraitColors Colors)[] ColorPalettes =

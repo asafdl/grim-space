@@ -1,6 +1,6 @@
 namespace GrimSpace.Ui.Portraits;
 
-public enum RobotEyes { Tired, Friendly, Suspicious, Angry, Clinical, Patchwork, Smug, Hateful, Strange }
+public enum RobotEyes { Tired, Friendly, Suspicious, Angry, Clinical, Patchwork, Smug, Hateful, Strange, Pleased }
 public enum RobotMouth { Tired, Friendly, Suspicious, Angry, Clinical, Patchwork, Smug, Hateful, Strange }
 public enum RobotScreen { Chamfered, Round, Triangle, Coffin, Egg, Skewed }
 public enum RobotEars { Radiators, Speakers, Fins, HearingCups, Salvaged }

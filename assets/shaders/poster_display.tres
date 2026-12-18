@@ -1,0 +1,6 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/poster_display.gdshader" id="1_display"]
+
+[resource]
+shader = ExtResource("1_display")

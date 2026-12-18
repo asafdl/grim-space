@@ -47,6 +47,7 @@ public sealed partial class PilotPortrait : TextureRect
 		_robot.Parts = avatar.Parts;
 		_robot.Palette = RobotPortraitPalette.FromColors(avatar.Colors);
 		_robot.Body = avatar.Body;
+		_robot.ApplySurfaceWear(RobotPortraitGenerator.GenerateSurfaceWear(PilotPortraitId.SeedFor(portraitId)));
 		_portraitId = portraitId;
 		_viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
 	}

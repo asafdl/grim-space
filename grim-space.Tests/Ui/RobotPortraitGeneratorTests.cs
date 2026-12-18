@@ -4,6 +4,22 @@ namespace GrimSpace.Tests.Ui;
 
 public sealed class RobotPortraitGeneratorTests
 {
+	[Fact]
+	public void SurfaceWearIsRepeatableAndVariesWithinThePreviewBands()
+	{
+		var samples = Enumerable.Range(0, 256).Select(RobotPortraitGenerator.GenerateSurfaceWear).ToArray();
+		for (var seed = 0; seed < samples.Length; seed++)
+		{
+			var wear = samples[seed];
+			Assert.Equal(wear, RobotPortraitGenerator.GenerateSurfaceWear(seed));
+			Assert.InRange(wear.Cut, 30, 55);
+			Assert.InRange(wear.Chips, 75, 100);
+			Assert.InRange(wear.Scratches, 60, 90);
+		}
+		Assert.Contains(samples, wear => wear.Cut != samples[0].Cut && wear.Chips != samples[0].Chips
+			&& wear.Scratches != samples[0].Scratches && wear.OffsetX != samples[0].OffsetX);
+	}
+
 	[Theory]
 	[InlineData(.7f)]
 	[InlineData(1f)]
@@ -65,7 +81,8 @@ public sealed class RobotPortraitGeneratorTests
 				Enum.IsDefined(p.Cracks) && Enum.IsDefined(p.Tape) && Enum.IsDefined(p.Rust));
 			Assert.Contains(RobotPortraitGenerator.Palettes, palette => palette.Colors == avatar.Colors);
 		}
-		Assert.Equal(81, avatars.Select(a => (a.Parts.Eyes, a.Parts.Mouth)).Distinct().Count());
+		var combinations = Enum.GetValues<RobotEyes>().Length * Enum.GetValues<RobotMouth>().Length;
+		Assert.Equal(combinations, avatars.Select(a => (a.Parts.Eyes, a.Parts.Mouth)).Distinct().Count());
 		Assert.Equal(1000, avatars.Distinct().Count());
 		Assert.All(avatars, a =>
 		{

@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://du6k4yxkydk78" path="res://assets/robots/08-grimdark-hard-edges.png" id="5_operator"]
 [ext_resource type="PackedScene" path="res://scenes/strategic_hud.tscn" id="6_strategic_hud"]
 [ext_resource type="Texture2D" uid="uid://btc4a5pfpwm2b" path="res://assets/robots/industrial-sci-fi-drone-06.png" id="7_recharge"]
+[ext_resource type="PackedScene" path="res://scenes/contact_shadow.tscn" id="11_shadow"]
 
 [node name="Travel" type="Control" unique_id=2102728578]
 layout_mode = 3
@@ -52,6 +53,34 @@ texture_normal = ExtResource("5_operator")
 ignore_texture_size = true
 stretch_mode = 5
 script = ExtResource("3_operator")
+
+[node name="ContactShadow" type="Node2D" parent="Scene/WeirdDude"]
+show_behind_parent = true
+
+[node name="Body" parent="Scene/WeirdDude/ContactShadow" instance=ExtResource("11_shadow")]
+self_modulate = Color(1, 1, 1, 0.63)
+position = Vector2(158.98769, 403.66113)
+scale = Vector2(5.643801, 1.8089106)
+
+[node name="LeftFoot" parent="Scene/WeirdDude/ContactShadow" instance=ExtResource("11_shadow")]
+self_modulate = Color(1, 1, 1, 0.8)
+position = Vector2(119.6258, 420.32504)
+scale = Vector2(3.9796032, 0.79592065)
+
+[node name="LeftCore" parent="Scene/WeirdDude/ContactShadow" instance=ExtResource("11_shadow")]
+self_modulate = Color(1, 1, 1, 0.94)
+position = Vector2(119.6258, 420.32504)
+scale = Vector2(2.5324748, 0.3256039)
+
+[node name="RightFoot" parent="Scene/WeirdDude/ContactShadow" instance=ExtResource("11_shadow")]
+self_modulate = Color(1, 1, 1, 0.8)
+position = Vector2(207.61121, 374.4993)
+scale = Vector2(3.3428667, 0.79592065)
+
+[node name="RightCore" parent="Scene/WeirdDude/ContactShadow" instance=ExtResource("11_shadow")]
+self_modulate = Color(1, 1, 1, 0.94)
+position = Vector2(207.61121, 374.4993)
+scale = Vector2(2.1272788, 0.3256039)
 
 [node name="HealingStation" type="TextureButton" parent="Scene" unique_id=1565279234]
 layout_mode = 0

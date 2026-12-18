@@ -1,6 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <defs>
+    <clipPath id="glass">
+      <path d="M122 40H198L231 74 217 204 189 233H131L103 204 89 74Z" transform="matrix(.9545 0 0 .83 7.28 23.46)" />
+    </clipPath>
+  </defs>
   <path d="M122 40H198L231 74 217 204 189 233H131L103 204 89 74Z" transform="matrix(.9545 0 0 .83 7.28 23.46)" fill="#404040" />
-  <g fill="#bcbcbc">
+  <g fill="#bcbcbc" clip-path="url(#glass)">
+    <rect x="64" y="56" width="6" height="6" />
+    <rect x="72" y="56" width="6" height="6" />
+    <rect x="80" y="56" width="6" height="6" />
+    <rect x="88" y="56" width="6" height="6" />
+    <rect x="96" y="56" width="6" height="6" />
+    <rect x="104" y="56" width="6" height="6" />
+    <rect x="112" y="56" width="6" height="6" />
+    <rect x="120" y="56" width="6" height="6" />
+    <rect x="128" y="56" width="6" height="6" />
+    <rect x="136" y="56" width="6" height="6" />
+    <rect x="144" y="56" width="6" height="6" />
+    <rect x="152" y="56" width="6" height="6" />
+    <rect x="160" y="56" width="6" height="6" />
+    <rect x="168" y="56" width="6" height="6" />
+    <rect x="176" y="56" width="6" height="6" />
+    <rect x="184" y="56" width="6" height="6" />
+    <rect x="192" y="56" width="6" height="6" />
+    <rect x="200" y="56" width="6" height="6" />
+    <rect x="208" y="56" width="6" height="6" />
+    <rect x="216" y="56" width="6" height="6" />
+    <rect x="224" y="56" width="6" height="6" />
+    <rect x="232" y="56" width="6" height="6" />
+    <rect x="240" y="56" width="6" height="6" />
+    <rect x="248" y="56" width="6" height="6" />
+    <rect x="64" y="64" width="6" height="6" />
+    <rect x="72" y="64" width="6" height="6" />
+    <rect x="80" y="64" width="6" height="6" />
+    <rect x="88" y="64" width="6" height="6" />
+    <rect x="96" y="64" width="6" height="6" />
+    <rect x="104" y="64" width="6" height="6" />
+    <rect x="112" y="64" width="6" height="6" />
     <rect x="120" y="64" width="6" height="6" />
     <rect x="128" y="64" width="6" height="6" />
     <rect x="136" y="64" width="6" height="6" />
@@ -11,6 +47,19 @@
     <rect x="176" y="64" width="6" height="6" />
     <rect x="184" y="64" width="6" height="6" />
     <rect x="192" y="64" width="6" height="6" />
+    <rect x="200" y="64" width="6" height="6" />
+    <rect x="208" y="64" width="6" height="6" />
+    <rect x="216" y="64" width="6" height="6" />
+    <rect x="224" y="64" width="6" height="6" />
+    <rect x="232" y="64" width="6" height="6" />
+    <rect x="240" y="64" width="6" height="6" />
+    <rect x="248" y="64" width="6" height="6" />
+    <rect x="64" y="72" width="6" height="6" />
+    <rect x="72" y="72" width="6" height="6" />
+    <rect x="80" y="72" width="6" height="6" />
+    <rect x="88" y="72" width="6" height="6" />
+    <rect x="96" y="72" width="6" height="6" />
+    <rect x="104" y="72" width="6" height="6" />
     <rect x="112" y="72" width="6" height="6" />
     <rect x="120" y="72" width="6" height="6" />
     <rect x="128" y="72" width="6" height="6" />
@@ -23,6 +72,17 @@
     <rect x="184" y="72" width="6" height="6" />
     <rect x="192" y="72" width="6" height="6" />
     <rect x="200" y="72" width="6" height="6" />
+    <rect x="208" y="72" width="6" height="6" />
+    <rect x="216" y="72" width="6" height="6" />
+    <rect x="224" y="72" width="6" height="6" />
+    <rect x="232" y="72" width="6" height="6" />
+    <rect x="240" y="72" width="6" height="6" />
+    <rect x="248" y="72" width="6" height="6" />
+    <rect x="64" y="80" width="6" height="6" />
+    <rect x="72" y="80" width="6" height="6" />
+    <rect x="80" y="80" width="6" height="6" />
+    <rect x="88" y="80" width="6" height="6" />
+    <rect x="96" y="80" width="6" height="6" />
     <rect x="104" y="80" width="6" height="6" />
     <rect x="112" y="80" width="6" height="6" />
     <rect x="120" y="80" width="6" height="6" />
@@ -38,6 +98,14 @@
     <rect x="200" y="80" width="6" height="6" />
     <rect x="208" y="80" width="6" height="6" />
     <rect x="216" y="80" width="6" height="6" />
+    <rect x="224" y="80" width="6" height="6" />
+    <rect x="232" y="80" width="6" height="6" />
+    <rect x="240" y="80" width="6" height="6" />
+    <rect x="248" y="80" width="6" height="6" />
+    <rect x="64" y="88" width="6" height="6" />
+    <rect x="72" y="88" width="6" height="6" />
+    <rect x="80" y="88" width="6" height="6" />
+    <rect x="88" y="88" width="6" height="6" />
     <rect x="96" y="88" width="6" height="6" />
     <rect x="104" y="88" width="6" height="6" />
     <rect x="112" y="88" width="6" height="6" />
@@ -54,6 +122,14 @@
     <rect x="200" y="88" width="6" height="6" />
     <rect x="208" y="88" width="6" height="6" />
     <rect x="216" y="88" width="6" height="6" />
+    <rect x="224" y="88" width="6" height="6" />
+    <rect x="232" y="88" width="6" height="6" />
+    <rect x="240" y="88" width="6" height="6" />
+    <rect x="248" y="88" width="6" height="6" />
+    <rect x="64" y="96" width="6" height="6" />
+    <rect x="72" y="96" width="6" height="6" />
+    <rect x="80" y="96" width="6" height="6" />
+    <rect x="88" y="96" width="6" height="6" />
     <rect x="96" y="96" width="6" height="6" />
     <rect x="104" y="96" width="6" height="6" />
     <rect x="112" y="96" width="6" height="6" />
@@ -70,6 +146,14 @@
     <rect x="200" y="96" width="6" height="6" />
     <rect x="208" y="96" width="6" height="6" />
     <rect x="216" y="96" width="6" height="6" />
+    <rect x="224" y="96" width="6" height="6" />
+    <rect x="232" y="96" width="6" height="6" />
+    <rect x="240" y="96" width="6" height="6" />
+    <rect x="248" y="96" width="6" height="6" />
+    <rect x="64" y="104" width="6" height="6" />
+    <rect x="72" y="104" width="6" height="6" />
+    <rect x="80" y="104" width="6" height="6" />
+    <rect x="88" y="104" width="6" height="6" />
     <rect x="96" y="104" width="6" height="6" />
     <rect x="104" y="104" width="6" height="6" />
     <rect x="112" y="104" width="6" height="6" />
@@ -86,6 +170,15 @@
     <rect x="200" y="104" width="6" height="6" />
     <rect x="208" y="104" width="6" height="6" />
     <rect x="216" y="104" width="6" height="6" />
+    <rect x="224" y="104" width="6" height="6" />
+    <rect x="232" y="104" width="6" height="6" />
+    <rect x="240" y="104" width="6" height="6" />
+    <rect x="248" y="104" width="6" height="6" />
+    <rect x="64" y="112" width="6" height="6" />
+    <rect x="72" y="112" width="6" height="6" />
+    <rect x="80" y="112" width="6" height="6" />
+    <rect x="88" y="112" width="6" height="6" />
+    <rect x="96" y="112" width="6" height="6" />
     <rect x="104" y="112" width="6" height="6" />
     <rect x="112" y="112" width="6" height="6" />
     <rect x="120" y="112" width="6" height="6" />
@@ -101,6 +194,15 @@
     <rect x="200" y="112" width="6" height="6" />
     <rect x="208" y="112" width="6" height="6" />
     <rect x="216" y="112" width="6" height="6" />
+    <rect x="224" y="112" width="6" height="6" />
+    <rect x="232" y="112" width="6" height="6" />
+    <rect x="240" y="112" width="6" height="6" />
+    <rect x="248" y="112" width="6" height="6" />
+    <rect x="64" y="120" width="6" height="6" />
+    <rect x="72" y="120" width="6" height="6" />
+    <rect x="80" y="120" width="6" height="6" />
+    <rect x="88" y="120" width="6" height="6" />
+    <rect x="96" y="120" width="6" height="6" />
     <rect x="104" y="120" width="6" height="6" />
     <rect x="112" y="120" width="6" height="6" />
     <rect x="120" y="120" width="6" height="6" />
@@ -116,6 +218,15 @@
     <rect x="200" y="120" width="6" height="6" />
     <rect x="208" y="120" width="6" height="6" />
     <rect x="216" y="120" width="6" height="6" />
+    <rect x="224" y="120" width="6" height="6" />
+    <rect x="232" y="120" width="6" height="6" />
+    <rect x="240" y="120" width="6" height="6" />
+    <rect x="248" y="120" width="6" height="6" />
+    <rect x="64" y="128" width="6" height="6" />
+    <rect x="72" y="128" width="6" height="6" />
+    <rect x="80" y="128" width="6" height="6" />
+    <rect x="88" y="128" width="6" height="6" />
+    <rect x="96" y="128" width="6" height="6" />
     <rect x="104" y="128" width="6" height="6" />
     <rect x="112" y="128" width="6" height="6" />
     <rect x="120" y="128" width="6" height="6" />
@@ -130,6 +241,16 @@
     <rect x="192" y="128" width="6" height="6" />
     <rect x="200" y="128" width="6" height="6" />
     <rect x="208" y="128" width="6" height="6" />
+    <rect x="216" y="128" width="6" height="6" />
+    <rect x="224" y="128" width="6" height="6" />
+    <rect x="232" y="128" width="6" height="6" />
+    <rect x="240" y="128" width="6" height="6" />
+    <rect x="248" y="128" width="6" height="6" />
+    <rect x="64" y="136" width="6" height="6" />
+    <rect x="72" y="136" width="6" height="6" />
+    <rect x="80" y="136" width="6" height="6" />
+    <rect x="88" y="136" width="6" height="6" />
+    <rect x="96" y="136" width="6" height="6" />
     <rect x="104" y="136" width="6" height="6" />
     <rect x="112" y="136" width="6" height="6" />
     <rect x="120" y="136" width="6" height="6" />
@@ -144,6 +265,16 @@
     <rect x="192" y="136" width="6" height="6" />
     <rect x="200" y="136" width="6" height="6" />
     <rect x="208" y="136" width="6" height="6" />
+    <rect x="216" y="136" width="6" height="6" />
+    <rect x="224" y="136" width="6" height="6" />
+    <rect x="232" y="136" width="6" height="6" />
+    <rect x="240" y="136" width="6" height="6" />
+    <rect x="248" y="136" width="6" height="6" />
+    <rect x="64" y="144" width="6" height="6" />
+    <rect x="72" y="144" width="6" height="6" />
+    <rect x="80" y="144" width="6" height="6" />
+    <rect x="88" y="144" width="6" height="6" />
+    <rect x="96" y="144" width="6" height="6" />
     <rect x="104" y="144" width="6" height="6" />
     <rect x="112" y="144" width="6" height="6" />
     <rect x="120" y="144" width="6" height="6" />
@@ -158,6 +289,16 @@
     <rect x="192" y="144" width="6" height="6" />
     <rect x="200" y="144" width="6" height="6" />
     <rect x="208" y="144" width="6" height="6" />
+    <rect x="216" y="144" width="6" height="6" />
+    <rect x="224" y="144" width="6" height="6" />
+    <rect x="232" y="144" width="6" height="6" />
+    <rect x="240" y="144" width="6" height="6" />
+    <rect x="248" y="144" width="6" height="6" />
+    <rect x="64" y="152" width="6" height="6" />
+    <rect x="72" y="152" width="6" height="6" />
+    <rect x="80" y="152" width="6" height="6" />
+    <rect x="88" y="152" width="6" height="6" />
+    <rect x="96" y="152" width="6" height="6" />
     <rect x="104" y="152" width="6" height="6" />
     <rect x="112" y="152" width="6" height="6" />
     <rect x="120" y="152" width="6" height="6" />
@@ -172,6 +313,16 @@
     <rect x="192" y="152" width="6" height="6" />
     <rect x="200" y="152" width="6" height="6" />
     <rect x="208" y="152" width="6" height="6" />
+    <rect x="216" y="152" width="6" height="6" />
+    <rect x="224" y="152" width="6" height="6" />
+    <rect x="232" y="152" width="6" height="6" />
+    <rect x="240" y="152" width="6" height="6" />
+    <rect x="248" y="152" width="6" height="6" />
+    <rect x="64" y="160" width="6" height="6" />
+    <rect x="72" y="160" width="6" height="6" />
+    <rect x="80" y="160" width="6" height="6" />
+    <rect x="88" y="160" width="6" height="6" />
+    <rect x="96" y="160" width="6" height="6" />
     <rect x="104" y="160" width="6" height="6" />
     <rect x="112" y="160" width="6" height="6" />
     <rect x="120" y="160" width="6" height="6" />
@@ -186,6 +337,16 @@
     <rect x="192" y="160" width="6" height="6" />
     <rect x="200" y="160" width="6" height="6" />
     <rect x="208" y="160" width="6" height="6" />
+    <rect x="216" y="160" width="6" height="6" />
+    <rect x="224" y="160" width="6" height="6" />
+    <rect x="232" y="160" width="6" height="6" />
+    <rect x="240" y="160" width="6" height="6" />
+    <rect x="248" y="160" width="6" height="6" />
+    <rect x="64" y="168" width="6" height="6" />
+    <rect x="72" y="168" width="6" height="6" />
+    <rect x="80" y="168" width="6" height="6" />
+    <rect x="88" y="168" width="6" height="6" />
+    <rect x="96" y="168" width="6" height="6" />
     <rect x="104" y="168" width="6" height="6" />
     <rect x="112" y="168" width="6" height="6" />
     <rect x="120" y="168" width="6" height="6" />
@@ -200,6 +361,17 @@
     <rect x="192" y="168" width="6" height="6" />
     <rect x="200" y="168" width="6" height="6" />
     <rect x="208" y="168" width="6" height="6" />
+    <rect x="216" y="168" width="6" height="6" />
+    <rect x="224" y="168" width="6" height="6" />
+    <rect x="232" y="168" width="6" height="6" />
+    <rect x="240" y="168" width="6" height="6" />
+    <rect x="248" y="168" width="6" height="6" />
+    <rect x="64" y="176" width="6" height="6" />
+    <rect x="72" y="176" width="6" height="6" />
+    <rect x="80" y="176" width="6" height="6" />
+    <rect x="88" y="176" width="6" height="6" />
+    <rect x="96" y="176" width="6" height="6" />
+    <rect x="104" y="176" width="6" height="6" />
     <rect x="112" y="176" width="6" height="6" />
     <rect x="120" y="176" width="6" height="6" />
     <rect x="128" y="176" width="6" height="6" />
@@ -213,6 +385,17 @@
     <rect x="192" y="176" width="6" height="6" />
     <rect x="200" y="176" width="6" height="6" />
     <rect x="208" y="176" width="6" height="6" />
+    <rect x="216" y="176" width="6" height="6" />
+    <rect x="224" y="176" width="6" height="6" />
+    <rect x="232" y="176" width="6" height="6" />
+    <rect x="240" y="176" width="6" height="6" />
+    <rect x="248" y="176" width="6" height="6" />
+    <rect x="64" y="184" width="6" height="6" />
+    <rect x="72" y="184" width="6" height="6" />
+    <rect x="80" y="184" width="6" height="6" />
+    <rect x="88" y="184" width="6" height="6" />
+    <rect x="96" y="184" width="6" height="6" />
+    <rect x="104" y="184" width="6" height="6" />
     <rect x="112" y="184" width="6" height="6" />
     <rect x="120" y="184" width="6" height="6" />
     <rect x="128" y="184" width="6" height="6" />
@@ -226,6 +409,17 @@
     <rect x="192" y="184" width="6" height="6" />
     <rect x="200" y="184" width="6" height="6" />
     <rect x="208" y="184" width="6" height="6" />
+    <rect x="216" y="184" width="6" height="6" />
+    <rect x="224" y="184" width="6" height="6" />
+    <rect x="232" y="184" width="6" height="6" />
+    <rect x="240" y="184" width="6" height="6" />
+    <rect x="248" y="184" width="6" height="6" />
+    <rect x="64" y="192" width="6" height="6" />
+    <rect x="72" y="192" width="6" height="6" />
+    <rect x="80" y="192" width="6" height="6" />
+    <rect x="88" y="192" width="6" height="6" />
+    <rect x="96" y="192" width="6" height="6" />
+    <rect x="104" y="192" width="6" height="6" />
     <rect x="112" y="192" width="6" height="6" />
     <rect x="120" y="192" width="6" height="6" />
     <rect x="128" y="192" width="6" height="6" />
@@ -238,6 +432,20 @@
     <rect x="184" y="192" width="6" height="6" />
     <rect x="192" y="192" width="6" height="6" />
     <rect x="200" y="192" width="6" height="6" />
+    <rect x="208" y="192" width="6" height="6" />
+    <rect x="216" y="192" width="6" height="6" />
+    <rect x="224" y="192" width="6" height="6" />
+    <rect x="232" y="192" width="6" height="6" />
+    <rect x="240" y="192" width="6" height="6" />
+    <rect x="248" y="192" width="6" height="6" />
+    <rect x="64" y="200" width="6" height="6" />
+    <rect x="72" y="200" width="6" height="6" />
+    <rect x="80" y="200" width="6" height="6" />
+    <rect x="88" y="200" width="6" height="6" />
+    <rect x="96" y="200" width="6" height="6" />
+    <rect x="104" y="200" width="6" height="6" />
+    <rect x="112" y="200" width="6" height="6" />
+    <rect x="120" y="200" width="6" height="6" />
     <rect x="128" y="200" width="6" height="6" />
     <rect x="136" y="200" width="6" height="6" />
     <rect x="144" y="200" width="6" height="6" />
@@ -247,6 +455,22 @@
     <rect x="176" y="200" width="6" height="6" />
     <rect x="184" y="200" width="6" height="6" />
     <rect x="192" y="200" width="6" height="6" />
+    <rect x="200" y="200" width="6" height="6" />
+    <rect x="208" y="200" width="6" height="6" />
+    <rect x="216" y="200" width="6" height="6" />
+    <rect x="224" y="200" width="6" height="6" />
+    <rect x="232" y="200" width="6" height="6" />
+    <rect x="240" y="200" width="6" height="6" />
+    <rect x="248" y="200" width="6" height="6" />
+    <rect x="64" y="208" width="6" height="6" />
+    <rect x="72" y="208" width="6" height="6" />
+    <rect x="80" y="208" width="6" height="6" />
+    <rect x="88" y="208" width="6" height="6" />
+    <rect x="96" y="208" width="6" height="6" />
+    <rect x="104" y="208" width="6" height="6" />
+    <rect x="112" y="208" width="6" height="6" />
+    <rect x="120" y="208" width="6" height="6" />
+    <rect x="128" y="208" width="6" height="6" />
     <rect x="136" y="208" width="6" height="6" />
     <rect x="144" y="208" width="6" height="6" />
     <rect x="152" y="208" width="6" height="6" />
@@ -254,5 +478,37 @@
     <rect x="168" y="208" width="6" height="6" />
     <rect x="176" y="208" width="6" height="6" />
     <rect x="184" y="208" width="6" height="6" />
+    <rect x="192" y="208" width="6" height="6" />
+    <rect x="200" y="208" width="6" height="6" />
+    <rect x="208" y="208" width="6" height="6" />
+    <rect x="216" y="208" width="6" height="6" />
+    <rect x="224" y="208" width="6" height="6" />
+    <rect x="232" y="208" width="6" height="6" />
+    <rect x="240" y="208" width="6" height="6" />
+    <rect x="248" y="208" width="6" height="6" />
+    <rect x="64" y="216" width="6" height="6" />
+    <rect x="72" y="216" width="6" height="6" />
+    <rect x="80" y="216" width="6" height="6" />
+    <rect x="88" y="216" width="6" height="6" />
+    <rect x="96" y="216" width="6" height="6" />
+    <rect x="104" y="216" width="6" height="6" />
+    <rect x="112" y="216" width="6" height="6" />
+    <rect x="120" y="216" width="6" height="6" />
+    <rect x="128" y="216" width="6" height="6" />
+    <rect x="136" y="216" width="6" height="6" />
+    <rect x="144" y="216" width="6" height="6" />
+    <rect x="152" y="216" width="6" height="6" />
+    <rect x="160" y="216" width="6" height="6" />
+    <rect x="168" y="216" width="6" height="6" />
+    <rect x="176" y="216" width="6" height="6" />
+    <rect x="184" y="216" width="6" height="6" />
+    <rect x="192" y="216" width="6" height="6" />
+    <rect x="200" y="216" width="6" height="6" />
+    <rect x="208" y="216" width="6" height="6" />
+    <rect x="216" y="216" width="6" height="6" />
+    <rect x="224" y="216" width="6" height="6" />
+    <rect x="232" y="216" width="6" height="6" />
+    <rect x="240" y="216" width="6" height="6" />
+    <rect x="248" y="216" width="6" height="6" />
   </g>
 </svg>

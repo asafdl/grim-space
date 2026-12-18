@@ -7,6 +7,67 @@
 [ext_resource type="Texture2D" uid="uid://d37gfhgpgb7su" path="res://assets/robots/03-grimdark-hard-edges.png" id="5_operator"]
 [ext_resource type="PackedScene" path="res://scenes/strategic_hud.tscn" id="6_strategic_hud"]
 [ext_resource type="Texture2D" uid="uid://2ohwaakk6ehv" path="res://assets/robots/industrial-sci-fi-drone-05.png" id="7_recharge"]
+[ext_resource type="PackedScene" path="res://scenes/contact_shadow.tscn" id="11_shadow"]
+
+[sub_resource type="Gradient" id="Gradient_xgw3g"]
+resource_local_to_scene = true
+offsets = PackedFloat32Array(0, 0.35, 0.7, 1)
+colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 0.9, 0, 0, 0, 0.35, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_fbyh7"]
+resource_local_to_scene = true
+gradient = SubResource("Gradient_xgw3g")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="Gradient" id="Gradient_dt5jl"]
+resource_local_to_scene = true
+offsets = PackedFloat32Array(0, 0.35, 0.7, 1)
+colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 0.9, 0, 0, 0, 0.35, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_42jrl"]
+resource_local_to_scene = true
+gradient = SubResource("Gradient_dt5jl")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="Gradient" id="Gradient_5rt2x"]
+resource_local_to_scene = true
+offsets = PackedFloat32Array(0, 0.35, 0.7, 1)
+colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 0.9, 0, 0, 0, 0.35, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_kb1cj"]
+resource_local_to_scene = true
+gradient = SubResource("Gradient_5rt2x")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="Gradient" id="Gradient_3dht2"]
+resource_local_to_scene = true
+offsets = PackedFloat32Array(0, 0.35, 0.7, 1)
+colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 0.9, 0, 0, 0, 0.35, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_vfh0j"]
+resource_local_to_scene = true
+gradient = SubResource("Gradient_3dht2")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="Gradient" id="Gradient_ohafu"]
+resource_local_to_scene = true
+offsets = PackedFloat32Array(0, 0.35, 0.7, 1)
+colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 0.9, 0, 0, 0, 0.35, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_lccnl"]
+resource_local_to_scene = true
+gradient = SubResource("Gradient_ohafu")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
 
 [node name="Refinery" type="Control" unique_id=1468599674]
 layout_mode = 3
@@ -51,6 +112,39 @@ texture_normal = ExtResource("5_operator")
 ignore_texture_size = true
 stretch_mode = 5
 script = ExtResource("3_operator")
+
+[node name="ContactShadow" type="Node2D" parent="Scene/WeirdDude" unique_id=2030290427]
+show_behind_parent = true
+
+[node name="Body" parent="Scene/WeirdDude/ContactShadow" unique_id=212077927 instance=ExtResource("11_shadow")]
+self_modulate = Color(1, 1, 1, 0.7490196)
+position = Vector2(116.0534, 316.24667)
+scale = Vector2(4.121382, 1.2681175)
+texture = SubResource("GradientTexture2D_fbyh7")
+
+[node name="LeftFoot" parent="Scene/WeirdDude/ContactShadow" unique_id=171887357 instance=ExtResource("11_shadow")]
+self_modulate = Color(1, 1, 1, 0.69411767)
+position = Vector2(70.40117, 330.48923)
+scale = Vector2(1.8070676, 0.50724703)
+texture = SubResource("GradientTexture2D_42jrl")
+
+[node name="LeftCore" parent="Scene/WeirdDude/ContactShadow" unique_id=705098772 instance=ExtResource("11_shadow")]
+self_modulate = Color(1, 1, 1, 0.65)
+position = Vector2(70.40117, 330.48923)
+scale = Vector2(1.3315235, 0.19021764)
+texture = SubResource("GradientTexture2D_kb1cj")
+
+[node name="RightFoot" parent="Scene/WeirdDude/ContactShadow" unique_id=604731569 instance=ExtResource("11_shadow")]
+self_modulate = Color(1, 1, 1, 0.8117647)
+position = Vector2(161.70564, 311.06757)
+scale = Vector2(1.6865964, 0.50724703)
+texture = SubResource("GradientTexture2D_vfh0j")
+
+[node name="RightCore" parent="Scene/WeirdDude/ContactShadow" unique_id=890951867 instance=ExtResource("11_shadow")]
+self_modulate = Color(1, 1, 1, 0.65)
+position = Vector2(161.70564, 311.06757)
+scale = Vector2(1.2427552, 0.19021764)
+texture = SubResource("GradientTexture2D_lccnl")
 
 [node name="HealingStation" type="TextureButton" parent="Scene" unique_id=69084099]
 layout_mode = 0

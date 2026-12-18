@@ -27,7 +27,7 @@ public sealed class RobotPortraitAssetTests
 			.Select(v => $"tape/{v.ToString().ToLowerInvariant()}"));
 		assets.AddRange(Enum.GetValues<RobotRust>().Where(v => v != RobotRust.None)
 			.Select(v => $"rust/{v.ToString().ToLowerInvariant()}"));
-		Assert.Equal(51, assets.Count);
+		Assert.Equal(52, assets.Count);
 		var root = AssetDirectory();
 		foreach (var asset in assets)
 		{
@@ -69,7 +69,7 @@ public sealed class RobotPortraitAssetTests
 		XNamespace ns = "http://www.w3.org/2000/svg";
 		var assets = Directory.GetFiles(Path.Combine(root, "faces"), "*.svg")
 			.Concat(Directory.GetFiles(Path.Combine(root, "screens"), "*_glass.svg")).ToArray();
-		Assert.Equal(24, assets.Length);
+		Assert.Equal(25, assets.Length);
 		foreach (var asset in assets)
 		{
 			var svg = XDocument.Load(asset);

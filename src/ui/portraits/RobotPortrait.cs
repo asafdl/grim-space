@@ -42,6 +42,8 @@ public sealed partial class RobotPortrait : Control
 	private readonly TextureRect _rust;
 	private readonly TextureRect _cracks;
 	private readonly TextureRect _tape;
+	private ShaderMaterial? _casingWear;
+	private ShaderMaterial? _bezelWear;
 	private RobotPortraitParts _parts = new();
 	private RobotPortraitPalette _palette = new();
 	private RobotPortraitBody _body = new(1f, 1f);
@@ -51,6 +53,29 @@ public sealed partial class RobotPortrait : Control
 	private double _blinkTime = -1;
 
 	public event Action? EyeOpennessChanged;
+
+	internal void ApplySurfaceWear(RobotSurfaceWear wear)
+	{
+		if (_casingWear == null || _bezelWear == null)
+		{
+			var shader = GD.Load<Shader>($"{AssetRoot}/surface_wear.gdshader")
+				?? throw new InvalidOperationException("Could not load robot surface wear shader.");
+			_casingWear = new ShaderMaterial { Shader = shader };
+			_bezelWear = new ShaderMaterial { Shader = shader };
+			_bezelWear.SetShaderParameter("bezel", true);
+			_bezelWear.SetShaderParameter("glass", _screen.Texture);
+			_chest.Material = _shoulders.Material = _ears.Material = _antenna.Material = _casingWear;
+			_bezel.Material = _bezelWear;
+		}
+
+		foreach (var material in new[] { _casingWear, _bezelWear })
+		{
+			material.SetShaderParameter("seed_offset", new Vector2(wear.OffsetX, wear.OffsetY));
+			material.SetShaderParameter("cut", wear.Cut / 100f);
+			material.SetShaderParameter("chips", wear.Chips / 100f);
+			material.SetShaderParameter("scratches", wear.Scratches / 100f);
+		}
+	}
 
 	internal RobotPortraitBody Body
 	{
@@ -196,6 +221,7 @@ public sealed partial class RobotPortrait : Control
 		var screen = Parts.Screen.ToString().ToLowerInvariant();
 		_bezel.Texture = Load($"screens/{screen}_bezel");
 		_screen.Texture = Load($"screens/{screen}_glass");
+		_bezelWear?.SetShaderParameter("glass", _screen.Texture);
 		_eyes.Texture = Load($"faces/{Parts.Eyes.ToString().ToLowerInvariant()}_eyes");
 		_mouth.Texture = Load($"faces/{Parts.Mouth.ToString().ToLowerInvariant()}_mouth");
 		_rust.Texture = Parts.Rust == RobotRust.None
@@ -256,12 +282,12 @@ public sealed partial class RobotPortrait : Control
 		foreach (var image in new[] { _ears, _antenna, _bezel, _screen, _eyes, _mouth })
 			image.Position += new Vector2(0, Body.HeadOffset * scale);
 
-		// Whole-cell offsets keep the triangular face aligned with the authored LED grid.
-		var triangle = Parts.Screen == RobotScreen.Triangle;
-		_eyes.Position += new Vector2(0, triangle ? 24f * scale : 0);
+		// Keep both features on whole LED rows, below the triangle's narrow tip.
+		var faceOffset = new Vector2(0, (Parts.Screen == RobotScreen.Triangle ? 16f : -8f) * scale);
+		_eyes.Position += faceOffset;
 		_eyes.PivotOffset = new Vector2(160, 132) * scale;
 		_eyes.Scale = new Vector2(1f, Mathf.Max(.04f, EyeOpenness));
-		_mouth.Position += new Vector2(0, triangle ? 24f * scale : 0);
+		_mouth.Position += faceOffset;
 		if (Parts.CrackPlacement is { } crack)
 			PlaceOverlay(_cracks, Body.TransformWear(crack),
 				Parts.Cracks == RobotCracks.Branching ? new(162, 104) : new(163, 98), origin, scale);

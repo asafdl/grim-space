@@ -11,6 +11,21 @@ internal enum FleetMarkerRole { Miner, Hauler, Freighter, Shuttle, Service, Comp
 internal enum FleetMarkerPalette { Optimality, Pirate, Neutral }
 internal readonly record struct FleetMarkerAppearance(FleetMarkerRole Role, FleetMarkerPalette Palette);
 
+internal static class OptimalityPalette
+{
+	// Faction flag
+	public const string GoldLight = "#f4d36a";
+	public const string GoldDark = "#bc861c";
+	public const string IvoryLight = "#e8e1d1";
+	public const string IvoryDark = "#bcb5a6";
+
+	// Artwork accents
+	public const string Parchment = "#fff4d6";
+	public const string Bronze = "#804c28";
+	public const string Umber = "#37251e";
+	public const string WarningCrimson = "#ac2632";
+}
+
 internal sealed class FleetMarkerGraphics : IDisposable
 {
 	private const string PlayerHullPath = "res://assets/models/ships/spaceship_3.glb";
@@ -27,6 +42,8 @@ internal sealed class FleetMarkerGraphics : IDisposable
 		<rect x="56" y="109" width="18" height="6" rx="2" fill="#28444a" stroke="#8bdde0" stroke-width="2"/>
 		<path d="M59 109 H71" stroke="#e5ffff" stroke-width="3"/>
 		""";
+	// Ambient traffic currently belongs to The Optimality. The gold-and-ivory version
+	// of this notched flag is its faction flag; the overlaid icon identifies the fleet's role.
 	private const string FlagSvg = """
 		<svg xmlns="http://www.w3.org/2000/svg" width="144" height="128" viewBox="0 0 144 128">
 		  <defs>
@@ -346,7 +363,8 @@ internal sealed class FleetMarkerGraphics : IDisposable
 	{
 		var (firstLight, firstDark, secondLight, secondDark) = appearance.Palette switch
 		{
-			FleetMarkerPalette.Optimality => ("#f4d36a", "#bc861c", "#e8e1d1", "#bcb5a6"),
+			FleetMarkerPalette.Optimality => (OptimalityPalette.GoldLight, OptimalityPalette.GoldDark,
+				OptimalityPalette.IvoryLight, OptimalityPalette.IvoryDark),
 			FleetMarkerPalette.Pirate => ("#c62c4b", "#811630", "#b36b28", "#683511"),
 			FleetMarkerPalette.Neutral => ("#93989b", "#656a6d", "#555a5d", "#34383a"),
 			_ => throw new ArgumentOutOfRangeException(nameof(appearance), appearance, null),
