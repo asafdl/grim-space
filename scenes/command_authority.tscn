@@ -105,8 +105,10 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="HeresyPoster" parent="Scene" unique_id=1453654270 instance=ExtResource("8_poster")]
+texture_filter = 6
 instance_shader_parameters/finish = 2
-instance_shader_parameters/glow_strength = 0.15000000223518
+instance_shader_parameters/glow_strength = 0.35000000521542
+instance_shader_parameters/wear_strength = 1.05000001564626
 position = Vector2(1344.0503, 411.5)
 scale = Vector2(0.9336675, 0.90277785)
 texture = ExtResource("9_heresy")
@@ -114,10 +116,10 @@ polygon = PackedVector2Array(-150, -180, 214.15515, -142.33847, 206.65784, 152.3
 
 [node name="Manager" type="TextureButton" parent="Scene" unique_id=1587884116]
 layout_mode = 0
-offset_left = 840.0
-offset_top = 459.0
-offset_right = 1464.0
-offset_bottom = 1168.0
+offset_left = 1514.0
+offset_top = 467.00003
+offset_right = 2138.0
+offset_bottom = 1176.0
 scale = Vector2(0.8250968, 0.85275424)
 texture_normal = ExtResource("5_manager")
 ignore_texture_size = true

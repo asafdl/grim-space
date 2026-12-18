@@ -437,6 +437,7 @@ script = ExtResource("3_operator")
 [node name="PosterDisplay" parent="." unique_id=1642552024 instance=ExtResource("10_4msli")]
 instance_shader_parameters/finish = 0
 instance_shader_parameters/glow_strength = 1.55000002309686
+instance_shader_parameters/wear_strength = 3.10000004619372
 position = Vector2(360.02188, 557.5)
 scale = Vector2(1.0401459, 1.0305555)
 polygon = PackedVector2Array(-150, -180, 115, -139, 124, 132, -150, 180)

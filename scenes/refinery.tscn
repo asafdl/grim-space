@@ -7,19 +7,9 @@
 [ext_resource type="Texture2D" uid="uid://d37gfhgpgb7su" path="res://assets/robots/03-grimdark-hard-edges.png" id="5_operator"]
 [ext_resource type="PackedScene" path="res://scenes/strategic_hud.tscn" id="6_strategic_hud"]
 [ext_resource type="Texture2D" uid="uid://2ohwaakk6ehv" path="res://assets/robots/industrial-sci-fi-drone-05.png" id="7_recharge"]
+[ext_resource type="PackedScene" path="res://scenes/poster_display.tscn" id="8_poster"]
 [ext_resource type="PackedScene" path="res://scenes/contact_shadow.tscn" id="11_shadow"]
-
-[sub_resource type="Gradient" id="Gradient_xgw3g"]
-resource_local_to_scene = true
-offsets = PackedFloat32Array(0, 0.35, 0.7, 1)
-colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 0.9, 0, 0, 0, 0.35, 0, 0, 0, 0)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_fbyh7"]
-resource_local_to_scene = true
-gradient = SubResource("Gradient_xgw3g")
-fill = 1
-fill_from = Vector2(0.5, 0.5)
-fill_to = Vector2(1, 0.5)
+[ext_resource type="Texture2D" uid="uid://dtf0q8pwsc1ru" path="res://assets/posters/optimal-way.png" id="12_optimal"]
 
 [sub_resource type="Gradient" id="Gradient_dt5jl"]
 resource_local_to_scene = true
@@ -69,6 +59,18 @@ fill = 1
 fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(1, 0.5)
 
+[sub_resource type="Gradient" id="Gradient_ko2fk"]
+resource_local_to_scene = true
+offsets = PackedFloat32Array(0, 0.35, 0.7, 1)
+colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 0.9, 0, 0, 0, 0.35, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_vxmbc"]
+resource_local_to_scene = true
+gradient = SubResource("Gradient_ko2fk")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
 [node name="Refinery" type="Control" unique_id=1468599674]
 layout_mode = 3
 anchors_preset = 15
@@ -101,6 +103,15 @@ mouse_filter = 2
 texture = ExtResource("4_backdrop")
 stretch_mode = 5
 
+[node name="OptimalWayPoster" parent="Scene" unique_id=1670582413 instance=ExtResource("8_poster")]
+texture_filter = 6
+instance_shader_parameters/finish = 1
+instance_shader_parameters/glow_strength = 2.30000003427276
+instance_shader_parameters/wear_strength = 1.70000002533204
+position = Vector2(642, 960)
+texture = ExtResource("12_optimal")
+polygon = PackedVector2Array(-512, -427, -133, -442, -121, -326, -510, -145)
+
 [node name="WeirdDude" type="TextureButton" parent="Scene" unique_id=197700140]
 layout_mode = 0
 offset_left = 801.0
@@ -120,31 +131,31 @@ show_behind_parent = true
 self_modulate = Color(1, 1, 1, 0.7490196)
 position = Vector2(116.0534, 316.24667)
 scale = Vector2(4.121382, 1.2681175)
-texture = SubResource("GradientTexture2D_fbyh7")
+texture = SubResource("GradientTexture2D_42jrl")
 
 [node name="LeftFoot" parent="Scene/WeirdDude/ContactShadow" unique_id=171887357 instance=ExtResource("11_shadow")]
 self_modulate = Color(1, 1, 1, 0.69411767)
 position = Vector2(70.40117, 330.48923)
 scale = Vector2(1.8070676, 0.50724703)
-texture = SubResource("GradientTexture2D_42jrl")
+texture = SubResource("GradientTexture2D_kb1cj")
 
 [node name="LeftCore" parent="Scene/WeirdDude/ContactShadow" unique_id=705098772 instance=ExtResource("11_shadow")]
 self_modulate = Color(1, 1, 1, 0.65)
 position = Vector2(70.40117, 330.48923)
 scale = Vector2(1.3315235, 0.19021764)
-texture = SubResource("GradientTexture2D_kb1cj")
+texture = SubResource("GradientTexture2D_vfh0j")
 
 [node name="RightFoot" parent="Scene/WeirdDude/ContactShadow" unique_id=604731569 instance=ExtResource("11_shadow")]
 self_modulate = Color(1, 1, 1, 0.8117647)
 position = Vector2(161.70564, 311.06757)
 scale = Vector2(1.6865964, 0.50724703)
-texture = SubResource("GradientTexture2D_vfh0j")
+texture = SubResource("GradientTexture2D_lccnl")
 
 [node name="RightCore" parent="Scene/WeirdDude/ContactShadow" unique_id=890951867 instance=ExtResource("11_shadow")]
 self_modulate = Color(1, 1, 1, 0.65)
 position = Vector2(161.70564, 311.06757)
 scale = Vector2(1.2427552, 0.19021764)
-texture = SubResource("GradientTexture2D_lccnl")
+texture = SubResource("GradientTexture2D_vxmbc")
 
 [node name="HealingStation" type="TextureButton" parent="Scene" unique_id=69084099]
 layout_mode = 0

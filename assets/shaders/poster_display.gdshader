@@ -5,6 +5,9 @@ render_mode unshaded;
 instance uniform int finish : hint_enum("Neon", "Screen", "LED") = 1;
 // Zero disables bloom; one uses the selected finish's normal intensity.
 instance uniform float glow_strength : hint_range(0.0, 3.0, 0.05) = 1.0;
+instance uniform float wear_strength : hint_range(0.0, 4.0, 0.05) = 0.0;
+uniform sampler2D grain_map : filter_linear_mipmap, repeat_disable;
+uniform sampler2D falloff : filter_linear, repeat_disable;
 
 instance uniform vec3 poster_u = vec3(0.0);
 instance uniform vec3 poster_v = vec3(0.0);
@@ -71,5 +74,13 @@ void fragment() {
 		float diode = 1.0 - smoothstep(0.42 - edge, 0.42 + edge, length(cell));
 		result = lit * mix(1.0, 0.62 + 0.63 * diode, grid);
 	}
-	COLOR = vec4(result + bloom, art.a) * tint;
+	result += bloom;
+	if (wear_strength > 0.0) {
+		float grain = texture(grain_map, uv).r - 0.5;
+		float mottling = texture(grain_map, uv * 0.07).r - 0.5;
+		float edge = texture(falloff, uv).r;
+		float variation = 0.22 * grain + 0.11 * mottling - 0.21 * edge * edge - 0.01;
+		result *= max(0.0, 1.0 + wear_strength * variation);
+	}
+	COLOR = vec4(result, art.a) * tint;
 }
