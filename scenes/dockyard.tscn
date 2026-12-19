@@ -229,7 +229,7 @@ instance_shader_parameters/finish = 1
 instance_shader_parameters/wear_strength = 1.8500000275672202
 position = Vector2(1751, 526)
 texture = ExtResource("12_betterparts")
-polygon = PackedVector2Array(-49, -151, 150, -180, 150, 180, -40, 89)
+polygon = PackedVector2Array(-32, -107, 146, -175, 152, 162, -35, 85)
 
 [node name="Salesman" type="TextureButton" parent="Scene" unique_id=2081282210]
 layout_mode = 0
