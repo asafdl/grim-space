@@ -104,6 +104,7 @@ public static class SaveDtoMapper
 			encounter.Id,
 			encounter.Objective,
 			encounter.XpDifficulty,
+			ReinforcementWaves = encounter.ReinforcementWaves.ToArray(),
 			DropContext = encounter.DropContext ?? BattleDropContext.Default(encounter.Seed),
 			Spawns = encounter.Spawns.Select(spawn =>
 				ReflectionJson.Map<BattleEncounterSpawnDto>(new
@@ -137,6 +138,24 @@ public static class SaveDtoMapper
 	public static BattleEncounter RestoreBattleEncounter(BattleEncounterSaveDto dto)
 	{
 		ArgumentNullException.ThrowIfNull(dto);
+		var spawns = dto.Spawns.Select(RestoreBattleSpawn).ToArray();
+		var waves = dto.ReinforcementWaves ?? [];
+		var enemyIds = spawns.Where(spawn => spawn.Team == ETeam.Enemy)
+			.Select(spawn => spawn.Ship.Id).ToHashSet(StringComparer.Ordinal);
+		var waveIds = new HashSet<int>();
+		var previousDueTurn = 0;
+		foreach (var wave in waves)
+		{
+			if (wave is null || wave.Id <= 0 || !waveIds.Add(wave.Id)
+				|| wave.DueTurn < 1 || wave.DueTurn < previousDueTurn || wave.Arrivals.IsDefaultOrEmpty
+				|| wave.Arrivals.Any(arrival => !enemyIds.Remove(arrival.ShipId)))
+				throw new InvalidDataException("Saved reinforcement schedule is invalid.");
+
+			previousDueTurn = wave.DueTurn;
+		}
+		if (waves.Count != 0 && enemyIds.Count == 0)
+			throw new InvalidDataException("Saved reinforcement schedule has no opening enemies.");
+
 		return new BattleEncounter
 		{
 			Seed = dto.Seed,
@@ -144,7 +163,8 @@ public static class SaveDtoMapper
 			DropContext = dto.DropContext ?? BattleDropContext.Default(dto.Seed),
 			Objective = dto.Objective,
 			XpDifficulty = dto.XpDifficulty,
-			Spawns = dto.Spawns.Select(RestoreBattleSpawn).ToArray(),
+			Spawns = spawns,
+			ReinforcementWaves = waves,
 			WorldHazards = dto.Hazards.Select(hazard =>
 			{
 				if (hazard.Kind == EBattleHazardKind.AsteroidBelt
@@ -524,6 +544,7 @@ public static class SaveDtoMapper
 			Units = units,
 			Hazards = hazards,
 			world.DropContext,
+			PendingReinforcementWaveIds = world.PendingReinforcements.Select(pending => pending.Wave.Id).ToArray(),
 			PendingItemDrops = world.PendingItemDrops.Select(drop => new BattleItemDropSaveDto(
 				drop.TargetId,
 				CaptureCoreItem(drop.Item),
@@ -1025,7 +1046,8 @@ public static class SaveDtoMapper
 	public static BattleWorld RestoreBattleWorld(
 		BattleWorldSaveDto dto,
 		PersistenceRegistry registry,
-		BattleDropContext? fallbackDropContext = null)
+		BattleDropContext? fallbackDropContext = null,
+		BattleEncounter? encounter = null)
 	{
 		ArgumentNullException.ThrowIfNull(dto);
 		var grid = new Grid(dto.GridWidth, dto.GridHeight, dto.GridDepth);
@@ -1124,6 +1146,29 @@ public static class SaveDtoMapper
 					$"Saved battle item drop for '{savedDrop.TargetId}' is invalid.",
 					exception);
 			}
+		}
+
+		var pendingWaveIds = dto.PendingReinforcementWaveIds ?? [];
+		var waves = encounter?.ReinforcementWaves ?? [];
+		if (pendingWaveIds.Count > waves.Count
+			|| !waves.Skip(waves.Count - pendingWaveIds.Count).Select(wave => wave.Id).SequenceEqual(pendingWaveIds))
+			throw new InvalidDataException("Saved pending reinforcements must be a suffix of the authored schedule.");
+
+		if (waves.Count != 0)
+		{
+			if (encounter!.Id != world.BattleId)
+				throw new InvalidDataException("Saved reinforcement schedule belongs to a different battle.");
+
+			var firstPending = waves.Count - pendingWaveIds.Count;
+			for (var i = 0; i < waves.Count; i++)
+			{
+				if (waves[i].Arrivals.Any(arrival =>
+					!world.EngagedShipIds.Contains(arrival.ShipId)
+					|| world.UnitRegistry.Contains(arrival.ShipId) != (i < firstPending)))
+					throw new InvalidDataException("Saved reinforcement progress does not match the battle roster.");
+			}
+
+			world.PendingReinforcements = encounter.BindReinforcements(waves.Skip(firstPending));
 		}
 
 		world.battleResult = dto.BattleResult;

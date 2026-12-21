@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using GrimSpace.Battle;
 using GrimSpace.Battle.ActivationRound;
+using GrimSpace.Battle.Encounter;
 using GrimSpace.Battle.Ids;
 using GrimSpace.Core;
 using GrimSpace.Battle.Runtime;
@@ -39,6 +40,7 @@ public sealed class BattleWorld
 	public Timeline Timeline { get; }
 	public BattleDropContext DropContext { get; }
 	public IReadOnlyList<BattleItemDropFact> PendingItemDrops => _pendingItemDropsView;
+	internal ImmutableArray<PendingReinforcementWave> PendingReinforcements { get; set; } = [];
 	public bool TutorialMinerDropConsumed =>
 		_pendingItemDrops.Any(drop => drop.UsedTutorialGuarantee);
 
@@ -314,12 +316,12 @@ public sealed class BattleWorld
 	private static Unit CloneForSnapshot(Unit unit) =>
 		new(unit.State.Clone(), unit.ExecutionAgent, unit.Team, unit.Faction);
 
-	public BattleWorld Fork() => Fork(Timeline.Clone());
+	public BattleWorld Fork() => Fork(Timeline.Clone(), PendingReinforcements);
 
-	public BattleWorld ForkForSimulation() => Fork(Timeline.CloneSnapshot());
+	public BattleWorld ForkForSimulation() => Fork(Timeline.CloneSnapshot(), []);
 
-	private BattleWorld Fork(Timeline timeline) =>
-		new(
+	private BattleWorld Fork(Timeline timeline, ImmutableArray<PendingReinforcementWave> pendingReinforcements) =>
+		new BattleWorld(
 			UnitRegistry.CloneForFork(),
 			_nonUnits.ToDictionary(),
 			ActivationRoundLists.CloneForFork(),
@@ -332,7 +334,10 @@ public sealed class BattleWorld
 			Objective,
 			EngagedShipIds,
 			DropContext,
-			_pendingItemDrops.ToList());
+			_pendingItemDrops.ToList())
+		{
+			PendingReinforcements = pendingReinforcements,
+		};
 
 	internal void AddPendingItemDrop(BattleItemDropFact drop)
 	{

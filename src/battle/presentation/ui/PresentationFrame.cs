@@ -56,6 +56,7 @@ public sealed class PresentationFrame
 	public bool IsMovePoseSelectionActive { get; init; }
 	public int SimulationTick { get; init; }
 	public int TurnNumber { get; init; }
+	public Coord? ReinforcementApproach { get; init; }
 	public bool CanAct { get; init; }
 	public bool CanFocusCamera { get; init; }
 	public bool CanUndo { get; init; }

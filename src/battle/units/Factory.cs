@@ -21,16 +21,19 @@ public static class Factory
 	public static EFaction DefaultFactionFor(ETeam team) =>
 		team == ETeam.Player ? EFaction.Player : EFaction.TheOptimality;
 
-	public static Unit Create(BattleSpawn spawn)
+	public static Unit Create(BattleSpawn spawn) =>
+		Create(spawn, spawn.Position, spawn.Fore, spawn.Dorsal);
+
+	internal static Unit Create(BattleSpawn spawn, Coord position, Coord fore, Coord dorsal)
 	{
 		var unit = Create(
 			spawn.Ship,
 			spawn.Team,
 			spawn.Faction,
-			spawn.Position,
+			position,
 			spawn.ExecutionAgent,
-			spawn.Fore,
-			spawn.Dorsal);
+			fore,
+			dorsal);
 		ApplyPilotSpawnModifiers(unit.State, spawn.Pilot);
 		return unit;
 	}

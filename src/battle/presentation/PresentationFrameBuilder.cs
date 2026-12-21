@@ -6,6 +6,7 @@ using GrimSpace.Battle.Runtime;
 using GrimSpace.Battle.Presentation.Interaction;
 using GrimSpace.Battle.Targeting;
 using GrimSpace.Battle.World;
+using GrimSpace.Battle.Objectives;
 using GrimSpace.Battle.Presentation.Ui;
 using GrimSpace.Battle.Movement;
 using GrimSpace.Battle.NonUnits;
@@ -315,6 +316,7 @@ public sealed class PresentationFrameBuilder
 			TurnNumber = battle.Phase == EBattlePhase.Replaying
 				? battle.TurnNumber - 1
 				: battle.TurnNumber,
+			ReinforcementApproach = WarnedReinforcementApproach(battle.Engine.World, battle.Phase),
 			CanAct = canControl,
 			CanFocusCamera = canControl && isPlanning,
 			CanUndo = canControl
@@ -328,6 +330,17 @@ public sealed class PresentationFrameBuilder
 			PoseHitOpportunities = poseHitOpportunities,
 			ReopenMoveCell = reopenMoveCell,
 		};
+	}
+
+	internal static Coord? WarnedReinforcementApproach(BattleWorld world, EBattlePhase phase)
+	{
+		if (phase != EBattlePhase.PlayerTurn || world.battleResult != EBattleResult.Ongoing
+			|| world.PendingReinforcements.IsEmpty)
+			return null;
+
+		var next = world.PendingReinforcements[0].Wave;
+		var turnsUntilArrival = next.DueTurn - world.Timeline.Clock.Current;
+		return turnsUntilArrival is >= 0 and <= 2 ? next.Approach : null;
 	}
 
 	private static TargetPickFrame BuildTargetPick(

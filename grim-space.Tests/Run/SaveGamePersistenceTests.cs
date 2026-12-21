@@ -140,7 +140,7 @@ public sealed class SaveGamePersistenceTests
 		Assert.Equal(
 			LoadResult.UnsupportedFormat,
 			SaveLoadResult.Classify(SaveStorageResult.Success, document));
-		Assert.Equal(19, SaveGameDocument.CurrentFormatVersion);
+		Assert.Equal(20, SaveGameDocument.CurrentFormatVersion);
 	}
 
 	[Fact]

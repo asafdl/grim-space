@@ -171,6 +171,7 @@ public sealed class InvestigateWreckageActionTests(StarMapFixture maps)
 		Assert.False(WreckageQueries.TryGetPendingPlayerWreckDecision(engine.World, unitId, out _));
 		Assert.True(EngagementQueries.TryGetPendingPlayerEngagement(engine.World, unitId, out var pending));
 		Assert.True(pending.FleeFailsAmbush);
+		Assert.True(pending.AllowsReinforcements);
 		Assert.Equal(0, pending.HazardPayCredits);
 		Assert.Equal(0, pending.FleeFuelCost);
 		Assert.False(InvestigateWreckageDef.Instance.IsLegal(
@@ -178,7 +179,8 @@ public sealed class InvestigateWreckageActionTests(StarMapFixture maps)
 
 		var history = engine.Commit(new EngageAction(unitId));
 
-		Assert.True(EngagementQueries.TryGetCommittedPlayerEngagement(engine.World, unitId, out _));
+		Assert.True(EngagementQueries.TryGetCommittedPlayerEngagement(engine.World, unitId, out var committed));
+		Assert.True(committed.AllowsReinforcements);
 		Assert.Contains(
 			history,
 			entry => entry is Record<EngagementCommitted>);

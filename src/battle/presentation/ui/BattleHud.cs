@@ -24,6 +24,7 @@ public partial class BattleHud : Node
 
 	public BattleCommandHud CommandHud { get; private set; } = null!;
 	public TurnFlowBar TurnFlowBar { get; private set; } = null!;
+	internal BattleControlHints ControlHints => _controlHints;
 	public BattleVictoryOverlay VictoryOverlay { get; private set; } = null!;
 	public BattlePauseMenuOverlay PauseMenu { get; private set; } = null!;
 

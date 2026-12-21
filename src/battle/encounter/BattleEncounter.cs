@@ -1,5 +1,6 @@
 // Placeholder until roguelike sector map exists.
 
+using System.Collections.Immutable;
 using GrimSpace.Battle.Ai;
 using GrimSpace.Battle.Encounter.Generation;
 using GrimSpace.Battle.Objectives;
@@ -23,12 +24,21 @@ public sealed class BattleEncounter
 
 	public required string Id { get; init; }
 	public required IReadOnlyList<BattleSpawn> Spawns { get; init; }
+	public ReinforcementPlan? ReinforcementPlan { get; init; }
+	public IReadOnlyList<BattleReinforcementWave> ReinforcementWaves { get; init; } = [];
 	public required EObjective Objective { get; init; }
 	public const int DefaultGridSize = 20;
 	public const int DefaultXpDifficulty = 3;
 	public int XpDifficulty { get; init; } = DefaultXpDifficulty;
 	public IReadOnlyList<BattleHazardSpawn> WorldHazards { get; init; } = [];
 	public IReadOnlyList<Pilot> DevPilots { get; init; } = [];
+
+	internal ImmutableArray<PendingReinforcementWave> BindReinforcements(IEnumerable<BattleReinforcementWave> waves)
+	{
+		var spawnsById = Spawns.ToDictionary(spawn => spawn.Ship.Id, StringComparer.Ordinal);
+		return [.. waves.Select(wave => new PendingReinforcementWave(
+			wave, [.. wave.Arrivals.Select(arrival => spawnsById[arrival.ShipId])]))];
+	}
 
 	private static readonly EType[] DevPlayerChassis =
 	[
@@ -45,7 +55,7 @@ public sealed class BattleEncounter
 		EType.IndustrialGooper,
 	];
 
-	public static BattleEncounter DevDefault(int seed = 42, bool asteroidTerrain = false)
+	public static BattleEncounter DevDefault(int seed = 42, bool asteroidTerrain = false, bool reinforcements = false)
 	{
 		var playerAnchor = new BattleSpawn
 		{
@@ -75,6 +85,29 @@ public sealed class BattleEncounter
 		var hazards = HazardPlacement.Generate(
 			seed, DefaultGridSize, spawns,
 			fixedAsteroids: asteroidTerrain ? CreateDevAsteroidTerrain() : null);
+		ReinforcementPlan? plan = null;
+		if (reinforcements)
+		{
+			var reserves = enemySpawns.Select(spawn =>
+			{
+				var ship = ShipInstance.FromCatalog($"{spawn.Ship.Id}-reserve", spawn.Ship.Spec.Chassis);
+				return new BattleSpawn
+				{
+					Ship = ship,
+					Pilot = DevFullySkilledPilot(ship.Id, ship.Spec.ClassId),
+					Team = spawn.Team,
+					Faction = spawn.Faction,
+					Position = spawn.Position + Coord.Up * 4,
+					Fore = spawn.Fore,
+					Dorsal = spawn.Dorsal,
+					ExecutionAgent = new AiController(),
+				};
+			}).ToArray();
+			plan = new ReinforcementPlan(
+				enemySpawns.Select(spawn => spawn.Ship.Id).ToArray(),
+				[reserves.Select(spawn => spawn.Ship.Id).ToArray()]);
+			spawns = [.. spawns, .. reserves];
+		}
 
 		return new BattleEncounter
 		{
@@ -82,6 +115,10 @@ public sealed class BattleEncounter
 			Seed = seed,
 			DropContext = BattleDropContext.Default(seed),
 			Spawns = spawns,
+			ReinforcementPlan = plan,
+			ReinforcementWaves = plan is null
+				? []
+				: DeploymentPlacement.ForReinforcements(spawns, plan, hazards, seed, DefaultGridSize),
 			DevPilots = pilots.All.ToArray(),
 			Objective = EObjective.EliminateOpponents,
 			WorldHazards = hazards,

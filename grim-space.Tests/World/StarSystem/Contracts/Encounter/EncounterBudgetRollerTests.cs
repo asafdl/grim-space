@@ -110,13 +110,14 @@ public sealed class EncounterBudgetRollerTests
 	}
 
 	[Fact]
-	public void Roll_VeryHigh_CapsEnemyCount()
+	public void Roll_VeryHigh_SpendsBudgetBeyondSixShips()
 	{
-		for (var i = 0; i < 200; i++)
-		{
-			var ships = EncounterBudgetRoller.Roll(42, $"c{i}", "hunt-encounter", EDangerLevel.VeryHigh);
-			Assert.InRange(ships.Count, 1, EncounterBudgetRoller.MaxEnemies);
-		}
+		const EDangerLevel danger = EDangerLevel.VeryHigh;
+		var ships = EncounterBudgetRoller.Roll(42, "c2", "hunt-encounter", danger);
+
+		Assert.Equal(7, ships.Count);
+		Assert.Equal(EncounterPowerCatalog.EncounterPowerBudget(danger),
+			ships.Sum(ship => ShipPowerCatalog.PowerFor(ship.Chassis, ship.GearTier)));
 	}
 
 	private static bool HasTier2Miner(IReadOnlyList<(EType Chassis, EShipGearTier GearTier)> ships) =>

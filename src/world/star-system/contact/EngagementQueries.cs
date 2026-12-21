@@ -24,12 +24,16 @@ public readonly record struct PendingEngagement(
 {
 	public bool CanFlee => AvailableFuel >= FleeFuelCost;
 	public bool CanEngage => DeployablePilots > 0;
+	public bool AllowsReinforcements => AssignedContract is not null;
 }
 
 public readonly record struct CommittedEngagement(
 	string EngagementId,
 	string InitiatorUnitId,
-	IReadOnlyList<string> ParticipantUnitIds);
+	IReadOnlyList<string> ParticipantUnitIds)
+{
+	public bool AllowsReinforcements { get; init; }
+}
 
 public static class EngagementQueries
 {
@@ -98,7 +102,11 @@ public static class EngagementQueries
 		info = new CommittedEngagement(
 			engagement.Id,
 			engagement.InitiatorFleetId,
-			participants);
+			participants)
+		{
+			AllowsReinforcements = ResolveCounterpartyId(player.State) is { } counterpartyId
+				&& FindAssignedContract(world, counterpartyId) is not null,
+		};
 		return true;
 	}
 

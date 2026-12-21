@@ -1,3 +1,4 @@
+using GrimSpace.Battle.Encounter;
 using GrimSpace.Battle.Objectives;
 using GrimSpace.Battle.World;
 
@@ -10,4 +11,5 @@ public sealed record BattleEncounterSaveDto(
 	int XpDifficulty,
 	IReadOnlyList<BattleEncounterSpawnDto> Spawns,
 	IReadOnlyList<BattleEncounterHazardDto> Hazards,
-	BattleDropContext? DropContext = null);
+	BattleDropContext? DropContext = null,
+	IReadOnlyList<BattleReinforcementWave>? ReinforcementWaves = null);

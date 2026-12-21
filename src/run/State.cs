@@ -158,7 +158,8 @@ public sealed class State : IDisposable
 			: SaveDtoMapper.RestoreBattleWorld(
 				snapshot.BattleWorld,
 				registry,
-				run.ActiveBattle?.DropContext);
+				run.ActiveBattle?.DropContext,
+				run.ActiveBattle);
 		run.PendingBattleOutcome = snapshot.PendingBattleOutcome;
 		run._resolvedBattleIds.UnionWith(snapshot.ResolvedBattleIds);
 		run._launchedEngagementIds.UnionWith(snapshot.LaunchedEngagementIds);
@@ -258,6 +259,7 @@ public sealed class State : IDisposable
 		string InitiatorFleetId,
 		string[] ParticipantFleetIds,
 		IReadOnlySet<string> Crews,
+		bool AllowsReinforcements,
 		Task<PreparedBattleBuild> Build);
 
 	public void OnCommittedBattleOutcome(Record<BattleOutcome> record)
@@ -1312,8 +1314,14 @@ public sealed class State : IDisposable
 			BuildPilotBattleSnapshots(playerDeployShipIds),
 			tutorialScriptedSpawn: tutorialScriptedSpawn,
 			playerDeployShipIds: playerDeployShipIds,
-			coreDropProgressionMultiplier: CoreDropProgressionMultiplier());
+			coreDropProgressionMultiplier: CoreDropProgressionMultiplier(),
+			allowsReinforcements: AllowsReinforcements(fact));
 	}
+
+	private bool AllowsReinforcements(EngagementCommitted fact) =>
+		EngagementQueries.TryGetCommittedPlayerEngagement(StarSystem.Map, PlayerFleetUnitId, out var info)
+			&& info.EngagementId == fact.EngagementId
+			&& info.AllowsReinforcements;
 
 	/// <summary>
 	/// Rebuilds the background battle for the engagement HUD's current pilots.
@@ -1336,8 +1344,8 @@ public sealed class State : IDisposable
 		var map = StarSystem.Map;
 		if (!map.FleetRegistry.TryGet(PlayerFleetUnitId, out var player)
 			|| player.State.CurrentEngagement is not { Phase: EEngagementPhase.AwaitingDecision } engagement
-			|| EngagementQueries.ResolveCounterpartyId(player.State) is not { } counterpartyId
-			|| !map.FleetRegistry.TryGet(counterpartyId, out var counterparty))
+			|| !EngagementQueries.TryGetPendingPlayerEngagement(map, PlayerFleetUnitId, out var pending)
+			|| !map.FleetRegistry.TryGet(pending.CounterpartyUnitId, out var counterparty))
 		{
 			DiscardPreparedBattle();
 			return;
@@ -1359,12 +1367,14 @@ public sealed class State : IDisposable
 			}
 
 			var initiatorId = EngagementQueries.ResolveInitiatorId(
-				PlayerFleetUnitId, player.State, counterpartyId, counterparty.State);
+				PlayerFleetUnitId, player.State, pending.CounterpartyUnitId, counterparty.State);
+			var allowsReinforcements = pending.AllowsReinforcements;
 			var crews = Crews(deployShips);
 			if (_preparedBattle is { } existing
 				&& string.Equals(existing.EngagementId, engagement.Id, StringComparison.Ordinal)
 				&& string.Equals(existing.InitiatorFleetId, initiatorId, StringComparison.Ordinal)
 				&& existing.ParticipantFleetIds.SequenceEqual(participantIds, StringComparer.Ordinal)
+				&& existing.AllowsReinforcements == allowsReinforcements
 				&& existing.Crews.SetEquals(crews))
 				return;
 
@@ -1393,6 +1403,7 @@ public sealed class State : IDisposable
 				initiatorId,
 				participantIds,
 				crews,
+				allowsReinforcements,
 				Task.Run(() =>
 				{
 					var encounter = EngagementBattleFactory.Create(
@@ -1404,7 +1415,8 @@ public sealed class State : IDisposable
 						pilots,
 						tutorialScriptedSpawn: tutorialScriptedSpawn,
 						playerDeployShipIds: playerDeployShipIds,
-						coreDropProgressionMultiplier: coreDropProgressionMultiplier);
+						coreDropProgressionMultiplier: coreDropProgressionMultiplier,
+						allowsReinforcements: allowsReinforcements);
 					var battle = BattleOrchestrator.PrepareFromEncounter(
 						encounter,
 						preferredPlayerId: preferredPlayerId);
@@ -1446,6 +1458,7 @@ public sealed class State : IDisposable
 		if (string.Equals(prepared.EngagementId, fact.EngagementId, StringComparison.Ordinal)
 			&& string.Equals(prepared.InitiatorFleetId, fact.InitiatorFleetId, StringComparison.Ordinal)
 			&& prepared.ParticipantFleetIds.SequenceEqual(fact.ParticipantFleetIds, StringComparer.Ordinal)
+			&& prepared.AllowsReinforcements == AllowsReinforcements(fact)
 			&& fact.RefusedPilotIds is null
 			&& prepared.Crews.SetEquals(Crews(DeployedShipIds(fact))))
 			return prepared.Build;

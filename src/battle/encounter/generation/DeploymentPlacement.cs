@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using GrimSpace.Battle.Ai;
 using GrimSpace.Battle.Encounter;
 using GrimSpace.Battle.Player;
@@ -15,6 +16,7 @@ public static class DeploymentPlacement
 {
 	private const int Margin = 4;
 	private const int EngagementSeparation = 12;
+	private const int ReinforcementSeparation = 4;
 	private static readonly Coord[] EngagementSeparationOffsets = BuildEngagementSeparationOffsets(10, 12);
 	private static readonly Coord[] CardinalDirections =
 	[
@@ -118,6 +120,73 @@ public static class DeploymentPlacement
 			shipIdToPilotSnapshot,
 			spawns);
 		return spawns;
+	}
+
+	internal static IReadOnlyList<BattleReinforcementWave> ForReinforcements(
+		IReadOnlyList<BattleSpawn> spawns,
+		ReinforcementPlan plan,
+		IReadOnlyList<BattleHazardSpawn> hazards,
+		int seed,
+		int gridSize)
+	{
+		var enemies = spawns.Where(s => s.Team == ETeam.Enemy).ToDictionary(s => s.Ship.Id);
+		var unassigned = enemies.Keys.ToHashSet(StringComparer.Ordinal);
+		foreach (var id in plan.Opening.Concat(plan.Waves.SelectMany(wave => wave)))
+			if (!unassigned.Remove(id))
+				throw new ArgumentException($"Unknown or repeated enemy '{id}'.", nameof(plan));
+		if (unassigned.Count != 0 || plan.Opening.Count == 0 || plan.Waves.Any(wave => wave.Count == 0))
+			throw new ArgumentException("Deployment must assign every enemy to a nonempty group.", nameof(plan));
+		if (plan.Waves.Count == 0)
+			return [];
+
+		var player = spawns.First(s => s.Team == ETeam.Player);
+		var opening = AxisToward(player.Position, enemies[plan.Opening[0]].Position);
+		var approaches = CardinalDirections.Where(axis => axis != opening).ToArray();
+		var occupied = spawns.Select(s => s.Position).ToHashSet();
+		occupied.UnionWith(hazards.SelectMany(hazard => hazard.Cells));
+		var rng = new Random(seed);
+		var waves = new BattleReinforcementWave[plan.Waves.Count];
+		for (var i = 0; i < waves.Length; i++)
+		{
+			var approach = approaches[rng.Next(approaches.Length)];
+			var arrivals = PlaceArrivals(plan.Waves[i], approach, occupied, gridSize, rng);
+			waves[i] = new BattleReinforcementWave(i + 1, 5 + 2 * i, approach, arrivals);
+		}
+		return Array.AsReadOnly(waves);
+	}
+
+	private static ImmutableArray<ReinforcementArrival> PlaceArrivals(
+		IReadOnlyList<string> ids, Coord approach, HashSet<Coord> occupied, int gridSize, Random rng)
+	{
+		var fore = -approach;
+		var dorsal = PickPerpendicular(fore, rng);
+		var lateral = Coord.Cross(dorsal, fore);
+		var half = gridSize / 2;
+		var center = new Coord(half, half, half);
+		var offsets = Enumerable.Range(-half, 2 * half + 1);
+		var arrivals = ImmutableArray.CreateBuilder<ReinforcementArrival>(ids.Count);
+		for (var depth = half - 1; depth > 0; depth--)
+		{
+			var anchor = center + approach * depth;
+			var candidates = (from x in offsets
+				from y in offsets
+				let cell = anchor + lateral * x + dorsal * y
+				where IsInBounds(cell, gridSize) && !occupied.Contains(cell)
+				select cell).ToArray();
+			rng.Shuffle(candidates);
+			var ordered = candidates.OrderBy(cell => cell.ChebyshevDistanceTo(anchor) > half / 2).ToArray();
+			for (var spacing = ReinforcementSeparation; spacing >= 1; spacing--)
+			foreach (var cell in ordered)
+			{
+				if (arrivals.Any(arrival => arrival.Position.ChebyshevDistanceTo(cell) < spacing))
+					continue;
+				occupied.Add(cell);
+				arrivals.Add(new ReinforcementArrival(ids[arrivals.Count], cell, fore, dorsal));
+				if (arrivals.Count == ids.Count)
+					return arrivals.MoveToImmutable();
+			}
+		}
+		throw new InvalidOperationException($"No space for reinforcement group from {approach}.");
 	}
 
 	private static bool IncludesMember(

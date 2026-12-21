@@ -19,6 +19,7 @@ using GrimSpace.Core.Actions;
 using GrimSpace.Core.Engine;
 using GrimSpace.Core.Ids;
 using GrimSpace.Battle.Encounter;
+using GrimSpace.Battle.Reinforcements;
 using GrimSpace.Battle.Round;
 using GrimSpace.Units.Enums;
 using BoundedGrid = GrimSpace.Math.Grid.Grid;
@@ -36,6 +37,7 @@ public sealed class BattleOrchestrator : IDisposable
 	private int _resolveVersion;
 	private readonly HashSet<string> _activatedThisTurn = new(StringComparer.Ordinal);
 	private RoundExecutionAgent? _roundExecutionAgent;
+	private ReinforcementExecutionAgent? _reinforcementAgent;
 
 	internal BattleOrchestrator(
 		Engine<BattleWorld, ActorRuntime> engine,
@@ -110,7 +112,10 @@ public sealed class BattleOrchestrator : IDisposable
 		var asteroids = nonUnits.Values.OfType<Asteroid>().ToList();
 		var blockedCells = BattleWorld.TerrainBlockedCells(nonUnits.Values);
 
+		var reserveIds = encounter.ReinforcementWaves.SelectMany(wave => wave.Arrivals)
+			.Select(arrival => arrival.ShipId).ToHashSet(StringComparer.Ordinal);
 		var units = encounter.Spawns
+			.Where(spawn => !reserveIds.Contains(spawn.Ship.Id))
 			.Select(Factory.Create)
 			.ToArray();
 
@@ -141,6 +146,8 @@ public sealed class BattleOrchestrator : IDisposable
 		var pilotsByActorId = encounter.Spawns.ToDictionary(
 			spawn => spawn.Ship.Id,
 			spawn => spawn.Pilot);
+		if (reserveIds.Count != 0)
+			world.PendingReinforcements = encounter.BindReinforcements(encounter.ReinforcementWaves);
 		return CreateFromWorld(world, layout, player.State.Id, pilotsByActorId);
 	}
 
@@ -247,6 +254,19 @@ public sealed class BattleOrchestrator : IDisposable
 		}
 
 		orchestrator.InitializeRoundExecutionAgent();
+		if (!world.PendingReinforcements.IsEmpty)
+		{
+			var reservePilots = world.PendingReinforcements.SelectMany(pending => pending.Spawns)
+				.ToDictionary(spawn => spawn.Ship.Id, spawn => spawn.Pilot, StringComparer.Ordinal);
+			var reinforcementAgent = new ReinforcementExecutionAgent(world);
+			reinforcementAgent.Init(BattleActorIds.Rules, orchestrator.WriterFor(BattleActorIds.Rules));
+			orchestrator._reinforcementAgent = reinforcementAgent;
+			engine.Subscribe<Record<ReinforcementWaveArrived>>(arrival =>
+			{
+				foreach (var id in arrival.Value.ShipIds)
+					engine.ActorRuntimes.Register(id, ActorRuntime.From(reservePilots[id]));
+			});
+		}
 		return orchestrator;
 	}
 
@@ -304,7 +324,17 @@ public sealed class BattleOrchestrator : IDisposable
 		if (_resumeSavedTurn)
 			_resumeSavedTurn = false;
 		else
+		{
 			PrepareTurn();
+			if (CommitReinforcements() is { } arrivalReplay)
+			{
+				PendingReplay = arrivalReplay;
+				PendingReplayTurn = TurnNumber;
+				SetPhase(EBattlePhase.Replaying, "reinforcements arrived");
+				TurnResolved?.Invoke(arrivalReplay, TurnNumber);
+				return Task.CompletedTask;
+			}
+		}
 		return ContinueTurn(reason);
 	}
 
@@ -332,6 +362,38 @@ public sealed class BattleOrchestrator : IDisposable
 		_engine.ActorRuntimes.Reset();
 		RevokeAllCanWork();
 		_activatedThisTurn.Clear();
+	}
+
+	private TurnReplay? CommitReinforcements()
+	{
+		if (_reinforcementAgent is not { } agent)
+			return null;
+
+		agent.SetCanWork(true);
+		try
+		{
+			agent.PlanAndPublish();
+			if (!_actionSink.TryTakeBatch(BattleActorIds.Rules, out var batch))
+				return null;
+
+			var start = SnapshotAll();
+			var historyStart = _engine.History(TurnNumber).Count;
+			var committed = _engine.Commit([.. batch.Actions]);
+			var pending = _engine.World.PendingReinforcements;
+			if (!pending.IsEmpty && batch.Actions.Any(action =>
+				action is SpawnReinforcementWaveAction spawn && spawn.WaveId == pending[0].Wave.Id))
+				BattleDiagnostics.LogReinforcementRejected(pending[0].Wave.Id, TurnNumber);
+
+			var arrivals = committed.Skip(historyStart).OfType<Record<ReinforcementWaveArrived>>().ToArray();
+			return arrivals.Length == 0 ? null : new TurnReplay(start, arrivals, SnapshotAll())
+			{
+				StartAsteroidBelts = _engine.World.NonUnits.Values.OfType<AsteroidBelt>().ToArray(),
+			};
+		}
+		finally
+		{
+			agent.SetCanWork(false);
+		}
 	}
 
 	private Unit? NextLivingActivation()

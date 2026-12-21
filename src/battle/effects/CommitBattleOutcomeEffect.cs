@@ -25,7 +25,7 @@ public sealed class CommitBattleOutcomeEffect(
 		{
 			EBattleOutcomeCommit.Evaluate => CommitBattleOutcomeRules.EvaluateObjective(world, ETeam.Player),
 			EBattleOutcomeCommit.Retire => EBattleResult.Lose,
-			EBattleOutcomeCommit.Force => ApplyForce(units, world),
+			EBattleOutcomeCommit.Force => ApplyForce(units),
 			_ => throw new ArgumentOutOfRangeException(nameof(commit), commit, null),
 		};
 
@@ -33,7 +33,7 @@ public sealed class CommitBattleOutcomeEffect(
 		return BattleOutcomeRecords.ForResult(world, result);
 	}
 
-	private EBattleResult ApplyForce(UnitRegistry units, BattleWorld world)
+	private EBattleResult ApplyForce(UnitRegistry units)
 	{
 		if (forcedResult is not (EBattleResult.Win or EBattleResult.Lose))
 			throw new InvalidOperationException("Force commit requires win or lose.");
@@ -52,7 +52,7 @@ public sealed class CommitBattleOutcomeEffect(
 			target.State.CurrentHullPoints = 0;
 		}
 
-		return CommitBattleOutcomeRules.EvaluateObjective(world, ETeam.Player);
+		return forcedResult.Value;
 	}
 
 	public void Undo(BattleWorld world, ActorRuntime runtime, string actorId)

@@ -18,4 +18,5 @@ public sealed record BattleWorldSaveDto(
 	IReadOnlyList<HazardSaveDto> Hazards,
 	TimelineSnapshotDto Timeline,
 	BattleDropContext? DropContext = null,
-	IReadOnlyList<BattleItemDropSaveDto>? PendingItemDrops = null);
+	IReadOnlyList<BattleItemDropSaveDto>? PendingItemDrops = null,
+	IReadOnlyList<int>? PendingReinforcementWaveIds = null);

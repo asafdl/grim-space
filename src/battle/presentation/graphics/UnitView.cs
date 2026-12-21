@@ -1194,6 +1194,18 @@ public partial class UnitView : Node3D
 		var departure = Position;
 		Sync(destination);
 		Position = departure;
+		var arrival = destination.Clone();
+		PlayPixelTeleport(() => ApplyPose(arrival), speed);
+	}
+
+	public void AnimateTeleportArrival(State destination, double speed = 1)
+	{
+		Sync(destination);
+		PlayPixelTeleport(null, speed);
+	}
+
+	private void PlayPixelTeleport(Action? relocate, double speed)
+	{
 		_idleRoot.Transform = Transform3D.Identity;
 		if (_hull is null)
 			throw new InvalidOperationException("Teleport requires a bound hull.");
@@ -1202,10 +1214,9 @@ public partial class UnitView : Node3D
 			_teleport = new PixelTeleportEffect { Name = "PixelTeleport" };
 			AddChild(_teleport);
 		}
-		var arrival = destination.Clone();
 		_teleport.Play(
 			_hull,
-			() => ApplyPose(arrival),
+			relocate,
 			_shieldFaces.OfType<MeshInstance3D>()
 				.Where(face => face.Visible)
 				.SelectMany(face => face.GetChildren().OfType<MeshInstance3D>().Prepend(face)),

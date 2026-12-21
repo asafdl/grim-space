@@ -20,6 +20,70 @@ namespace GrimSpace.Tests.World.StarSystem.Engagement;
 public sealed class BeginEngagementTests
 {
 	[Fact]
+	public void ContractPlanSurvivesLayoutRerollsAndWithholdsReserves()
+	{
+		using var run = RunTestKit.CreateFighterSupportRun();
+		var player = run.StarSystem.Map.FleetRegistry.FleetOf(RunState.PlayerFleetUnitId);
+		var pirate = StarSystemTestHarness.CreatePirateFleet(
+			"pirate-a", new Coord(4, 0, 0), GrimSpace.World.Factions.EFaction.Pirates);
+		var roster = Enumerable.Range(0, 4)
+			.Select(i => new ShipSpawnDeclaration($"carrier-{i}", GrimSpace.Units.Enums.EType.Carrier))
+			.ToArray();
+		var enemy = new Fleet(pirate.State, roster.Select(s => FleetMember.ForShip(s.ShipId)).ToArray(), roster);
+		EnsureRegistry(run, enemy);
+
+		BattleEncounter Build(int seed, bool allowsReinforcements, double dropMultiplier = 1) => EngagementBattleFactory.Create(
+			[player, enemy], run.ItemInventory, seed, "same-engagement", player.State.Id,
+			coreDropProgressionMultiplier: dropMultiplier, allowsReinforcements: allowsReinforcements);
+
+		var encounter = Build(7, true);
+		var plan = Assert.IsType<GrimSpace.Battle.Encounter.Generation.ReinforcementPlan>(encounter.ReinforcementPlan);
+		Assert.Equal(3, plan.Opening.Count);
+		Assert.Single(Assert.Single(plan.Waves));
+		var scheduled = Assert.Single(encounter.ReinforcementWaves);
+		Assert.Equal(plan.Waves.Single().Single(), Assert.Single(scheduled.Arrivals).ShipId);
+		Assert.Equal(plan.Opening, Build(42, true).ReinforcementPlan!.Opening);
+		var otherDrops = Build(7, true, dropMultiplier: 3.5).ReinforcementPlan!;
+		Assert.Equal(plan.Opening, otherDrops.Opening);
+		Assert.Equal(plan.Waves.Single(), Assert.Single(otherDrops.Waves));
+		Assert.Equal(4, encounter.Spawns.Count(s => s.Team == ETeam.Enemy));
+		var disabled = Build(7, false);
+		Assert.Null(disabled.ReinforcementPlan);
+		Assert.Empty(disabled.ReinforcementWaves);
+		Assert.Equal(disabled.Spawns.Select(s => s.Position), encounter.Spawns.Select(s => s.Position));
+		using var plannedBattle = GrimSpace.Battle.BattleOrchestrator.PrepareFromEncounter(encounter);
+		using var unsplitBattle = GrimSpace.Battle.BattleOrchestrator.PrepareFromEncounter(disabled);
+		Assert.Equal(3, plannedBattle.Engine.World.UnitRegistry.All.Count(unit => unit.Team == ETeam.Enemy));
+		Assert.Equal(4, unsplitBattle.Engine.World.UnitRegistry.All.Count(unit => unit.Team == ETeam.Enemy));
+		Assert.Contains(Assert.Single(scheduled.Arrivals).ShipId, plannedBattle.Engine.World.EngagedShipIds);
+	}
+
+	[Fact]
+	public void Create_UnsplitFleetDeploysAllEnemiesBeyondSix()
+	{
+		using var run = RunTestKit.CreateFighterSupportRun();
+		var player = run.StarSystem.Map.FleetRegistry.FleetOf(RunState.PlayerFleetUnitId);
+		var pirate = StarSystemTestHarness.CreatePirateFleet(
+			"pirate-a", new Coord(4, 0, 0), GrimSpace.World.Factions.EFaction.Pirates);
+		var roster = Enumerable.Range(0, 12)
+			.Select(i => new ShipSpawnDeclaration($"buzz-{i}", GrimSpace.Units.Enums.EType.Buzz))
+			.ToArray();
+		var enemy = new Fleet(pirate.State, roster.Select(ship => FleetMember.ForShip(ship.ShipId)).ToArray(), roster);
+		EnsureRegistry(run, enemy);
+
+		var encounter = EngagementBattleFactory.Create(
+			[player, enemy], run.ItemInventory, 42, "unsplit-swarm", player.State.Id);
+		using var battle = GrimSpace.Battle.BattleOrchestrator.PrepareFromEncounter(encounter);
+		var world = battle.Engine.World;
+
+		Assert.Empty(encounter.ReinforcementWaves);
+		Assert.Equal(roster.Select(ship => ship.ShipId).Order(),
+			world.UnitRegistry.All.Where(unit => unit.Team == ETeam.Enemy).Select(unit => unit.State.Id).Order());
+		Assert.All(encounter.Spawns, spawn => Assert.True(world.Grid.IsInBounds(spawn.Position)));
+		Assert.Equal(encounter.Spawns.Count, encounter.Spawns.Select(spawn => spawn.Position).Distinct().Count());
+	}
+
+	[Fact]
 	public void BeginEngagement_SetsActiveBattleFromCommittedEngagement()
 	{
 		var run = RunTestKit.CreateFighterSupportRun();
@@ -35,12 +99,15 @@ public sealed class BeginEngagementTests
 			.Apply(run.StarSystem.Map, new ActorRuntime(), playerId);
 		new ReachContactEffect(playerId, pirateId)
 			.Apply(run.StarSystem.Map, new ActorRuntime(), playerId);
+		Assert.True(EngagementQueries.TryGetPendingPlayerEngagement(run.StarSystem.Map, playerId, out var pending));
+		Assert.False(pending.AllowsReinforcements);
 		new CommitEngagementEffect(playerId, pirateId)
 			.Apply(run.StarSystem.Map, new ActorRuntime(), playerId);
 
 		var playerFleet = run.StarSystem.Map.FleetRegistry.FleetOf(playerId);
 		pirateFleet = run.StarSystem.Map.FleetRegistry.FleetOf(pirateId);
 		Assert.True(EngagementQueries.TryGetCommittedPlayerEngagement(run.StarSystem.Map, playerId, out var committed));
+		Assert.False(committed.AllowsReinforcements);
 		var encounter = EngagementBattleFactory.Create(
 			[playerFleet, pirateFleet],
 			run.ItemInventory,
@@ -70,6 +137,31 @@ public sealed class BeginEngagementTests
 		Assert.All(
 			encounter.Spawns.Where(spawn => spawn.Team == ETeam.Enemy),
 			spawn => Assert.IsType<AiController>(spawn.ExecutionAgent));
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void TutorialAndUnsplitFightsKeepTheirOriginalLayout(bool tutorial)
+	{
+		using var run = RunTestKit.CreateFighterSupportRun();
+		var player = run.StarSystem.Map.FleetRegistry.FleetOf(RunState.PlayerFleetUnitId);
+		var pirate = StarSystemTestHarness.CreatePirateFleet(
+			"pirate-a", new Coord(4, 0, 0), GrimSpace.World.Factions.EFaction.Pirates);
+		var enemy = new Fleet(pirate.State, [FleetMember.ForShip("buzz")],
+			[new ShipSpawnDeclaration("buzz", GrimSpace.Units.Enums.EType.Buzz)]);
+		EnsureRegistry(run, enemy);
+		BattleEncounter Build(bool eligible) => EngagementBattleFactory.Create(
+			[player, enemy], run.ItemInventory, 42, "unsplit", player.State.Id,
+			tutorialScriptedSpawn: tutorial, allowsReinforcements: eligible);
+
+		var baseline = Build(false);
+		var encounter = Build(true);
+		Assert.Empty(encounter.ReinforcementWaves);
+		Assert.Equal(tutorial, encounter.ReinforcementPlan is null);
+		Assert.Equal(baseline.Spawns.Select(s => (s.Position, s.Fore, s.Dorsal)),
+			encounter.Spawns.Select(s => (s.Position, s.Fore, s.Dorsal)));
+		Assert.Equal(baseline.WorldHazards.SelectMany(h => h.Cells), encounter.WorldHazards.SelectMany(h => h.Cells));
 	}
 
 	[Fact]

@@ -13,7 +13,7 @@ public partial class PixelTeleportEffect : Node
 	private readonly List<ShaderMaterial> _shields = [];
 	private Tween? _tween;
 
-	public void Play(Node3D hull, Action relocate, IEnumerable<MeshInstance3D>? extraMeshes = null, double speed = 1)
+	public void Play(Node3D hull, Action? relocate, IEnumerable<MeshInstance3D>? extraMeshes = null, double speed = 1)
 	{
 		Stop();
 		var shader = GD.Load<Shader>("res://assets/shaders/pixel_teleport.gdshader")
@@ -61,9 +61,14 @@ public partial class PixelTeleportEffect : Node
 			surface.Mesh.SetSurfaceOverrideMaterial(surface.Surface, surface.Effect);
 		_tween = CreateTween();
 		_tween.SetSpeedScale((float)speed);
-		_tween.TweenMethod(Callable.From<float>(SetDissolve), 0f, 1f, FadeSeconds);
-		_tween.TweenInterval(HiddenSeconds);
-		_tween.TweenCallback(Callable.From(relocate));
+		if (relocate is not null)
+		{
+			_tween.TweenMethod(Callable.From<float>(SetDissolve), 0f, 1f, FadeSeconds);
+			_tween.TweenInterval(HiddenSeconds);
+			_tween.TweenCallback(Callable.From(relocate));
+		}
+		else
+			SetDissolve(1f);
 		_tween.TweenMethod(Callable.From<float>(SetDissolve), 1f, 0f, FadeSeconds);
 		_tween.TweenCallback(Callable.From(Stop));
 	}

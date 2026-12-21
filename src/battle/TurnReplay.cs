@@ -1,5 +1,6 @@
 using GrimSpace.Battle;
 using GrimSpace.Battle.ActivationRound;
+using GrimSpace.Battle.Effects;
 using GrimSpace.Battle.Units;
 using GrimSpace.Battle.Ids;
 using GrimSpace.Battle.NonUnits;
@@ -14,6 +15,9 @@ public sealed record TurnReplay(
 	IReadOnlyDictionary<string, State> EndStates)
 {
 	public IReadOnlyList<AsteroidBelt> StartAsteroidBelts { get; init; } = [];
+
+	public bool IsReinforcementArrival =>
+		History.Count > 0 && History[0] is Record<ReinforcementWaveArrived>;
 
 	public IEnumerable<IAction> Actions =>
 		History.OfType<IAction>();

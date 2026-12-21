@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using Godot;
+using GrimSpace.Battle.Effects;
 using GrimSpace.Battle.Presentation.Camera;
 using GrimSpace.Battle.Presentation.Graphics;
 using GrimSpace.Battle.NonUnits;
 using GrimSpace.Battle.Units;
+using GrimSpace.Core.Actions;
 using GrimSpace.Core.Log;
 using GrimSpace.Units.Enums;
 
@@ -53,7 +55,15 @@ public sealed partial class ReplayDirector : Node
 		_lastPhase = battle.Phase;
 
 		_battle.PhaseChanged += OnPhaseChanged;
+		_battle.TurnResolved += OnTurnResolved;
 		_replayPlayer.PlaybackComplete += OnPlaybackComplete;
+	}
+
+	public override void _ExitTree()
+	{
+		_battle.PhaseChanged -= OnPhaseChanged;
+		_battle.TurnResolved -= OnTurnResolved;
+		_replayPlayer.PlaybackComplete -= OnPlaybackComplete;
 	}
 
 	public void ShowOpeningReplay()
@@ -114,10 +124,26 @@ public sealed partial class ReplayDirector : Node
 		PrepareReplayEntry(replay);
 	}
 
+	private void OnTurnResolved(TurnReplay replay, int completedTurn)
+	{
+		if (replay.IsReinforcementArrival)
+			QueuePendingReplay();
+	}
+
 	private void PrepareReplayEntry(TurnReplay replay)
 	{
 		_entryReplay = replay;
 		_entryStateApplied = false;
+		if (replay.IsReinforcementArrival)
+		{
+			var arrivalPoints = replay.History.OfType<Record<ReinforcementWaveArrived>>()
+				.SelectMany(entry => entry.Value.ShipIds)
+				.Select(id => WorldMapping.ToWorld(replay.EndStates[id].Position))
+				.ToArray();
+			_entryFocus = _cameraDirector.PrepareEnemyOverview(arrivalPoints, arrivalPoints, tween: true);
+			return;
+		}
+
 		var participants = ParticipantTeams();
 		var actors = ReplayActorPhase.EnemyOverviewActorsForReplay(replay.ActivationOrder, participants);
 		var points = new List<Vector3>();

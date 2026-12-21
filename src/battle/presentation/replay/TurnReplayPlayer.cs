@@ -326,6 +326,12 @@ public partial class TurnReplayPlayer : Node3D
 
 					break;
 				}
+				case Record<ReinforcementWaveArrived> { Value: var wave }:
+					BeginPhase(EReplayPlaybackPhase.Enemy);
+					var arrivals = CreateTween();
+					ReinforcementArrivalPlayback.Queue(arrivals, wave.ShipIds, MaterializeReinforcement, PlaybackSpeed);
+					arrivals.Finished += PlayNext;
+					return;
 				case Record<SpawnFacts> { Value: var spawn }:
 					BeginPhase(ReplayActorPhase.Classify(spawn.SourceId, _participants));
 					ApplySpawn(spawn);
@@ -396,6 +402,17 @@ public partial class TurnReplayPlayer : Node3D
 			? 0
 			: System.Math.Min(_flowCompletedCount, _activationOrder.Count - 1);
 		TurnFlowIndexChanged?.Invoke(current);
+	}
+
+	private void MaterializeReinforcement(string id, double speed)
+	{
+		var state = _clipContext.EndStates[id];
+		_clipContext.ReplayState.Add(state);
+		_ensureView(state, _colorFor(id));
+		var view = _unitViews[id];
+		view.ConfigureMovementTrail(TrailColorFor(id), fadeCompletely: true);
+		view.SetMovementTrailSimulationEnabled(false);
+		view.AnimateTeleportArrival(state, speed);
 	}
 
 	private void ApplySpawn(SpawnFacts spawn)

@@ -84,7 +84,7 @@ public static class CommitBattleOutcomeRules
 	public static EBattleResult EvaluateObjective(BattleWorld world, ETeam team) =>
 		world.Objective switch
 		{
-			EObjective.EliminateOpponents => EvaluateEliminateOpponents(UnitRegistry.For(world), team),
+			EObjective.EliminateOpponents => EvaluateEliminateOpponents(world, team),
 			_ => throw new ArgumentOutOfRangeException(nameof(world.Objective), world.Objective, null),
 		};
 
@@ -132,9 +132,9 @@ public static class CommitBattleOutcomeRules
 		return entries;
 	}
 
-	private static EBattleResult EvaluateEliminateOpponents(UnitRegistry units, ETeam team)
+	private static EBattleResult EvaluateEliminateOpponents(BattleWorld world, ETeam team)
 	{
-		var teamAlive = units.All
+		var teamAlive = world.UnitRegistry.All
 			.GroupBy(unit => unit.Team)
 			.ToDictionary(
 				group => group.Key,
@@ -144,7 +144,8 @@ public static class CommitBattleOutcomeRules
 		var anyOtherAlive = teamAlive
 			.Where(pair => pair.Key != team)
 			.Any(pair => pair.Value);
-		return (perspectiveAlive, anyOtherAlive) switch
+		var pendingOpponents = world.PendingReinforcements.Any(wave => wave.Spawns.Any(spawn => spawn.Team != team));
+		return (perspectiveAlive, anyOtherAlive || pendingOpponents) switch
 		{
 			(true, false) => EBattleResult.Win,
 			(false, true) => EBattleResult.Lose,

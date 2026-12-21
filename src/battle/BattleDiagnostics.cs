@@ -27,6 +27,9 @@ internal static class BattleDiagnostics
 	public static void LogReplayNotifyIgnored(EBattlePhase phase) =>
 		GameLog.Log($"[battle] replay complete ignored: phase={phase}");
 
+	public static void LogReinforcementRejected(int waveId, int turn) =>
+		GameLog.Log($"[battle] reinforcement wave {waveId} could not deploy on turn {turn}");
+
 	public static void LogJobFailed(Exception ex) =>
 		GameLog.LogException(ex, "[battle] resolve job failed");
 }

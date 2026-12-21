@@ -65,6 +65,7 @@ public partial class BattleController : Node3D
 	private GravityWellsView _gravityWellsView = null!;
 	private CryoPlumeView _ionStormView = null!;
 	private BattleHud _battleHud = null!;
+	private ReinforcementWarningView? _reinforcementWarning;
 	private BattleTutorialAdapter? _battleTutorial;
 	private Node3D _unitsRoot = null!;
 
@@ -154,7 +155,7 @@ public partial class BattleController : Node3D
 		else
 		{
 			var seed = Random.Shared.Next();
-			var devEncounter = DevEncounter ?? BattleEncounter.DevDefault(seed, asteroidTerrain: true);
+			var devEncounter = DevEncounter ?? BattleEncounter.DevDefault(seed, asteroidTerrain: true, reinforcements: true);
 			foreach (var pilot in devEncounter.DevPilots)
 				_encounterPilots[pilot.Id] = pilot;
 
@@ -728,12 +729,7 @@ public partial class BattleController : Node3D
 		}
 		if (phase == EBattlePhase.PlayerTurn && previous == EBattlePhase.Replaying)
 		{
-			if (_replayCompletesRound && _resolvedRoundActivations.Count > 0)
-			{
-				_completedTurnOrders.Add(_resolvedRoundActivations.ToArray());
-				_resolvedRoundActivations.Clear();
-			}
-			_replayCompletesRound = false;
+			CompleteReplayedRound();
 			_currentTurnActivations = [];
 		}
 
@@ -766,6 +762,9 @@ public partial class BattleController : Node3D
 
 	private void OnTurnResolved(TurnReplay replay, int completedTurn)
 	{
+		if (replay.IsReinforcementArrival)
+			CompleteReplayedRound();
+
 		foreach (var spawn in replay.History
 			.OfType<Record<SpawnFacts>>()
 			.Select(entry => entry.Value))
@@ -780,6 +779,16 @@ public partial class BattleController : Node3D
 		_frames.Interaction.ResetAfterTurn();
 		_frames.AppendTurn(_battle, completedTurn, replay.History);
 		RefreshPresentation();
+	}
+
+	private void CompleteReplayedRound()
+	{
+		if (_replayCompletesRound && _resolvedRoundActivations.Count > 0)
+		{
+			_completedTurnOrders.Add(_resolvedRoundActivations.ToArray());
+			_resolvedRoundActivations.Clear();
+		}
+		_replayCompletesRound = false;
 	}
 
 	internal static bool DidRoundComplete(int resolvedTurn, int currentTurn) =>
@@ -1440,6 +1449,13 @@ public partial class BattleController : Node3D
 			allowEndTurn: CanEndTurn,
 			victorySummary: BuildVictorySummary(frame),
 			highlights: _battleTutorial?.Highlights ?? default);
+		if (_reinforcementWarning is null && frame.ReinforcementApproach.HasValue)
+		{
+			_reinforcementWarning = new ReinforcementWarningView { Name = "ReinforcementWarning" };
+			AddChild(_reinforcementWarning);
+			_reinforcementWarning.Build(_battleHud.ControlHints, _battleHud.TurnFlowBar);
+		}
+		_reinforcementWarning?.Apply(_battle.Layout.Grid, frame.ReinforcementApproach);
 		ApplyMountSelector(frame);
 		ReportIssueSystemContext.SetBattleSnapshot(
 			$"Battle turn: {frame.TurnNumber}, sim tick: {frame.SimulationTick}, mode: {frame.Mode}");

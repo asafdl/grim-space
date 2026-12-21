@@ -7,8 +7,6 @@ namespace GrimSpace.World.StarSystem.Contracts.Encounter;
 
 public static class EncounterBudgetRoller
 {
-	public const int MaxEnemies = 6;
-
 	private const double CheapBiasVeryLow = 2.0;
 	private const double CheapBiasLow = 2.0;
 	private const double CheapBiasModerate = 1.5;
@@ -49,18 +47,13 @@ public static class EncounterBudgetRoller
 		var rng = new StableRandom(
 			StableSeedMixer.From(mapSeed).Add(contractId).Add(scope).Value);
 		var remaining = budget;
-		var pickedCount = 0;
 		var picked = PowerBudgetRoller.Spend(
 			budget,
-			_ => pickedCount >= MaxEnemies ? [] : Catalog,
+			_ => Catalog,
 			level => level.Power,
 			_ => WeightedPickIndex(Affordable(remaining), cheapBiasExponent, rng.NextDouble()),
 			canonicalOrder: null,
-			onPicked: level =>
-			{
-				pickedCount++;
-				remaining -= level.Power;
-			});
+			onPicked: level => remaining -= level.Power);
 		var ships = picked
 			.Select(level => (level.Chassis, level.Tier))
 			.ToList();
